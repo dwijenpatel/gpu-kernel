@@ -29,6 +29,10 @@ platforms.
 
 * [Platforms](platforms/) - NVIDIA/CUDA, Apple Silicon/Metal, AMD/ROCm, and the portability layers that span them; a direct NVIDIA-vs-Apple comparison.
 
+# Active Project
+
+* [Project](project/) - The design for the near-roofline Apple Silicon kernel project this bundle informs.
+
 # Reference
 
 * [Glossary](glossary.md) - One-line definitions of every term used in this bundle.

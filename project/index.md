@@ -1,0 +1,6 @@
+# Project — Near-Roofline Kernels for Apple Silicon
+
+The active project this bundle's knowledge feeds: building near-roofline
+LLM inference kernels for M5/M4, with an evolutionary-search core.
+
+* [Project design](design.md) - Ratified design: strategy, hardware plan, architecture, phases with gates, risks, and success criteria.
