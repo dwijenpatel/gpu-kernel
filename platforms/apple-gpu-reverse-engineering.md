@@ -96,6 +96,47 @@ hand-fused GEMM+bias+GELU beat the decomposed path by 6.5–12.9%. As the
 authors note, on M4 the obstacle is no longer just an undocumented ISA
 but deliberately opaque high-level primitives.
 
+# Who is attempting applegpu-style ISA work on M3/M4/M5 (as of mid-2026)
+
+**M3 (G15): yes — one active, credible effort.** Within Asahi Linux,
+Alyssa Milburn ("noopwafel" — a hardware-security researcher known for
+CPU instruction fuzzing; a different person from Alyssa Rosenzweig) and
+Michael Reeves ("integralpilot") are reverse engineering the M3 GPU
+ISA, explicitly building on dougallj's and TellowKrinkle's encoding
+work. The February 2026 Asahi progress report says they have "already
+made some progress on the myriad changes to the GPU ISA between M2 and
+M3"; M3 graphics remain software-rendered, and ray tracing, mesh
+shaders, and dynamic caching are the new territory. Because the goal is
+a Mesa compiler backend, success would again produce
+executable-documentation-grade coverage, not just notes. Separately,
+TellowKrinkle's applegpu fork extended encodings toward G14/M2; the
+mainline applegpu repo remains G13/M1-only.
+
+**M4 (G16): no public applegpu-equivalent.** Nobody has published an
+ISA disassembler/encoding map for M4. The closest work (Rigel, 2026)
+deliberately stays at the API/microbenchmark level, and argues the
+obstacle has shifted: Metal 4's tensor path is an opaque *high-level
+primitive*, so ISA-level visibility alone wouldn't reveal fragment
+layouts or emulation choices anyway. Asahi contributors discussed M3/M4
+support strategy at FOSDEM 2026, but no M4 ISA artifacts exist yet.
+
+**M5: nothing public.** The M5 generation adds "Neural Accelerators"
+inside each GPU core — new matrix hardware that would be the single
+most valuable RE target for ML kernel work on Mac — and as of mid-2026
+there is no published ISA-level or even Rigel-style characterization.
+(Adjacent but distinct: an M4 *Neural Engine* RE series exists — the
+ANE is not the GPU.)
+
+**Why the lag is structural.** The community RE pipeline is pulled by
+Asahi's driver goal, which works one generation at a time and lost its
+lead GPU developer in 2025; each Apple generation changes encodings
+enough to require re-fuzzing from a working prior-generation model; and
+the newest capabilities hide behind closed compiler primitives rather
+than just undocumented encodings. Net: visibility currently trails
+hardware by ~2–3 generations — itself a finding for
+[the opportunity map](/next-steps.md): M4/M5 ISA and
+Neural-Accelerator characterization is unclaimed territory.
+
 # The method toolbox (recurring across all four)
 
 - **Compiler-output diffing / encoding fuzzing** — flip bits, observe
@@ -131,3 +172,5 @@ left on the table tends to hide exactly where nobody can see.
 [5] [metal-benchmarks — Apple GPU microarchitecture](https://github.com/philipturner/metal-benchmarks)
 [6] [Rigel: Reverse-Engineering the Metal 4.1 Tensor Compute Path on the Apple M4 Max GPU (arXiv 2606.12765)](https://arxiv.org/abs/2606.12765)
 [7] [Alyssa Rosenzweig — Wikipedia (project role, 2025 departure)](https://en.wikipedia.org/wiki/Alyssa_Rosenzweig)
+[8] [TellowKrinkle's applegpu fork (G14/M2-direction encoding work)](https://github.com/TellowKrinkle/applegpu)
+[9] [Inside the M4 Apple Neural Engine — RE series (ANE, not GPU)](https://maderix.substack.com/p/inside-the-m4-apple-neural-engine)
