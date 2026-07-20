@@ -21,10 +21,10 @@ Dual-use Phase-0 deliverable per the [design](/project/design.md):
 
 | Piece | Path | Role |
 |---|---|---|
-| Server launcher | `tools/llm-farm/serve.sh [big\|smoke\|path]` | llama-server on 127.0.0.1:8090; `big` = Qwen3-Coder-Next-UD-Q4_K_XL (49.6GB, mmap-streamed), `smoke` = Qwen3-0.6B for pipeline tests |
+| Server launcher | `tools/llm-farm/serve.sh [big\|fast\|smoke\|path]` | llama-server on 127.0.0.1:8090; `big` = Qwen3-Coder-Next-UD-Q4_K_XL (49.6GB, mmap-streamed, deep tier), `fast` = Qwen3.6-35B-A3B-UD-IQ4_XS (17.7GB, in-RAM daily driver, 73.4% SWE-bench), `smoke` = Qwen3-0.6B for pipeline tests |
 | Task client | `tools/llm-farm/farm.py` | Submits a task (arg/file/stdin), prints the answer, appends one JSON line to the telemetry log |
 | Telemetry log | `telemetry/farm.jsonl` | Append-only; one record per request |
-| Models | `~/models/qwen3-coder-next/`, `~/models/smoke/` | GGUF weights (not in repo) |
+| Models | `~/models/qwen3-coder-next/`, `~/models/qwen3.6-35b/`, `~/models/smoke/` | GGUF weights (not in repo) |
 
 # Telemetry schema (per record)
 
@@ -38,6 +38,18 @@ timings object), `hw{chip, mem_gb, os}`.
 tools/llm-farm/serve.sh big &        # start (slow first load: 49.6GB pages from SSD)
 python3 tools/llm-farm/farm.py --tag <task-label> "prompt"   # or --file task.md
 ```
+
+# Tiers
+
+- **fast** (default choice): Qwen3.6-35B-A3B — scores higher on
+  SWE-bench Verified (73.4%) than the 80B (~70%) at 40% the size;
+  in-RAM, est. 30-50 tok/s. Needs one-per-boot
+  `sudo sysctl iogpu.wired_limit_mb=20480`.
+- **big** (deep tier): Coder-Next-80B streamed — long-horizon agentic
+  tasks, 256k contexts, and the project's flagship optimization
+  target. Single-digit tok/s pre-optimization.
+- The two tiers form the standing in-RAM vs. streamed telemetry
+  contrast pair in `telemetry/farm.jsonl`.
 
 # Constraints & notes
 

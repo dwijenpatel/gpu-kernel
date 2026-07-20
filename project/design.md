@@ -99,7 +99,7 @@ findings):
 | P1 | Expert streaming: SSD→RAM cache policy, batched I/O, fused dequant-gather | Enables the flagship criterion; serial GPU→SSD→GPU pipeline is hardware-optimal (shared memory controller — no overlap) |
 | P2 | Fusion epilogues (norms, rotary, residual, sampling) | Launch-overhead tail during decode |
 
-Model targets for E2E: Qwen3-Coder-30B-A3B (in-RAM dev target),
+Model targets for E2E: Qwen3.6-35B-A3B (in-RAM dev target, 73.4% SWE-bench),
 Qwen3-Coder-Next-80B-A3B (streamed, flagship), gpt-oss-20b (baseline
 comparison; already well-optimized), GLM-5.x-Air (rented 64 GB box
 only). Non-target: GLM flagships / high-active-ratio MoE (stream

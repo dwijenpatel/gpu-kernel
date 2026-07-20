@@ -1,6 +1,7 @@
 # Bundle Update Log
 
 ## 2026-07-20
+* **Update**: Small-coder investigation — Qwen3.6-35B-A3B (73.4% SWE-bench, 17.7GB IQ4_XS) added as the farm's in-RAM `fast` tier and new E2E dev target in the [design](/project/design.md); 80B remains deep tier/flagship.
 * **Creation**: Bootstrapped the [baseline farm](/project/baseline-farm.md) — llama.cpp + Qwen3-Coder-Next-UD-Q4_K_XL, farm.py telemetry client, CLAUDE.md session guide; added to Phase 0 in the [design](/project/design.md).
 
 ## 2026-07-19

@@ -11,7 +11,8 @@ A local Qwen3-Coder-Next-80B (Q4, llama.cpp, streamed from SSD) is
 available for farming out self-contained coding tasks:
 
 ```bash
-tools/llm-farm/serve.sh big &                     # start server (port 8090) if not running
+tools/llm-farm/serve.sh fast &   # daily driver: Qwen3.6-35B-A3B in-RAM (~30-50 tok/s)
+# or: serve.sh big              # deep tier: Coder-Next-80B streamed (slow, strongest agentic)
 curl -s localhost:8090/health                     # check
 python3 tools/llm-farm/farm.py --tag <label> "task prompt"    # or --file task.md
 ```

@@ -7,9 +7,13 @@ set -euo pipefail
 MODEL_ARG="${1:-big}"
 case "$MODEL_ARG" in
   big)   MODEL="$HOME/models/qwen3-coder-next/Qwen3-Coder-Next-UD-Q4_K_XL.gguf" ;;
+  fast)  MODEL="$HOME/models/qwen3.6-35b/Qwen3.6-35B-A3B-UD-IQ4_XS.gguf" ;;
   smoke) MODEL="$HOME/models/smoke/Qwen3-0.6B-Q4_K_M.gguf" ;;
   *)     MODEL="$MODEL_ARG" ;;
 esac
+
+# "fast" (17.7GB in-RAM) needs the GPU wired limit raised once per boot:
+#   sudo sysctl iogpu.wired_limit_mb=20480
 
 [[ -f "$MODEL" ]] || { echo "model not found: $MODEL" >&2; exit 1; }
 
