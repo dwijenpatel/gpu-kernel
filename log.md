@@ -1,6 +1,7 @@
 # Bundle Update Log
 
 ## 2026-07-19
+* **Creation**: Added [performance model](/project/performance-model.md) — modeled per-kernel and E2E speedup estimates (decode ~2-2.5x, TTFT ~2.5-4x) as Phase 1-2 verification targets.
 * **Creation**: Ratified [project design](/project/design.md) — near-roofline LLM kernels for M5/M4 via measure-first strategy + evolutionary search; flagship criterion: streamed 80B-A3B coder ≥10 tok/s overnight on base M5/24GB.
 * **Update**: Expanded [Apple GPU reverse engineering](/platforms/apple-gpu-reverse-engineering.md) with a section on who is attempting ISA-level RE for M3/M4/M5 (Asahi M3 effort by Milburn/Reeves; no public M4/M5 equivalents).
 * **Update**: Added [Apple GPU reverse engineering](/platforms/apple-gpu-reverse-engineering.md) — the applegpu/Asahi/metal-benchmarks/Rigel efforts, methods, and state of play per chip generation (web-researched, cited).

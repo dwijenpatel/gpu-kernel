@@ -4,3 +4,4 @@ The active project this bundle's knowledge feeds: building near-roofline
 LLM inference kernels for M5/M4, with an evolutionary-search core.
 
 * [Project design](design.md) - Ratified design: strategy, hardware plan, architecture, phases with gates, risks, and success criteria.
+* [Performance model](performance-model.md) - Pre-census happy-path speedup estimates for streamed 80B-A3B on base M5; assumptions explicit and falsifiable.
