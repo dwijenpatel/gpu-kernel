@@ -1,5 +1,8 @@
 # Bundle Update Log
 
+## 2026-07-20
+* **Creation**: Bootstrapped the [baseline farm](/project/baseline-farm.md) — llama.cpp + Qwen3-Coder-Next-UD-Q4_K_XL, farm.py telemetry client, CLAUDE.md session guide; added to Phase 0 in the [design](/project/design.md).
+
 ## 2026-07-19
 * **Creation**: Added [performance model](/project/performance-model.md) — modeled per-kernel and E2E speedup estimates (decode ~2-2.5x, TTFT ~2.5-4x) as Phase 1-2 verification targets.
 * **Creation**: Ratified [project design](/project/design.md) — near-roofline LLM kernels for M5/M4 via measure-first strategy + evolutionary search; flagship criterion: streamed 80B-A3B coder ≥10 tok/s overnight on base M5/24GB.

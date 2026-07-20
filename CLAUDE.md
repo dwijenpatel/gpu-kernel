@@ -1,0 +1,26 @@
+# Repo guide for Claude Code sessions
+
+This repo is an OKF knowledge bundle + active project. New docs are OKF
+concepts (YAML frontmatter with `type:`, listed in the directory's
+`index.md`, logged in `log.md`). Start at `index.md`; project design at
+`project/design.md`.
+
+## Local LLM farm (offload coding tasks + collect baseline telemetry)
+
+A local Qwen3-Coder-Next-80B (Q4, llama.cpp, streamed from SSD) is
+available for farming out self-contained coding tasks:
+
+```bash
+tools/llm-farm/serve.sh big &                     # start server (port 8090) if not running
+curl -s localhost:8090/health                     # check
+python3 tools/llm-farm/farm.py --tag <label> "task prompt"    # or --file task.md
+```
+
+- Use it for: well-specified, small/medium codegen tasks that don't
+  need repo context. Review its output before use.
+- Every request auto-logs telemetry (TTFT, tok/s, cached/in/out tokens)
+  to `telemetry/farm.jsonl` — do not disable; this is project baseline
+  data. Tag requests meaningfully (`--tag`).
+- Big model is slow (single-digit tok/s, minutes-long tasks are normal;
+  it pages 49.6GB from SSD on a 24GB machine). For pipeline tests use
+  `serve.sh smoke` instead.

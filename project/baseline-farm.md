@@ -1,0 +1,57 @@
+---
+type: Concept
+title: Baseline farm — local Qwen3-Coder-Next serving with telemetry
+description: The Phase-0 rig that serves Qwen3-Coder-Next-80B locally (llama.cpp, mmap-streamed from SSD) for farming coding tasks and capturing baseline telemetry.
+tags: [project, tooling, telemetry, baseline]
+timestamp: 2026-07-20T00:00:00Z
+---
+
+# Purpose
+
+Dual-use Phase-0 deliverable per the [design](/project/design.md):
+
+1. **Utility now** — farm small/medium coding tasks from Claude Code
+   (or any session) to a local near-frontier coder model.
+2. **Baseline record** — every request logs the "before" numbers
+   (TTFT, tok/s, cache hits) that the kernel project must beat; this
+   telemetry becomes Phase-2 audit input and, later, the A/B evidence
+   for kernel wins on real workloads.
+
+# Components
+
+| Piece | Path | Role |
+|---|---|---|
+| Server launcher | `tools/llm-farm/serve.sh [big\|smoke\|path]` | llama-server on 127.0.0.1:8090; `big` = Qwen3-Coder-Next-UD-Q4_K_XL (49.6GB, mmap-streamed), `smoke` = Qwen3-0.6B for pipeline tests |
+| Task client | `tools/llm-farm/farm.py` | Submits a task (arg/file/stdin), prints the answer, appends one JSON line to the telemetry log |
+| Telemetry log | `telemetry/farm.jsonl` | Append-only; one record per request |
+| Models | `~/models/qwen3-coder-next/`, `~/models/smoke/` | GGUF weights (not in repo) |
+
+# Telemetry schema (per record)
+
+`ts, tag, model, wall_s, ttft_ms` (= prefill time), `prefill_tps,
+gen_tps, tokens{cached_in, in, out}, timings_raw` (full llama-server
+timings object), `hw{chip, mem_gb, os}`.
+
+# Usage
+
+```bash
+tools/llm-farm/serve.sh big &        # start (slow first load: 49.6GB pages from SSD)
+python3 tools/llm-farm/farm.py --tag <task-label> "prompt"   # or --file task.md
+```
+
+# Constraints & notes
+
+- The 80B model exceeds RAM (49.6GB vs 24GB): llama.cpp **mmap** pages
+  experts from SSD on demand; macOS page cache = expert cache. Never
+  use `--mlock`. Cold-start and cache-cold requests are much slower
+  than warm ones — telemetry deliberately captures both.
+- Expect single-digit gen tok/s on the big model pre-optimization;
+  that is the point (baseline). The smoke model validates the pipeline
+  at ~180 tok/s.
+- This llama.cpp mmap path is the *naive* streaming baseline; the
+  flash-moe-style engine with explicit expert caching is a later
+  deliverable ([performance model](/project/performance-model.md)).
+
+# Citations
+
+[1] [unsloth/Qwen3-Coder-Next-GGUF](https://huggingface.co/unsloth/Qwen3-Coder-Next-GGUF) — model weights (UD-Q4_K_XL).

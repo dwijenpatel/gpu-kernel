@@ -163,7 +163,7 @@ long-running searches. Durations are estimates, gates are not.
 
 | Phase | Weeks (est.) | Work | Exit gate (measurable) |
 |---|---|---|---|
-| P0 Harness + verifier | 1-3 | Components 1-2 v1; launchd overnight scaffolding | A known kernel measured overnight, unattended, ±2% reproducibility; verifier catches 3 seeded classes of cheating kernel |
+| P0 Harness + verifier | 1-3 | Components 1-2 v1; launchd overnight scaffolding; **baseline farm**: Coder-Next-80B served locally (llama.cpp mmap-streaming) with per-request telemetry ([baseline-farm](/project/baseline-farm.md)) | A known kernel measured overnight, unattended, ±2% reproducibility; verifier catches 3 seeded classes of cheating kernel; farm operational with TTFT/tok-s/cache telemetry on real tasks |
 | P1 M5 census | 3-6 | Component 4 on the MBP, incl. NA formats | Published rooflines with error bars; go/no-go data on NA quantized-input paths |
 | P2 Baseline audit | 6-8 | Component 5 on M5; first rental session for M4 Pro baselines + 64 GB E2E baselines | Opportunity map: % roofline per family per chip; P3/P4 targets confirmed against it |
 | P3 MoE decode campaign | 8-18 | Search ladder on P0-decode families; KV-quant kernels | MoE GEMV ≥60% MBU on M5; E2E Coder-30B decode ≥1.5× vs. llama.cpp; rank-correlation ≥0.9 M5→M4 Pro or family flagged for rental search |
