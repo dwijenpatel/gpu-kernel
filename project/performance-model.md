@@ -55,6 +55,22 @@ TTFT speedup ~2.5-4×. At 128k ctx: ~5-6min → ~1.5-2min.
 Overnight (8h): ~170k tokens today → ~460k happy-path, each task
 starting ~3× sooner.
 
+# Fast tier: Qwen3.6-35B-A3B Q4_K_S (in-RAM, no streaming)
+
+Active reads ≈ 1.8GB/token; spec ceiling ~85 tok/s, realistic ~65-70.
+Baseline already ~50% MBU (community M4 Pro data scaled to M5).
+
+| Metric | Today | Happy path | Speedup |
+|---|---|---|---|
+| Decode | ~35-45 tok/s | ~50-60 tok/s (70-75% MBU) | ~1.3-1.6× |
+| TTFT 32k (vs llama.cpp non-NA) | baseline | NA cooperative_tensor | ~2-4× |
+| E2E agentic task | — | — | ~1.5-2× |
+
+Upside wedges outside kernel scope: MTP/speculative decoding (~1.5-2×
+more on code, harness-level); census may lower the M5 baseline.
+Portfolio takeaway: kernel value concentrates in the streamed deep
+tier and prefill; in-RAM decode is the smaller, safer win.
+
 # Top uncertainties (census/audit line items)
 
 1. Expert-routing skew → achievable cache hit rate. Measure: log
