@@ -41,6 +41,14 @@ python3 tools/llm-farm/farm.py --tag <task-label> "prompt"   # or --file task.md
 
 # Tiers
 
+- **lean** (daytime 35B): same model as fast, `--n-cpu-moe 32 --no-mmap`
+  — measured 19.1 tok/s decode, ~5.7GiB server wired (no sysctl needed),
+  55% system free. Key finding: with mmap, Metal wires the ENTIRE
+  weights file regardless of --n-cpu-moe; --no-mmap is what makes
+  CPU-expert layers pageable. Speed dial measured on base M5:
+  N=0 32.6 tok/s (17.4GiB wired) / N=16 28.3 / N=32 20.7 (both still
+  fully wired w/ mmap) / N=32+no-mmap 19.1 (5.7GiB wired).
+
 - **day** (daytime-safe): gpt-oss-20b MXFP4 (12GB) — fits the default
   GPU budget, no sysctl. First measured baseline on base M5 (2026-07-20,
   119-tok prompt): TTFT 678ms, prefill 175 tok/s, decode 41.0 tok/s;

@@ -8,6 +8,7 @@ MODEL_ARG="${1:-big}"
 case "$MODEL_ARG" in
   big)   MODEL="$HOME/models/qwen3-coder-next/Qwen3-Coder-Next-UD-Q4_K_XL.gguf" ;;
   fast)  MODEL="$HOME/models/qwen3.6-35b/Qwen3.6-35B-A3B-UD-IQ4_XS.gguf" ;;
+  lean)  MODEL="$HOME/models/qwen3.6-35b/Qwen3.6-35B-A3B-UD-IQ4_XS.gguf" ;;
   day)   MODEL="$HOME/models/gpt-oss-20b/gpt-oss-20b-MXFP4.gguf" ;;
   smoke) MODEL="$HOME/models/smoke/Qwen3-0.6B-Q4_K_M.gguf" ;;
   *)     MODEL="$MODEL_ARG" ;;
@@ -39,6 +40,19 @@ CTX="${CTX:-32768}"
 EXTRA_ARGS=()
 if [[ "$MODEL_ARG" == "big" ]]; then
   EXTRA_ARGS+=(--n-cpu-moe 999 --parallel 1)
+elif [[ "$MODEL_ARG" == "lean" ]]; then
+  # Daytime-lean 35B: measured 2026-07-20 on base M5 — 19.1 tok/s decode,
+  # ~5.7GiB server wired (fits DEFAULT GPU limit, no sysctl), 55% free.
+  # --no-mmap is REQUIRED for the RAM saving: with mmap, the Metal
+  # backend wires the whole weights file regardless of --n-cpu-moe
+  # (measured: full 17.4GiB stayed wired). Without mmap, CPU-expert
+  # layers are ordinary pageable memory.
+  EXTRA_ARGS+=(--n-cpu-moe 32 --no-mmap)
+elif [[ -n "${MOE_CPU:-}" ]]; then
+  # Manual dial: MOE_CPU=<n> [NOMMAP=1]. NOTE: without NOMMAP=1 this
+  # only moves compute to CPU (slower) and saves NO wired RAM.
+  EXTRA_ARGS+=(--n-cpu-moe "$MOE_CPU")
+  [[ -n "${NOMMAP:-}" ]] && EXTRA_ARGS+=(--no-mmap)
 fi
 exec llama-server \
   --model "$MODEL" \
