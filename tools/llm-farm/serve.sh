@@ -23,6 +23,7 @@ esac
 [[ -f "$MODEL" ]] || { echo "model not found: $MODEL" >&2; exit 1; }
 
 PORT="${PORT:-8090}"
+HOST="${HOST:-127.0.0.1}"   # e.g. HOST=$(tailscale ip -4) for tailnet access
 CTX="${CTX:-32768}"
 
 # Notes for the 49.6GB "big" model on a 24GB machine:
@@ -41,7 +42,7 @@ if [[ "$MODEL_ARG" == "big" ]]; then
 fi
 exec llama-server \
   --model "$MODEL" \
-  --host 127.0.0.1 --port "$PORT" \
+  --host "$HOST" --port "$PORT" \
   --ctx-size "$CTX" \
   --n-gpu-layers 999 \
   --jinja \
