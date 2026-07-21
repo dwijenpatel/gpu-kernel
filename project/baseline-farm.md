@@ -95,6 +95,15 @@ before relying on fine distinctions. Pick by RAM budget: N=8
 "fast-minus" (14.3GiB), N=32 = lean tier (5.7GiB, no sysctl), N=40+
 "barely-there" (~3GiB).
 
+# no-mmap idle-swap caveat (observed 2026-07-20)
+
+With no-mmap tiers (lean), CPU-expert weights are anonymous memory:
+during idle periods macOS compresses/swaps them (observed: 12.4GiB
+compressor, 8.3GB swap after idle) — first request after idling
+stalls on swap-in, and it costs real SSD writes. mmap tiers drop
+pages cleanly instead. Rule: lean is for active sessions; don't keep
+any server loaded when idle for hours (reload is ~10s).
+
 # Constraints & notes
 
 - The 80B model exceeds RAM (49.6GB vs 24GB): llama.cpp **mmap** pages
