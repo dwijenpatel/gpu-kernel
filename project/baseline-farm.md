@@ -61,6 +61,17 @@ python3 tools/llm-farm/farm.py --tag <task-label> "prompt"   # or --file task.md
 - The two tiers form the standing in-RAM vs. streamed telemetry
   contrast pair in `telemetry/farm.jsonl`.
 
+# Remote access (tailnet)
+
+The server is published to the user's tailnet via `tailscale serve`
+(HTTPS proxy onto loopback; verified 2026-07-20):
+`https://dwijens-macbook-pro-3.tailc07d8e.ts.net` → localhost:8090.
+Other tailnet devices use `.../v1` as an OpenAI-compatible base URL.
+Disable: `tailscale serve --https=443 off`. llama-server itself stays
+bound to 127.0.0.1 (serve.sh `HOST` env exists for direct binds).
+Remote requests share the same GPU/memory budget and log to the same
+telemetry.
+
 # Constraints & notes
 
 - The 80B model exceeds RAM (49.6GB vs 24GB): llama.cpp **mmap** pages
