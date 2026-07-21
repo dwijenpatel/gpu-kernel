@@ -83,6 +83,18 @@ bound to 127.0.0.1 (serve.sh `HOST` env exists for direct binds).
 Remote requests share the same GPU/memory budget and log to the same
 telemetry.
 
+# RAM-vs-speed dial (35B, no-mmap, measured 2026-07-20)
+
+Server wired RAM is linear in N (expert layers on CPU): ~17.4GiB at
+N=0 falling ~0.36GiB/layer to a ~2.9GiB floor at N>=40 (attention+
+shared+KV). Decode falls ~0.4-0.5 tok/s per layer, no cliffs: N=0
+32.6 tok/s / N=8 26.7 / N=32 ~19-21 / N>=40 ~10. TTFT degrades from
+0.7s (N=0) to ~4s (N=40+). Mid-range single-shot points showed +-25%
+scatter (thermal/warmup) — re-measure with the harness A/B tournament
+before relying on fine distinctions. Pick by RAM budget: N=8
+"fast-minus" (14.3GiB), N=32 = lean tier (5.7GiB, no sysctl), N=40+
+"barely-there" (~3GiB).
+
 # Constraints & notes
 
 - The 80B model exceeds RAM (49.6GB vs 24GB): llama.cpp **mmap** pages
