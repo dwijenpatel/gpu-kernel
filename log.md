@@ -1,5 +1,8 @@
 # Bundle Update Log
 
+## 2026-07-21
+* **Creation**: [Phase 0 gate report](/project/phase0-report.md) — PASSED. Overnight 90-cycle run: copy/GEMM probes within ±2% (one launch-cycle outlier, burn-in rule adopted); sustained M5 bandwidth 126.6 GB/s. Phase 1 (census) begins.
+
 ## 2026-07-20
 * **Update**: Phase 0 — overnight-reproducibility runner + analyzer added; protocol iterated after gate failure: fixed-iteration warmup gave 36% cycle drift (GPU DVFS after idle gaps), time-based warmup (1.5s) brings it to <=2%. 4-cycle smoke test PASSES the ±2% gate; full overnight run pending.
 * **Update**: Measured the full RAM-vs-speed dial curve for the 35B (N=0..48 expert layers on CPU, no-mmap): RAM linear at ~0.36GiB/layer to a 2.9GiB floor; speed ~0.4-0.5 tok/s per layer, no cliffs. Details in [baseline farm](/project/baseline-farm.md).
