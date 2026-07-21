@@ -1,6 +1,7 @@
 # Bundle Update Log
 
 ## 2026-07-20
+* **Update**: Phase 0 — overnight-reproducibility runner + analyzer added; protocol iterated after gate failure: fixed-iteration warmup gave 36% cycle drift (GPU DVFS after idle gaps), time-based warmup (1.5s) brings it to <=2%. 4-cycle smoke test PASSES the ±2% gate; full overnight run pending.
 * **Update**: Measured the full RAM-vs-speed dial curve for the 35B (N=0..48 expert layers on CPU, no-mmap): RAM linear at ~0.36GiB/layer to a 2.9GiB floor; speed ~0.4-0.5 tok/s per layer, no cliffs. Details in [baseline farm](/project/baseline-farm.md).
 * **Update**: Added `lean` tier after measuring the RAM/speed dial — finding: llama.cpp-Metal wires the whole mmap'd model regardless of --n-cpu-moe; --no-mmap+n-cpu-moe 32 gives 19.1 tok/s at ~5.7GiB wired (no sysctl). Full sweep in [baseline farm](/project/baseline-farm.md).
 * **Update**: fast tier live under wired_limit=19456 — measured decode 32.6 tok/s, TTFT 723ms; 20G wired/5% free (edge of daytime comfort). Baselines now logged for day and fast tiers.

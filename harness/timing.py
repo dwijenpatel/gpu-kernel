@@ -21,9 +21,17 @@ def time_once(fn, *args) -> float:
     return time.perf_counter() - t0
 
 
-def time_kernel(fn, *args, iters: int = 50, warmup: int = 10) -> dict:
-    """Median/min/spread over `iters` timed calls after `warmup`."""
+def time_kernel(fn, *args, iters: int = 50, warmup: int = 10,
+                warmup_seconds: float = 0.0) -> dict:
+    """Median/min/spread over `iters` timed calls after `warmup`.
+    warmup_seconds: additionally spin at least this long before sampling
+    (Apple GPUs downclock when idle; a fixed iteration count does not
+    restore DVFS state after a cold gap — measured 36% drift without)."""
     for _ in range(warmup):
+        mx.eval(fn(*args))
+    mx.synchronize()
+    t0 = time.perf_counter()
+    while time.perf_counter() - t0 < warmup_seconds:
         mx.eval(fn(*args))
     mx.synchronize()
     samples = [time_once(fn, *args) for _ in range(iters)]
