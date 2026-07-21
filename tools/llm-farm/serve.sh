@@ -23,11 +23,22 @@ CTX="${CTX:-32768}"
 # Notes for the 49.6GB "big" model on a 24GB machine:
 # - mmap (default) is REQUIRED: weights page from SSD; macOS page cache
 #   acts as the expert cache. Do NOT add --mlock.
-# - First tokens after a cold start are slow while the cache warms.
+# - All-GPU (-ngl 999 alone) OOMs Metal (~16GB wired budget vs 46GiB
+#   weights) and the memory pressure can freeze the whole machine
+#   (observed 2026-07-20). --n-cpu-moe keeps expert tensors
+#   CPU-side/mmap'd (paged from SSD) while attention+shared layers run
+#   on GPU — this IS the streaming baseline architecture.
+# - Run "big" solo: no concurrent downloads or heavy jobs.
+# - UNTESTED as of 2026-07-20: this config has not been run yet.
+EXTRA_ARGS=()
+if [[ "$MODEL_ARG" == "big" ]]; then
+  EXTRA_ARGS+=(--n-cpu-moe 999 --parallel 1)
+fi
 exec llama-server \
   --model "$MODEL" \
   --host 127.0.0.1 --port "$PORT" \
   --ctx-size "$CTX" \
   --n-gpu-layers 999 \
   --jinja \
-  --cache-reuse 256
+  --cache-reuse 256 \
+  "${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}"
