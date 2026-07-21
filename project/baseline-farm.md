@@ -45,9 +45,14 @@ python3 tools/llm-farm/farm.py --tag <task-label> "prompt"   # or --file task.md
   SWE-bench Verified (73.4%) than the 80B (~70%) at 40% the size;
   in-RAM, est. 30-50 tok/s. Needs one-per-boot
   `sudo sysctl iogpu.wired_limit_mb=20480`.
-- **big** (deep tier): Coder-Next-80B streamed — long-horizon agentic
-  tasks, 256k contexts, and the project's flagship optimization
-  target. Single-digit tok/s pre-optimization.
+- **big** (research artifact, NOT a routine tier): Coder-Next-80B
+  streamed. Its role is the project's flagship optimization target —
+  the only in-hand model that exercises expert streaming (>RAM) and
+  512-expert fine-grained MoE decode. Single-digit tok/s and heavy
+  memory pressure pre-optimization: run solo, deliberately, for
+  baseline measurement or rare deep tasks — not for day-to-day
+  farming. It becomes a genuine daily tool only if/when the kernel
+  project hits its ≥10 tok/s criterion.
 - The two tiers form the standing in-RAM vs. streamed telemetry
   contrast pair in `telemetry/farm.jsonl`.
 
