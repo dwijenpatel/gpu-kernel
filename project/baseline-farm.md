@@ -48,8 +48,11 @@ python3 tools/llm-farm/farm.py --tag <task-label> "prompt"   # or --file task.md
 
 - **fast** (default choice): Qwen3.6-35B-A3B — scores higher on
   SWE-bench Verified (73.4%) than the 80B (~70%) at 40% the size;
-  in-RAM, est. 30-50 tok/s. Needs one-per-boot
-  `sudo sysctl iogpu.wired_limit_mb=20480`.
+  in-RAM. Measured on base M5 (2026-07-20, wired_limit=19456, CTX=16384):
+  decode 32.6 tok/s, prefill 96.8 tok/s, TTFT 723ms (70-tok prompt);
+  20G wired / 5% free while serving - edge of daytime comfort, prefer
+  `day` tier during heavy laptop use. Needs one-per-boot
+  `sudo sysctl iogpu.wired_limit_mb=19456`.
 - **big** (research artifact, NOT a routine tier): Coder-Next-80B
   streamed. Its role is the project's flagship optimization target —
   the only in-hand model that exercises expert streaming (>RAM) and

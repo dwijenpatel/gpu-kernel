@@ -1,6 +1,7 @@
 # Bundle Update Log
 
 ## 2026-07-20
+* **Update**: fast tier live under wired_limit=19456 — measured decode 32.6 tok/s, TTFT 723ms; 20G wired/5% free (edge of daytime comfort). Baselines now logged for day and fast tiers.
 * **Creation**: Phase 0 started — measurement harness v1 (`harness/`: loop-N timing, interleaved A/B tournament, bandwidth probe) and adversarial verifier v1 (`verifier/`: fresh-random inputs, tolerance, NaN/Inf, determinism, holdout shapes). Verifier gate passes: 4/4 seeded cheat classes caught, honest kernel passes. First M5 measurement: naive copy kernel reaches 117.6 GB/s @512MB (77%% of 153GB/s spec, llama-server resident). Repo is now a uv project (mlx 0.32.0).
 * **Update**: Added `day` tier (gpt-oss-20b) + memwatch.sh; first measured M5 baseline logged — decode 41.0 tok/s, TTFT 678ms ([baseline farm](/project/baseline-farm.md)). Wired-limit and 80B setup deferred per operator.
 * **Update**: Kimi-family assessment — K3 (2.8T) marked non-target; Kimi-Linear-48B-A3B and future small K3-family models added to the [design](/project/design.md) watch list; K3 architecture noted as confirmation of P0/P1 kernel families.
