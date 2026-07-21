@@ -103,7 +103,15 @@ Model targets for E2E: Qwen3.6-35B-A3B (in-RAM dev target, 73.4% SWE-bench),
 Qwen3-Coder-Next-80B-A3B (streamed, flagship), gpt-oss-20b (baseline
 comparison; already well-optimized), GLM-5.x-Air (rented 64 GB box
 only). Non-target: GLM flagships / high-active-ratio MoE (stream
-poorly; wrong shape for the niche).
+poorly; wrong shape for the niche); Kimi K3 (2.8T — exceeds the dev
+SSD entirely; API-only relevance).
+
+Watch list: Kimi-Linear-48B-A3B (~29GB Q4, KDA linear attention) as a
+possible Phase-3/5 second streaming testbed covering the K3-style
+linear-attention kernel family; any future small open K3-family
+model ("K3-Linear" pattern) as a flagship-target candidate. K3's
+architecture (896-expert fine-grained MoE + hybrid linear attention)
+independently confirms the P0/P1 kernel-family choices.
 
 # 5. Architecture
 
