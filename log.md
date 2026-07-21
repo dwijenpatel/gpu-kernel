@@ -1,6 +1,7 @@
 # Bundle Update Log
 
 ## 2026-07-20
+* **Update**: Added `day` tier (gpt-oss-20b) + memwatch.sh; first measured M5 baseline logged — decode 41.0 tok/s, TTFT 678ms ([baseline farm](/project/baseline-farm.md)). Wired-limit and 80B setup deferred per operator.
 * **Update**: Kimi-family assessment — K3 (2.8T) marked non-target; Kimi-Linear-48B-A3B and future small K3-family models added to the [design](/project/design.md) watch list; K3 architecture noted as confirmation of P0/P1 kernel families.
 * **Update**: Small-coder investigation — Qwen3.6-35B-A3B (73.4% SWE-bench, 17.7GB IQ4_XS) added as the farm's in-RAM `fast` tier and new E2E dev target in the [design](/project/design.md); 80B remains deep tier/flagship.
 * **Creation**: Bootstrapped the [baseline farm](/project/baseline-farm.md) — llama.cpp + Qwen3-Coder-Next-UD-Q4_K_XL, farm.py telemetry client, CLAUDE.md session guide; added to Phase 0 in the [design](/project/design.md).

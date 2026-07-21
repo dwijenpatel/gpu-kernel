@@ -41,6 +41,11 @@ python3 tools/llm-farm/farm.py --tag <task-label> "prompt"   # or --file task.md
 
 # Tiers
 
+- **day** (daytime-safe): gpt-oss-20b MXFP4 (12GB) — fits the default
+  GPU budget, no sysctl. First measured baseline on base M5 (2026-07-20,
+  119-tok prompt): TTFT 678ms, prefill 175 tok/s, decode 41.0 tok/s;
+  15G wired / 17% free while serving. Laptop stays usable.
+
 - **fast** (default choice): Qwen3.6-35B-A3B — scores higher on
   SWE-bench Verified (73.4%) than the 80B (~70%) at 40% the size;
   in-RAM, est. 30-50 tok/s. Needs one-per-boot
