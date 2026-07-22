@@ -1,5 +1,8 @@
 # Bundle Update Log
 
+## 2026-07-22
+* **Creation**: [M5 census report](/project/m5-census.md) — overnight 3-round census PASSED stability; headline: M5 Neural Accelerators confirmed as real matrix hardware (15.4 TFLOPS fp16 = 3.6x measured ALU ceiling; Rigel found none on M4). Peak bandwidth 120GB/s (model assumption exact), gather floor 7GB/s, write cap 85GB/s, ridge 128 FLOP/byte; flash-moe SSD serialization does not reproduce on base M5.
+
 ## 2026-07-21
 * **Creation**: Phase 1 census suite implemented (`census/`: bandwidth by access pattern + working set, ALU FMA throughput/latency, matmul ceilings incl. simdgroup-vs-MLX/NA comparison, SSD-under-GPU-load contention, night orchestrator). All smoke tests pass; smoke already caught a page-cache leak in the SSD probe (fixed with F_NOCACHE on write). First hints: base-M5 ALU ~3.4+ TFLOPS fp32, gather collapses to ~17GB/s, SSD/GPU contention confirmed both directions.
 * **Creation**: Digested KernelBench + follow-up literature into [LLM-generated kernels](/llm-kernel-generation.md); adopted fast_p into the design's campaign scorecards; confirmed no Metal-targeting benchmark exists (gap = opportunity).
