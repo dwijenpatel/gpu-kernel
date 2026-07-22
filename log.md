@@ -1,6 +1,7 @@
 # Bundle Update Log
 
 ## 2026-07-22
+* **Update**: Design §9 added — positioning ("pipeline, not MLX tuning"), explicit upstream-vs-keep policy (upstream commodity wins for reach/credibility; keep streaming engine, cache policy, and the search pipeline), and the four adoption paths with the one-command OpenAI-compatible server as the Phase-6 packaging target.
 * **Update**: Metal 4 toolchain verified (Xcode 26.6 + Metal Toolchain 17F109; -std=metal4.0 compiles). NA quantized/fp8 probe (harness v2, metal-cpp) unblocked — next build item after tonight's audit sweep.
 * **Creation**: Phase 2 audit suite implemented (`audit/`: GGUF-extracted product shapes, MLX op audit vs rooflines, llama-bench E2E wrapper w/ MBU scoring; `census/`: SLC fine sweep + throttle curve; night orchestrator). Smoke findings: fine-grained MoE decode ~33%% MBU with MLX gather_qmm WORSE than naive loop at tiny expert shapes; gpt-oss chunky experts ~64%%; prefill ~70%% of NA ceiling; llama-bench cross-validates farm telemetry within 2.5%%. Xcode 26.6 installed, license acceptance pending.
 * **Creation**: [M5 census report](/project/m5-census.md) — overnight 3-round census PASSED stability; headline: M5 Neural Accelerators confirmed as real matrix hardware (15.4 TFLOPS fp16 = 3.6x measured ALU ceiling; Rigel found none on M4). Peak bandwidth 120GB/s (model assumption exact), gather floor 7GB/s, write cap 85GB/s, ridge 128 FLOP/byte; flash-moe SSD serialization does not reproduce on base M5.

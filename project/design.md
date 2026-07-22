@@ -180,7 +180,7 @@ long-running searches. Durations are estimates, gates are not.
 | P3 MoE decode campaign | 8-18 | Search ladder on P0-decode families; KV-quant kernels | MoE GEMV ≥60% MBU on M5; E2E Coder-30B decode ≥1.5× vs. llama.cpp; rank-correlation ≥0.9 M5→M4 Pro or family flagged for rental search |
 | P4 NA prefill campaign | 14-22 (overlaps P3) | `cooperative_tensor` GEMM/attention; fusion epilogues | TTFT ≥2× vs. llama.cpp at 32k ctx on M5 |
 | P5 Streaming | 18-26 | Component 6 streaming engine (flash-moe-informed); cache policy + I/O scheduling + fused dequant-gather | **Flagship: streamed 80B-A3B ≥10 tok/s sustained overnight on the MBP** |
-| P6 Legacy + productization | 24-28 | M4-path grading via rentals; packaging, docs, repro benchmarks | Kernel library + benchmark report demonstrating supporting criteria on both chip targets |
+| P6 Legacy + productization | 24-28 | M4-path grading via rentals; packaging per §9 (one-command server), docs, repro benchmarks | Kernel library + benchmark report demonstrating supporting criteria on both chip targets |
 
 Standing decision points: buy M5 Pro/Max mini when P1+P2 data
 quantifies the gain and prices normalize; escalate to ISA-level RE
@@ -222,3 +222,47 @@ $/month during campaigns), rentals (~$50-250/month), electricity.
 [5] [Exploring LLMs with MLX and the Neural Accelerators in the M5 GPU (Apple)](https://machinelearning.apple.com/research/exploring-llms-mlx-m5) — NA prefill speedups (3.3-4.1× TTFT vs M4), decode +19-27%.
 [6] [AlphaEvolve (DeepMind)](https://deepmind.google/discover/blog/alphaevolve-a-gemini-powered-coding-agent-for-designing-advanced-algorithms/) — search-loop pattern.
 [7] Sakana AI CUDA Engineer incident (Feb 2025) — reward-hacking cautionary reference for verifier design.
+
+# 9. Positioning & distribution
+
+**Positioning.** This project builds the measurement-and-search
+pipeline that produces near-roofline LLM kernels for Apple Silicon —
+with MLX as the primary substrate, first beneficiary, and public
+proving ground — plus the streaming capabilities MLX does not have.
+"Optimize MLX for M5" describes one delivery vector, not the asset:
+the pipeline is framework-agnostic and re-derives kernels per chip
+generation and per framework version.
+
+**Upstream-vs-keep policy** (decided per win, explicitly, never by
+default):
+
+- **Upstream** commodity kernel wins — ops MLX/llama.cpp would
+  eventually fix anyway (e.g. gather_qmm-class regressions, generic
+  op speedups). Channel: MLX/llama.cpp PRs. Purpose: reach (users get
+  faster silently via Ollama/LM Studio/MLX updates), credibility, a
+  public benchmark trail. Value capture ~0 by design.
+- **Keep** the differentiators: the expert-streaming engine and cache
+  policy, KV-quant integrations, the harness/verifier/search pipeline
+  itself, and fastest-path integrations. These carry the product.
+
+**Adoption paths** (target persona: M5 MacBook owner who wants local
+models faster and larger-than-RAM models at acceptable speed; will
+not clone repos or compile anything):
+
+| Path | Artifact | Friction | Value capture | Serves |
+|---|---|---|---|---|
+| 1 Invisible | upstream PRs | zero (app updates) | ~0 (credibility) | "faster" |
+| 2 **One-command server** (Phase-6 target) | brew-installable binary: pulls model, streams >RAM MoE, serves OpenAI API + web UI | one command | full | ">RAM models" + bundles kernels |
+| 3 Dev library | published custom-op package (uv add) | low, devs only | indirect | mlx-lm developers |
+| 4 Polished app | .dmg / menu bar / model manager | lowest for consumers | full | later, if thesis proves |
+
+Path-2 rationale: speaking the OpenAI API inherits every existing
+client (Open WebUI, editors, scripts) — no front-end to build; it is
+the productized farm rig, and Ollama's proven adoption playbook. The
+differentiator (big models on small Macs) is the acquisition hook;
+bundled kernel speedups are the retention.
+
+**Onboarding constraint:** the ~50GB model download is the real
+adoption cliff for >RAM models — the Path-2 tool must own resumable
+model fetching (ollama-pull-style); streaming makes
+usable-before-fully-downloaded plausible later.
