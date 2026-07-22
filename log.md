@@ -1,6 +1,7 @@
 # Bundle Update Log
 
 ## 2026-07-21
+* **Creation**: Digested KernelBench + follow-up literature into [LLM-generated kernels](/llm-kernel-generation.md); adopted fast_p into the design's campaign scorecards; confirmed no Metal-targeting benchmark exists (gap = opportunity).
 * **Creation**: [Phase 0 gate report](/project/phase0-report.md) — PASSED. Overnight 90-cycle run: copy/GEMM probes within ±2% (one launch-cycle outlier, burn-in rule adopted); sustained M5 bandwidth 126.6 GB/s. Phase 1 (census) begins.
 
 ## 2026-07-20

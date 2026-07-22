@@ -140,7 +140,10 @@ Six components, each independently testable:
    MLX/llama.cpp Metal sources as exemplars (MSL is
    lower-training-data than CUDA; context compensates). Diverse top-N
    finalists retained per family, not just the winner (structural
-   choices may rank differently on target chips).
+   choices may rank differently on target chips). Campaign scorecards
+   report KernelBench-style fast_p (fast_1, fast_1.5 over the audit
+   task suite) alongside %-of-roofline (see
+   [LLM-generated kernels](/llm-kernel-generation.md)).
 4. **Roofline census suite.** Microbenchmarks for: sustained bandwidth
    (read/write/copy, working-set sweep), FP32/FP16 ALU,
    `simdgroup_matrix`, NA `cooperative_tensor` across formats
