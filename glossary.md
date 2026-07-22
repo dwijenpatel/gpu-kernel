@@ -25,13 +25,16 @@ timestamp: 2026-07-19T00:00:00Z
 # D–K
 
 - **Decode** — The token-by-token generation phase of LLM inference; memory-bandwidth-bound.
+- **DVFS** — Dynamic voltage/frequency scaling: the GPU re-clocks itself with load; idle gaps slow clocks, corrupting naive benchmarks (fix: time-based warmup).
 - **Device / host** — The GPU / the CPU orchestrating it.
 - **Divergence** — Threads within one warp taking different branches, forcing both paths to execute.
 - **Dynamic caching** — M3+ GPU hardware allocating register/cache/threadgroup storage on demand.
 - **FLOPS / TFLOPS** — Floating-point operations per second / trillions thereof.
 - **FlashAttention** — Fused, tiled attention kernel that never materializes the N×N score matrix; enabled long context.
 - **Fusion (kernel fusion)** — Combining multiple logical ops into one kernel so intermediates stay on-chip.
+- **Gather floor** — Bandwidth under fully random access (~7 GB/s on base M5 vs ~120 streaming); the cost of scattered reads such as unbatched MoE expert fetches.
 - **GEMM** — General matrix multiply; the dominant kernel family in ML.
+- **GGUF** — llama.cpp's single-file weight format: quantized tensors + self-describing architecture metadata.
 - **Grid** — All blocks of one kernel launch.
 - **HBM** — High-bandwidth memory; stacked DRAM on datacenter GPUs (3+ TB/s).
 - **HIP / ROCm** — AMD's CUDA-clone kernel language / GPU compute platform.
@@ -59,6 +62,7 @@ timestamp: 2026-07-19T00:00:00Z
 - **Quantization** — Storing weights (or activations/KV) in fewer bits with scale factors; trades accuracy for bandwidth/capacity.
 - **Reduction** — Combining many values into one (sum, max) via a logarithmic tree of parallel steps.
 - **Registers** — Fastest per-thread storage; consumption gates occupancy.
+- **Ridge point** — Peak compute ÷ peak bandwidth (FLOP/byte); below it a kernel is memory-bound, above it compute-bound. Measured 128 FLOP/byte on base M5 (fp16).
 - **Roofline model** — Attainable performance = min(peak compute, bandwidth × arithmetic intensity).
 - **Shared memory (CUDA) / threadgroup memory (Metal)** — Programmer-managed on-chip scratchpad shared within a block.
 - **SIMT** — Single instruction, multiple threads: warps execute in lockstep on per-thread data.
