@@ -20,7 +20,7 @@ CONFIGS = [
     ("lean-35b", "qwen35b",
      "~/models/qwen3.6-35b/Qwen3.6-35B-A3B-UD-IQ4_XS.gguf",
      ["-ot", "blk\\.([0-9]|1[0-9]|2[0-9]|3[01])\\.ffn_.*_exps=CPU",
-      "--no-mmap"], 0),
+      "-mmp", "0"], 0),
 ]
 
 

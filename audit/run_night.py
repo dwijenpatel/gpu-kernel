@@ -29,9 +29,11 @@ def w_row(w, f, section, rnd, model, probe, value, unit, pct, iqr=0.0):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--smoke", action="store_true")
+    ap.add_argument("--rounds", type=int, default=None)
+    ap.add_argument("--gap-min", type=float, default=45.0)
     args = ap.parse_args()
     smoke = args.smoke
-    rounds = 1 if smoke else 3
+    rounds = args.rounds or (1 if smoke else 3)
 
     new = not os.path.exists(OUT)
     with open(OUT, "a", newline="") as fh:
@@ -49,8 +51,8 @@ def main():
             for r in mlx_audit.run(smoke=smoke):
                 w_row(w, fh, "mlx", str(i), r["model"], r["probe"],
                       r["value"], r["unit"], r["pct"], r["iqr"])
-            if i < rounds and not smoke:
-                time.sleep(45 * 60)
+            if i < rounds:
+                time.sleep(args.gap_min * 60)
 
         print("llama-bench E2E...")
         for r in llamabench.run(smoke=smoke):
