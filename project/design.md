@@ -266,3 +266,28 @@ bundled kernel speedups are the retention.
 adoption cliff for >RAM models — the Path-2 tool must own resumable
 model fetching (ollama-pull-style); streaming makes
 usable-before-fully-downloaded plausible later.
+
+# 10. Current artifacts — what people use today to host models locally
+
+The landscape our artifacts enter. "Engine" = runs the model;
+"wrapper" = packages an engine for humans; "front-end" = talks to an
+engine over an API.
+
+| Artifact | What it is | Relation to this project |
+|---|---|---|
+| **llama.cpp** | The C/C++ inference engine behind most local AI; defines the GGUF format; ships `llama-server` (OpenAI-compatible) and `llama-bench`. Metal backend, huge install base, our farm runs on it. | Audit baseline; upstream channel for commodity wins; its Metal MoE/streaming weaknesses are our opportunity |
+| **Ollama** | The dominant consumer wrapper (CLI + background service + model registry, `ollama pull/run`). Historically llama.cpp inside; added an MLX engine path in 2026. | The adoption playbook Path 2 imitates; reach target via upstreamed engine wins |
+| **LM Studio** | Desktop GUI app bundling both llama.cpp and MLX engines; model browser, chat UI, local server mode. | Same reach story as Ollama; Path-4 UX reference |
+| **MLX + mlx-lm** | Apple's open ML framework (arrays, Metal kernels, unified-memory-native) and its LLM layer (`mlx_lm.generate/serve`, HF model conversions). First to use M5 Neural Accelerators. | Primary substrate: audit target, kernel seed source, custom-op integration layer, upstream channel |
+| **MPS / MPSGraph** | Apple's closed pre-built Metal kernel library; what PyTorch's `mps` device calls. | Roofline audit reference only; not a channel (closed) |
+| **PyTorch (mps)** | Research/training framework with Metal backend; rarely used for serving on Mac. | Out of scope |
+| **vLLM (Mac/MLX ports)** | Server-grade engine (continuous batching, PagedAttention) with emerging Mac/MLX ports; multi-user oriented. | Watch item; our niche is single-user, but its scheduler ideas apply |
+| **flash-moe** | Niche C/Metal research engine streaming giant MoE models from SSD (209GB on 48GB RAM). | Closest prior art for the streaming track; architecture reference and the benchmark to beat |
+| **Core ML** | Apple's closed deploy-to-ANE/GPU compiler for app-embedded models. | Not kernel-accessible; out of scope |
+| **Front-ends** (Open WebUI, editor plugins, aider, etc.) | Clients that speak the OpenAI API to any local server. | Inherited for free by Path 2's OpenAI-compatible server |
+
+Reading of the field: consumer mindshare belongs to the wrappers
+(Ollama, LM Studio); engine truth lives in llama.cpp and MLX; nobody
+owns ">RAM models on consumer Macs" — flash-moe proved it possible,
+no mainstream artifact ships it. That's the seam Path 2 enters
+through.

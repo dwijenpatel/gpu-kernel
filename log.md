@@ -1,6 +1,7 @@
 # Bundle Update Log
 
 ## 2026-07-22
+* **Update**: Design §10 added — the current local-hosting landscape (llama.cpp, Ollama, LM Studio, MLX/mlx-lm, MPS, vLLM ports, flash-moe, Core ML, front-ends) with each artifact's relation to the project; field reading: nobody mainstream ships >RAM-model support — the Path-2 seam.
 * **Update**: Design §9 added — positioning ("pipeline, not MLX tuning"), explicit upstream-vs-keep policy (upstream commodity wins for reach/credibility; keep streaming engine, cache policy, and the search pipeline), and the four adoption paths with the one-command OpenAI-compatible server as the Phase-6 packaging target.
 * **Update**: Metal 4 toolchain verified (Xcode 26.6 + Metal Toolchain 17F109; -std=metal4.0 compiles). NA quantized/fp8 probe (harness v2, metal-cpp) unblocked — next build item after tonight's audit sweep.
 * **Creation**: Phase 2 audit suite implemented (`audit/`: GGUF-extracted product shapes, MLX op audit vs rooflines, llama-bench E2E wrapper w/ MBU scoring; `census/`: SLC fine sweep + throttle curve; night orchestrator). Smoke findings: fine-grained MoE decode ~33%% MBU with MLX gather_qmm WORSE than naive loop at tiny expert shapes; gpt-oss chunky experts ~64%%; prefill ~70%% of NA ceiling; llama-bench cross-validates farm telemetry within 2.5%%. Xcode 26.6 installed, license acceptance pending.
