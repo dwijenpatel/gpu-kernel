@@ -1,0 +1,36 @@
+"""Product tensor shapes, extracted from the actual GGUF files' metadata
+(2026-07-22). These are the shapes kernels must be fast at — the audit
+and later the search suite both draw from here.
+
+Per token decode, MoE FFN = for each of `used` experts: gate/up
+(d -> ff) x2 + down (ff -> d). Attention projs: q (d -> heads*k),
+kv (d -> kv_heads*k) x2, o (heads*k -> d).
+"""
+
+MODELS = {
+    "qwen35b": dict(layers=40, d=2048, experts=256, used=8, ff=512,
+                    heads=16, kv_heads=2, hd=256),
+    "coder80b": dict(layers=48, d=2048, experts=512, used=10, ff=512,
+                     heads=16, kv_heads=2, hd=256),
+    "gptoss20b": dict(layers=24, d=2880, experts=32, used=4, ff=2880,
+                      heads=64, kv_heads=8, hd=64),
+}
+
+BPW_Q4 = 4.5 / 8            # bytes/param, 4-bit + group-64 scales
+PEAK_BW = 120.4             # GB/s, measured census 2026-07-22
+PEAK_T16 = 15.4             # TFLOPS fp16 (NA path), census
+
+def expert_gemv_shapes(m):
+    """(out, in) weight shapes of one expert's three matmuls."""
+    return [(m["ff"], m["d"]), (m["ff"], m["d"]), (m["d"], m["ff"])]
+
+def attn_proj_shapes(m):
+    qk = m["heads"] * m["hd"]
+    kv = m["kv_heads"] * m["hd"]
+    return [(qk, m["d"]), (kv, m["d"]), (kv, m["d"]), (m["d"], qk)]
+
+def decode_active_bytes(m):
+    """Weight bytes touched per token (Q4): experts + shared-ish + attn."""
+    e = sum(a * b for a, b in expert_gemv_shapes(m)) * m["used"]
+    a = sum(x * y for x, y in attn_proj_shapes(m))
+    return (e + a) * m["layers"] * BPW_Q4

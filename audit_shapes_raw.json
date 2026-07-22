@@ -1,0 +1,40 @@
+{
+ "qwen3.6-35b": {
+  "block_count": 40,
+  "embedding_length": 2048,
+  "head_count": 16,
+  "head_count_kv": 2,
+  "expert_count": 256,
+  "expert_used_count": 8,
+  "key_length": 256,
+  "value_length": 256,
+  "expert_feed_forward_length": 512,
+  "feed_forward_length": 512,
+  "expert_shared_feed_forward_length": 512
+ },
+ "gpt-oss-20b": {
+  "block_count": 24,
+  "embedding_length": 2880,
+  "feed_forward_length": 2880,
+  "head_count": 64,
+  "head_count_kv": 8,
+  "expert_count": 32,
+  "expert_used_count": 4,
+  "key_length": 64,
+  "value_length": 64,
+  "expert_feed_forward_length": 2880
+ },
+ "coder-next-80b": {
+  "block_count": 48,
+  "embedding_length": 2048,
+  "feed_forward_length": 512,
+  "head_count": 16,
+  "head_count_kv": 2,
+  "expert_count": 512,
+  "expert_used_count": 10,
+  "key_length": 256,
+  "value_length": 256,
+  "expert_feed_forward_length": 512,
+  "expert_shared_feed_forward_length": 512
+ }
+}
