@@ -1,6 +1,7 @@
 # Bundle Update Log
 
 ## 2026-07-21
+* **Creation**: Phase 1 census suite implemented (`census/`: bandwidth by access pattern + working set, ALU FMA throughput/latency, matmul ceilings incl. simdgroup-vs-MLX/NA comparison, SSD-under-GPU-load contention, night orchestrator). All smoke tests pass; smoke already caught a page-cache leak in the SSD probe (fixed with F_NOCACHE on write). First hints: base-M5 ALU ~3.4+ TFLOPS fp32, gather collapses to ~17GB/s, SSD/GPU contention confirmed both directions.
 * **Creation**: Digested KernelBench + follow-up literature into [LLM-generated kernels](/llm-kernel-generation.md); adopted fast_p into the design's campaign scorecards; confirmed no Metal-targeting benchmark exists (gap = opportunity).
 * **Creation**: [Phase 0 gate report](/project/phase0-report.md) — PASSED. Overnight 90-cycle run: copy/GEMM probes within ±2% (one launch-cycle outlier, burn-in rule adopted); sustained M5 bandwidth 126.6 GB/s. Phase 1 (census) begins.
 
