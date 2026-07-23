@@ -21,6 +21,7 @@ platforms.
 
 * [Subproblems](subproblems/) - The recurring problems every kernel author solves: decomposition, memory access, latency hiding, specialized units, synchronization, fusion.
 * [LLM-generated kernels](llm-kernel-generation.md) - KernelBench, the fast_p metric, the RL follow-up wave, and what this project adopts from the automated-kernel field.
+* [OpenEvolve reviewed](openevolve-review.md) - The engine (adopted as Phase-3 orchestrator), its failed Metal-kernel example (-3.2% vs MLX; 2.8x README claim traced to a broken eval), and why the evaluator/seed/target layer is the moat.
 
 # The Bigger Picture
 

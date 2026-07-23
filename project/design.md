@@ -130,7 +130,14 @@ Six components, each independently testable:
    double-run determinism check; tolerance-band comparison vs. FP32/64
    reference; NaN/Inf probes; held-out shape suite never exposed to
    the search; GPU-hang watchdog with process isolation + auto-restart.
-3. **Search orchestrator** (Python). Candidate = MSL source string;
+3. **Search orchestrator**: OpenEvolve (decided 2026-07-23 after
+   repo review — see [OpenEvolve reviewed](/openevolve-review.md);
+   its own Metal-kernel example failed at −3.2% vs baseline for
+   reasons entirely in the evaluator/seed/target layer, which stays
+   ours: micro-op paired-A/B fitness, measured-headroom targets,
+   parity-or-better seeds, roofline feedback + compile errors via the
+   artifacts channel, custom MAP-Elites feature dimensions).
+   Candidate = MSL source string;
    compiled/launched via MLX `mx.fast.metal_kernel`. Search ladder,
    each rung productive on its own: (a) template autotuning over tile
    sizes/threadgroup shapes/unroll factors; (b) LLM-guided evolution
