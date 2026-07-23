@@ -9,3 +9,4 @@ LLM inference kernels for M5/M4, with an evolutionary-search core.
 * [Phase 0 gate report](phase0-report.md) - Exit-gate evidence: overnight reproducibility PASS + verifier cheat-catching PASS (2026-07-21).
 * [M5 census](m5-census.md) - Measured rooflines (2026-07-22): NA confirmed real (15.4 TFLOPS fp16, 3.6x ALU), 120GB/s peak, 7GB/s gather floor, ridge 128 FLOP/byte.
 * [Phase 2 audit](audit-report.md) - Ranked opportunity map (2026-07-23): MoE decode 26-37% MBU (first campaign), gather_qmm slower than naive loop (upstream-reportable), prefill near NA ceiling, no thermal throttle.
+* [NA probe](na-probe-report.md) - Harness v2 (2026-07-23): Metal-4 tensor ops reachable from mx.fast.metal_kernel (bit-exact, cooperative epilogues work); int8 18.6 TFLOPS > fp16 ceiling; packed int4 native; fp8 ruled out.

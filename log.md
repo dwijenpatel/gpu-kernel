@@ -1,6 +1,7 @@
 # Bundle Update Log
 
 ## 2026-07-23
+* **Creation**: [NA probe report](/project/na-probe-report.md) + `census/na_probe.py` (harness v2) — all three open census questions answered by measurement: (1) Metal-4 tensor ops fully reachable from mx.fast.metal_kernel (tensor_inline constructs in-shader from device pointers; matmul2d bit-exact vs mx.matmul; cooperative_tensor epilogues verified) — evolutionary search needs no library rebuild; (2) quantized inputs are native — int8×int8 measures 18.6 TFLOPS (ABOVE the 15.4 fp16 ceiling), packed int4b weights run at NA class with no dequant; (3) fp8 does not exist in the toolchain. New prefill ceiling candidate: i8×i4b→i32 at ~18.6T (+21%).
 * **Creation**: [Phase 2 audit report](/project/audit-report.md) — overnight 3-round sweep PASSED (19/21 probes ≤7% spread, no thermal throttle over 20min sustained). Headline: fine-grained MoE decode 26-37% MBU with kernel MBU ≈ llama.cpp E2E MBU (gains translate ~1:1); gather_qmm confirmed slower than naive loop at all fine-grained shapes (upstream-reportable); prefill 87-89% of NA ceiling at pp2048 (deprioritized); SLC gather window ~6-16MB at 29.5GB/s = 4x DRAM floor (expert-cache policy lever). Phase 2 closed; first campaign = MoE decode.
 
 ## 2026-07-22

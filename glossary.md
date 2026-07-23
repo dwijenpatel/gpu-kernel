@@ -19,6 +19,7 @@ timestamp: 2026-07-19T00:00:00Z
 - **Coalescing** — Hardware merging of a warp's adjacent memory accesses into few wide transactions; requirement for full bandwidth.
 - **Compute-bound** — Limited by arithmetic throughput rather than memory bandwidth.
 - **Continuous batching** — Serving scheduler admitting/retiring requests every decode step to keep batches full.
+- **Cooperative tensor** — Metal 4 register-resident tensor divided among a threadgroup's threads; lets a matmul's output receive in-register epilogues (softmax, activations) before any memory store.
 - **CUDA** — NVIDIA's proprietary GPU computing platform and C++ dialect.
 - **CUTLASS** — NVIDIA's open C++ template library for GEMM-class kernels.
 
@@ -70,6 +71,7 @@ timestamp: 2026-07-19T00:00:00Z
 - **SM (streaming multiprocessor)** — NVIDIA's per-GPU processing unit hosting resident blocks; Apple equivalent: GPU core.
 - **Speculative decoding** — Draft model proposes tokens; target model verifies them in one parallel (compute-shaped) pass.
 - **Tensor core** — Dedicated matrix-multiply-accumulate hardware; the bulk of modern GPU FLOPS.
+- **Tensor ops (Metal 4)** — MSL API (`mpp::tensor_ops::matmul2d` + `metal::tensor`) that programs the M5 Neural Accelerators from shaders; accepts fp16/bf16/int8 and packed 4-bit operands.
 - **Tile** — Rectangular sub-region of data processed as a unit by one level of the thread hierarchy.
 - **TMA (Tensor Memory Accelerator)** — Hopper engine that moves whole tensor tiles asynchronously from descriptors.
 - **Triton** — Python-embedded block-level kernel language/compiler; the research lingua franca. No production Metal backend.
