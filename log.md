@@ -1,5 +1,8 @@
 # Bundle Update Log
 
+## 2026-07-23
+* **Creation**: [Phase 2 audit report](/project/audit-report.md) — overnight 3-round sweep PASSED (19/21 probes ≤7% spread, no thermal throttle over 20min sustained). Headline: fine-grained MoE decode 26-37% MBU with kernel MBU ≈ llama.cpp E2E MBU (gains translate ~1:1); gather_qmm confirmed slower than naive loop at all fine-grained shapes (upstream-reportable); prefill 87-89% of NA ceiling at pp2048 (deprioritized); SLC gather window ~6-16MB at 29.5GB/s = 4x DRAM floor (expert-cache policy lever). Phase 2 closed; first campaign = MoE decode.
+
 ## 2026-07-22
 * **Update**: Design §10 added — the current local-hosting landscape (llama.cpp, Ollama, LM Studio, MLX/mlx-lm, MPS, vLLM ports, flash-moe, Core ML, front-ends) with each artifact's relation to the project; field reading: nobody mainstream ships >RAM-model support — the Path-2 seam.
 * **Update**: Design §9 added — positioning ("pipeline, not MLX tuning"), explicit upstream-vs-keep policy (upstream commodity wins for reach/credibility; keep streaming engine, cache policy, and the search pipeline), and the four adoption paths with the one-command OpenAI-compatible server as the Phase-6 packaging target.
