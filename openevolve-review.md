@@ -103,8 +103,8 @@ measured headroom (Phase 2):
 | Their failure cause | Our standing counter |
 |---|---|
 | E2E fitness, 10 min/candidate, no pairing | micro-op fitness (ms), interleaved A/B tournaments, ±2% gate, burn-in; E2E only as nightly validation |
-| Naive seed at −11.5% | seed = extracted MLX kernel sources (parity) + naive-loop (already beats gather_qmm) + tensor-op kernels (94% of library, NA-capable) |
-| Attacked MLX's best kernel | attack measured gaps: MoE decode 26–37% MBU, gather_qmm < loop, sdpa@4k 24–28% |
+| Naive seed at −11.5% | seed = extracted MLX kernel sources (parity) + tensor-op kernels (94% of library, NA-capable) |
+| Attacked MLX's best kernel | attack measured gaps: MoE decode 38–45% MBU at full-FFN granularity (corrected 2026-07-23 — see audit report), sdpa@4k 24–28% |
 | combined_score kitchen sink | direct speedup ratio + fast_p scorecards (design §5.3) |
 | Blind to bottlenecks | evaluator returns MBU / %-of-roofline per candidate — interpretable "you're at 31% of bandwidth" feedback |
 | 2.8x claim from broken eval | adversarial verifier (fresh inputs, holdouts, cheat classes) gates every timing |
@@ -129,11 +129,14 @@ Integration plan (the revised 1-day spike):
   window, NA format table, and the recorded Metal-4 API traps
   (is_valid_element, `#pragma unroll`, uchar storage pointers,
   bf16 pitfalls).
-- **Integration acceptance test with a known answer:** point the
-  loop at gather_qmm-shaped MoE decode where we KNOW the naive loop
-  wins by ~40%. If the search can't rediscover that, the wiring is
-  broken (their 2.8x/-3.2% saga shows silent wiring failure is the
-  default, not the exception).
+- **Integration acceptance test:** *(revised during the spike — the
+  planned "rediscover loop > gather_qmm" answer died when the paired
+  harness showed that finding was a launch-overhead artifact; see the
+  audit correction.)* Acceptance = pipeline mechanics verified
+  end-to-end: seed scores ≈1.0 vs itself through the full path,
+  broken candidates die in stage1 with errors fed back via
+  artifacts, correct candidates rank by measured paired speedup,
+  checkpoints resume. Any candidate >1.05× gets manual scrutiny.
 - LLM: ensemble via `api_base`; frontier model as primary initially;
   measure whether farm fast-35B mutations are viable as a cheap
   majority engine (with ms-scale fitness, the LLM becomes the

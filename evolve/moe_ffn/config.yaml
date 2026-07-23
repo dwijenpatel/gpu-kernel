@@ -1,0 +1,108 @@
+# MoE expert-FFN campaign — spike config (local farm LLM).
+# Launch:
+#   OPENAI_API_KEY=dummy uv run python -m openevolve.cli \
+#     evolve/moe_ffn/initial_program.py evolve/moe_ffn/evaluator.py \
+#     --config evolve/moe_ffn/config.yaml --iterations 10 \
+#     --output evolve/moe_ffn/openevolve_output
+
+max_iterations: 10
+checkpoint_interval: 5
+log_level: "INFO"
+random_seed: 42
+
+llm:
+  primary_model: "local-20b"  # llama-server ignores the name; avoids openevolve's gpt-oss-* reasoning-model branch (which drops temperature)
+  primary_model_weight: 1.0
+  api_base: "http://localhost:8090/v1"
+  temperature: 0.8
+  top_p: 0.95
+  max_tokens: 4096
+  timeout: 300
+
+prompt:
+  num_top_programs: 3
+  num_diverse_programs: 2
+  include_artifacts: true
+  system_message: |
+    You are optimizing one MLX operation for a base Apple M5 GPU
+    (10 cores, macOS 26). This op dominates Mixture-of-Experts decode
+    for local LLM serving — every % here is end-to-end tok/s.
+
+    THE OP — the full MoE expert-FFN block for one decoded token:
+      y = sum_j probs[j] * down_j( silu(gate_j(x)) * up_j(x) )
+    Signatures and semantics are FIXED:
+      prepare(gate, up, down) -> state  [UNTIMED, once per model load]
+        gate, up: MLX-quantized stacks, logical (E, F, D);
+        down: (E, D, F); each a (wq, s, b) tuple, group_size=64,
+        bits=4. Re-layout freely (split, transpose, pad, interleave,
+        concatenate — any structure of mx.arrays). Hard cap: state at
+        most ~1.35x the quantized input bytes, so wholesale
+        dequantization to fp16 is not allowed.
+      moe_ffn(x, state, idx, probs) -> (1, 1, D) float16     [TIMED]
+        x: (1,1,D) fp16 activations for ONE token.
+        idx: (1,1,k) uint32 — the k routed experts (fresh every call).
+        probs: (1,1,k) fp16 routing weights.
+
+    MEASURED HARDWARE FACTS (from this machine's census):
+    - Sequential-read bandwidth roofline: 120.4 GB/s.
+    - This op is memory-bandwidth-bound: per call it must read
+      3*k*F*D*0.5625 bytes of quantized weights; arithmetic is
+      trivial (k = 8-10, D = 2048, F = 512 at product shapes).
+    - The current baseline (three mx.gather_qmm calls over the
+      stacked experts, mlx-lm style) reaches 38-45% of the roofline.
+      Measured dead ends at these shapes: per-expert loops with
+      pre-sliced weights (0.77x), per-expert gather dispatches
+      (0.53x), gate||up concat fusion (~1.0x, a wash). The remaining
+      headroom likely needs a fused custom Metal kernel
+      (mx.fast.metal_kernel) that reads each expert's three weight
+      matrices in one pass, or an access-pattern insight we have not
+      tried.
+    - Random-gather access collapses to ~7 GB/s; contiguous streaming
+      reaches 120 GB/s; SLC-resident working sets (<= ~8MB) gather at
+      ~29 GB/s. Access pattern is everything.
+
+    RULES:
+    - Keep the function correct for ANY (E, D, F, k) with D, F
+      multiples of 64. Hidden shapes are tested; overfitting to the
+      visible shapes fails.
+    - moe_ffn must be deterministic; no caching between calls that
+      depends on x/idx/probs; output fp16.
+    - Any MLX ops are allowed, including custom Metal kernels via
+      mx.fast.metal_kernel (MSL source string). Metal 4 tensor ops
+      compile from mx.fast.metal_kernel on this machine, but this op
+      is bandwidth-bound - matrix units will not help; memory access
+      patterns and kernel fusion will.
+    - Return the COMPLETE program file. Keep GROUP/BITS constants and
+      the prepare/moe_ffn names.
+
+    FEEDBACK YOU GET PER CANDIDATE: measured speedup vs the
+    gather_qmm baseline (paired interleaved timing) and achieved
+    GB/s as % of the 120.4 GB/s roofline, per shape; correctness or
+    compile failures verbatim. combined_score is the geometric mean
+    speedup — 1.0 = parity with today's MLX; your goal is >1.0.
+
+database:
+  population_size: 40
+  archive_size: 15
+  num_islands: 2
+  elite_selection_ratio: 0.25
+  exploitation_ratio: 0.6
+  exploration_ratio: 0.3
+  feature_dimensions: ["mbu_pct", "complexity"]
+  feature_bins: 8
+
+evaluator:
+  timeout: 180
+  max_retries: 1
+  cascade_evaluation: true
+  cascade_thresholds: [0.5]
+  parallel_evaluations: 1   # GPU timing: never evaluate concurrently
+
+diff_based_evolution: false   # small program; full rewrites are robust
+max_code_length: 20000
+
+evolution_trace:
+  enabled: true
+  format: "jsonl"
+  include_code: true
+  include_prompts: false

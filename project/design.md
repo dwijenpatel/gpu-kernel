@@ -244,8 +244,8 @@ generation and per framework version.
 default):
 
 - **Upstream** commodity kernel wins — ops MLX/llama.cpp would
-  eventually fix anyway (e.g. gather_qmm-class regressions, generic
-  op speedups). Channel: MLX/llama.cpp PRs. Purpose: reach (users get
+  eventually fix anyway (generic op speedups, launch-overhead-class
+  fixes). Channel: MLX/llama.cpp PRs. Purpose: reach (users get
   faster silently via Ollama/LM Studio/MLX updates), credibility, a
   public benchmark trail. Value capture ~0 by design.
 - **Keep** the differentiators: the expert-streaming engine and cache

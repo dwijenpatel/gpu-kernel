@@ -85,13 +85,31 @@ across a night.
 
 # Ranked opportunity map (Phase 3+ campaigns)
 
-1. **MoE decode, fine-grained experts** (qwen35b 26%, coder80b 37% →
-   target ≥60%): the E2E decode lever for both product models;
-   kernel MBU ≈ E2E MBU so gains translate directly. ~1.9–2.3×
-   decode tok/s if target hit. Evidence it's reachable: gpt-oss 70%
-   on the same silicon. **First campaign — confirmed.**
-2. **`gather_qmm` regression** — upstream-reportable now; loop
-   formulation into the seed population. Cheapest win in the repo.
+> **CORRECTION (2026-07-23, Phase-3 spike):** items 1–2 as first
+> written conflated op granularity with formulation. The audit's
+> single-projection micro-ops made `gather_qmm` look worse than a
+> per-expert loop (19–22% vs 26–37%), but the single-gather call was
+> *launch-overhead-bound*, not bandwidth-inefficient. Re-measured at
+> the real op granularity (full expert-FFN block, gate/up/silu·mul/
+> down + routing weights, paired order-alternating A/B): the
+> gather_qmm path reaches **45.7 GB/s (38% MBU) qwen35b / 54.2 GB/s
+> (45%) coder80b**, and the loop formulation LOSES to it (0.77×),
+> as does per-expert gather (0.53×) and gate‖up fusion (1.02×, a
+> wash). Item 2 is withdrawn — do NOT report upstream. Item 1's
+> baseline is 38–45% MBU, so the campaign target ≥60–70% ≈
+> **1.3–1.8× decode**, and the remaining lever is a fused custom
+> kernel (one weight pass for all three projections), not MLX-op
+> recombination. E2E MBU (fast-35b 32%) < op MBU (38%) — the gap is
+> non-FFN overheads, consistent.
+
+1. **MoE decode, fine-grained experts** (corrected baseline: 38–45%
+   MBU at full-FFN granularity → target ≥60–70% ≈ 1.3–1.8× decode):
+   still the E2E lever for both product models; gpt-oss 70% on the
+   same silicon shows the ceiling is real. **First campaign —
+   confirmed.**
+2. ~~**`gather_qmm` regression** — upstream-reportable~~ *withdrawn;
+   see correction above. The measured artifact was per-call dispatch
+   overhead at micro-op granularity.*
 3. **sdpa decode** (24–29% @4k, ~54% @32k): the long-context agent
    lever; KV reads are contiguous so ≥70% should be reachable; 4k
    case likely launch/occupancy-bound, different fix than 32k.
