@@ -59,7 +59,7 @@ def run(smoke=False):
     for tag, key, path, extra, need in CONFIGS:
         if smoke and tag != "day-20b":
             continue
-        if need and limit and limit < need:
+        if need and (limit or 16384) < need:  # limit=0 means macOS default (~2/3 RAM)
             out.append(dict(tag=tag, probe="SKIPPED", value=0.0,
                             unit=f"wired_limit {limit}<{need}", pct=0.0))
             continue
