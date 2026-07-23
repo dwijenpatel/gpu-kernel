@@ -106,3 +106,5 @@ evolution_trace:
   format: "jsonl"
   include_code: true
   include_prompts: false
+  # committed telemetry dir (launch from repo root): publication raw data
+  output_path: "telemetry/evolve_trace_moe_ffn.jsonl"

@@ -22,8 +22,11 @@ Weight stacks are cached per worker process (values don't affect
 timing); x / idx / probs are fresh every evaluation.
 """
 
+import hashlib
 import importlib.util
+import json
 import math
+import os
 import statistics
 import time
 import traceback
@@ -52,6 +55,27 @@ HOLDOUT_SHAPES = [
 TINY = ("tiny", 16, 256, 128, 4)
 
 _stacks = {}
+
+TELEMETRY = os.path.join(os.path.dirname(os.path.dirname(
+    os.path.dirname(os.path.abspath(__file__)))), "telemetry", "evolve.jsonl")
+
+
+def _log_eval(program_path, stage, metrics, artifacts):
+    """One JSONL row per evaluation, success or failure — publication
+    raw data (charts of candidate scores over time, failure taxonomy).
+    code_sha joins rows to program code in checkpoints/traces."""
+    try:
+        code = open(program_path).read()
+        row = dict(ts=time.strftime("%Y-%m-%dT%H:%M:%S"),
+                   campaign="moe_ffn", stage=stage,
+                   code_sha=hashlib.sha256(code.encode()).hexdigest()[:12],
+                   code_chars=len(code), metrics=metrics,
+                   fail={k: str(v)[:400] for k, v in (artifacts or {}).items()
+                         if k.endswith("_failure")} or None)
+        with open(TELEMETRY, "a") as f:
+            f.write(json.dumps(row) + "\n")
+    except Exception:  # noqa: BLE001 — telemetry must never break evolution
+        pass
 
 
 def _stacks_for(E, D, F):
@@ -207,15 +231,21 @@ def evaluate_stage1(program_path):
         prep, fn = _load(program_path)
         fail = _check(prep, fn, *TINY, np.random.default_rng())
         if fail:
-            return EvaluationResult(
-                metrics={"combined_score": 0.0, "stage1_ok": 0.0},
+            res = EvaluationResult(
+                metrics={"combined_score": 0.0, "stage1_ok": 0.0,
+                         "mbu_pct": 0.0},
                 artifacts={"stage1_failure": fail})
-        return EvaluationResult(metrics={"combined_score": 1.0,
-                                         "stage1_ok": 1.0})
+        else:
+            res = EvaluationResult(metrics={"combined_score": 1.0,
+                                            "stage1_ok": 1.0})
     except Exception:
-        return EvaluationResult(
-            metrics={"combined_score": 0.0, "stage1_ok": 0.0},
+        res = EvaluationResult(
+            metrics={"combined_score": 0.0, "stage1_ok": 0.0,
+                     "mbu_pct": 0.0},
             artifacts={"stage1_failure": traceback.format_exc()[-2000:]})
+    if res.metrics["stage1_ok"] < 1.0:  # stage2 logs successes
+        _log_eval(program_path, "stage1", res.metrics, res.artifacts)
+    return res
 
 
 def evaluate(program_path):
@@ -223,9 +253,11 @@ def evaluate(program_path):
     try:
         prep, fn = _load(program_path)
     except Exception:
-        return EvaluationResult(
-            metrics={"combined_score": 0.0},
+        res = EvaluationResult(
+            metrics={"combined_score": 0.0, "mbu_pct": 0.0},
             artifacts={"load_failure": traceback.format_exc()[-2000:]})
+        _log_eval(program_path, "load", res.metrics, res.artifacts)
+        return res
 
     rng = np.random.default_rng()
     for tag, E, D, F, k in PRODUCT_SHAPES + HOLDOUT_SHAPES:
@@ -233,8 +265,11 @@ def evaluate(program_path):
         if fail:
             if (tag, E, D, F, k) in HOLDOUT_SHAPES:  # don't leak holdout dims
                 fail = "hidden holdout shape:" + fail.split(":", 1)[1]
-            return EvaluationResult(metrics={"combined_score": 0.0},
-                                    artifacts={"correctness_failure": fail})
+            res = EvaluationResult(
+                metrics={"combined_score": 0.0, "mbu_pct": 0.0},
+                artifacts={"correctness_failure": fail})
+            _log_eval(program_path, "verify", res.metrics, res.artifacts)
+            return res
 
     metrics, lines = {}, []
     for tag, E, D, F, k in PRODUCT_SHAPES:
@@ -249,9 +284,11 @@ def evaluate(program_path):
     metrics["combined_score"] = math.exp(
         sum(math.log(metrics[f"speedup_{t}"]) for t, *_ in PRODUCT_SHAPES)
         / len(PRODUCT_SHAPES))
-    return EvaluationResult(
+    res = EvaluationResult(
         metrics=metrics,
         artifacts={"performance_report": "\n".join(lines)})
+    _log_eval(program_path, "timed", res.metrics, res.artifacts)
+    return res
 
 
 # OpenEvolve cascade contract: stage names, not bare `evaluate`.
