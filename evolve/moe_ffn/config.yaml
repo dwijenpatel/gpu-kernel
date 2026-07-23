@@ -5,19 +5,21 @@
 #     --config evolve/moe_ffn/config.yaml --iterations 10 \
 #     --output evolve/moe_ffn/openevolve_output
 
-max_iterations: 10
-checkpoint_interval: 5
+max_iterations: 200
+checkpoint_interval: 10
 log_level: "INFO"
 random_seed: 42
 
 llm:
-  primary_model: "local-20b"  # llama-server ignores the name; avoids openevolve's gpt-oss-* reasoning-model branch (which drops temperature)
+  # llama-server ignores the model name; avoid openevolve's reasoning-model
+  # prefixes (gpt-oss-*, o1-*, ...) which silently drop temperature.
+  primary_model: "local-35b"     # night: serve.sh fast (Qwen3.6-35B)
   primary_model_weight: 1.0
   api_base: "http://localhost:8090/v1"
   temperature: 0.8
   top_p: 0.95
-  max_tokens: 4096
-  timeout: 300
+  max_tokens: 6144
+  timeout: 600
 
 prompt:
   num_top_programs: 3
@@ -75,6 +77,58 @@ prompt:
     - Return the COMPLETE program file. Keep GROUP/BITS constants and
       the prepare/moe_ffn names.
 
+    CURRENT CHAMPION (your starting point) is a fused two-dispatch
+    custom Metal implementation ("Design B"): dispatch 1 computes
+    silu(gate)*up in ONE weight pass per (expert, row) simdgroup;
+    dispatch 2 fuses the down-projection with the k-expert weighted
+    sum. It measures ~1.09x (qwen) / ~1.01x (coder) vs the MLX
+    gather_qmm path. Known inefficiencies you can attack:
+    - one simdgroup per threadgroup; one output row per simdgroup
+      (MLX's qmv does 4 rows/simdgroup with wider per-thread loads)
+    - scalar nibble unpack ((v >> 4n) & 0xF); MLX uses uint16 reads
+      with masked multiplies and pre-scaled x (see hints below)
+    - x is re-read from device per simdgroup (threadgroup caching or
+      processing multiple f rows per simdgroup would amortize it)
+    - dispatch 2 loops experts serially per output row
+    - occupancy/tiling constants are untuned (threadgroup sizes,
+      rows per simdgroup, grid shape)
+
+    Q4 WEIGHT LAYOUT (mx.quantize, group_size=64, bits=4):
+    - wq: uint32, 8 nibbles per word, LOW nibble first along the
+      input dimension; row-major (E, rows, in/8) contiguous.
+    - scales s and biases b: fp16, one per 64-element group,
+      (E, rows, in/64). Dequantized weight = q * s + b, so a group's
+      dot product = s * sum(q*x) + b * sum(x).
+
+    mx.fast.metal_kernel API RULES (verified on this machine):
+    - source is the kernel BODY only (no signature); inputs/outputs
+      are named pointers from input_names/output_names; thread
+      attributes like threadgroup_position_in_grid are available by
+      name. header is for #includes/using-declarations.
+    - grid is in THREADS (grid_x = threadgroups_x * threadgroup_x).
+    - pass runtime scalars (like k) as tiny uint32 input arrays.
+    - use #pragma unroll (NOT "#pragma unroll full").
+    - build kernels in prepare() (shape constants baked via Python
+      string formatting) and return them in state.
+
+    MEASURED DEAD ENDS at these shapes — do not resubmit:
+    - per-expert Python loop over pre-sliced weights: 0.77x
+    - one gather_qmm dispatch per expert: 0.53x
+    - gate||up concatenation feeding one gather_qmm: ~1.00x
+
+    SAFETY (STRICT — statically enforced, violations are rejected
+    before compilation): a hung kernel FREEZES this machine (no GPU
+    watchdog — measured). Kernel AND Python code may not contain
+    while loops, do/while, goto, volatile, for(;;), or
+    threadgroup/simdgroup barriers. Use only for loops with bounds
+    derived from shape constants, and simd_* reductions.
+
+    OUTPUT FORMAT (STRICT): respond with exactly one fenced code
+    block (```python ... ```) containing the COMPLETE program file —
+    imports, prepare(), moe_ffn(), any kernel sources. No prose
+    outside the fence. A response without a valid fenced complete
+    program is discarded.
+
     FEEDBACK YOU GET PER CANDIDATE: measured speedup vs the
     gather_qmm baseline (paired interleaved timing) and achieved
     GB/s as % of the 120.4 GB/s roofline, per shape; correctness or
@@ -82,9 +136,9 @@ prompt:
     speedup — 1.0 = parity with today's MLX; your goal is >1.0.
 
 database:
-  population_size: 40
-  archive_size: 15
-  num_islands: 2
+  population_size: 80
+  archive_size: 25
+  num_islands: 3
   elite_selection_ratio: 0.25
   exploitation_ratio: 0.6
   exploration_ratio: 0.3
