@@ -11,6 +11,9 @@ Run:   uv run python -m evolve.e2e.ab_bench [--ctx 512 16384 32768]
 """
 
 import argparse
+import subprocess as _sp
+import sys as _s
+sys_path_added = False
 import json
 import os
 import statistics
@@ -58,6 +61,17 @@ def run_arm(model, tokenizer, prompt, gen, patched, moe, sdpa):
             patch_mlx_lm.restore()
 
 
+def _preflight(force=False):
+    """Refuse to bench while other GPU workloads run (panic 2026-07-24)."""
+    pats = "run_campaign.py|eval_worker.py|llama-server|run_night"
+    r = _sp.run(["pgrep", "-fl", pats], capture_output=True, text=True)
+    others = [l for l in r.stdout.splitlines() if str(os.getpid()) not in l.split()[:1]]
+    if others and not force:
+        raise SystemExit(
+            "GPU busy with other workloads (use --force to override):\n"
+            + "\n".join(others[:5]))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ctx", type=int, nargs="+", default=[512, 16384, 32768])
@@ -65,7 +79,9 @@ def main():
     ap.add_argument("--gen", type=int, default=128)
     ap.add_argument("--moe-only", action="store_true")
     ap.add_argument("--sdpa-only", action="store_true")
+    ap.add_argument("--force", action="store_true")
     args = ap.parse_args()
+    _preflight(args.force)
     moe, sdpa = not args.sdpa_only, not args.moe_only
 
     print(f"loading {MODEL} ...")

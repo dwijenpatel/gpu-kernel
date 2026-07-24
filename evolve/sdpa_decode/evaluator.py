@@ -14,7 +14,7 @@ Layers (see project/gpu-hang-incident.md for why each exists):
    without touching the GPU, until a human removes the file.
 """
 
-import fcntl
+import fcntl  # noqa: F401 — kept for back-compat imports
 import hashlib
 import json
 import os
@@ -100,11 +100,13 @@ def _run(stage, program_path):
     if rejected is not None:
         _log_reject(program_path, "screen", rejected.artifacts)
         return rejected
-    # Serialize ALL GPU work across worker processes via flock, so
-    # parallel_evaluations>1 overlaps LLM generation with evaluation
-    # while paired timing never shares the GPU with another eval.
-    with open(os.path.join(_DIR, ".gpu_lock"), "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    # Serialize ALL GPU work MACHINE-WIDE (harness.gpulock): the
+    # 2026-07-24 IOGPU kernel panic came from two uncoordinated GPU
+    # processes; per-campaign locks are not enough.
+    import sys as _sys
+    _sys.path.insert(0, os.path.dirname(os.path.dirname(_DIR)))
+    from harness.gpulock import gpu_lock
+    with gpu_lock(tag=f"{stage}:%s" % os.path.basename(_DIR)):
         try:
             # re-check inside the lock: another worker may have engaged
             # the dead-man switch while we waited
@@ -131,7 +133,7 @@ def _run(stage, program_path):
                            f"work this run (a wedged command buffer can "
                            f"freeze the machine)."})
         finally:
-            fcntl.flock(lock, fcntl.LOCK_UN)
+            pass
     if p.returncode != 0:
         return EvaluationResult(
             metrics=dict(FAIL0),
