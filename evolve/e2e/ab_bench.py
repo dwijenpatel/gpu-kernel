@@ -75,13 +75,20 @@ def _preflight(force=False):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ctx", type=int, nargs="+", default=[512, 16384, 32768])
+    ap.add_argument("--model", default="/Users/dwijen/models/qwen3.6-35b-mlx-4bit")
     ap.add_argument("--reps", type=int, default=5)
     ap.add_argument("--gen", type=int, default=128)
     ap.add_argument("--moe-only", action="store_true")
     ap.add_argument("--sdpa-only", action="store_true")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--stock-only", action="store_true",
+                    help="bisect: run ONLY stock mlx-lm (no patches touch GPU)")
+    ap.add_argument("--patched-only", action="store_true",
+                    help="bisect: run ONLY the patched arm")
     args = ap.parse_args()
     _preflight(args.force)
+    global MODEL
+    MODEL = args.model
     moe, sdpa = not args.sdpa_only, not args.moe_only
 
     print(f"loading {MODEL} ...")
@@ -92,11 +99,16 @@ def main():
         prompt = build_prompt(tokenizer, ctx)
         rows = {False: [], True: []}
         hashes = {False: set(), True: set()}
-        # warmup both arms (compile kernels, page weights)
-        for p in (False, True):
+        # which arms run (bisect control)
+        arms = [False, True]
+        if args.stock_only:
+            arms = [False]
+        elif args.patched_only:
+            arms = [True]
+        for p in arms:  # warmup (compile kernels, page weights)
             run_arm(model, tokenizer, build_prompt(tokenizer, 64), 8, p, moe, sdpa)
         for rep in range(args.reps):
-            order = (False, True) if rep % 2 == 0 else (True, False)
+            order = arms if rep % 2 == 0 else arms[::-1]
             for patched in order:
                 r = run_arm(model, tokenizer, prompt, args.gen, patched,
                             moe, sdpa)
@@ -106,12 +118,18 @@ def main():
                     f.write(json.dumps(dict(
                         ts=time.strftime("%Y-%m-%dT%H:%M:%S"), ctx=ctx,
                         patched=patched, moe=moe, sdpa=sdpa, **r)) + "\n")
-        s = statistics.median([r["decode_tps"] for r in rows[False]])
-        p = statistics.median([r["decode_tps"] for r in rows[True]])
-        same = hashes[False] == hashes[True]
-        print(f"ctx={ctx:>6}: stock {s:.2f} tok/s | patched {p:.2f} tok/s "
-              f"| speedup {p/s:.4f}x | outputs identical: {same}")
-        if not same:
+        s = statistics.median([r["decode_tps"] for r in rows[False]]) if rows[False] else 0
+        p = statistics.median([r["decode_tps"] for r in rows[True]]) if rows[True] else 0
+        if rows[False] and rows[True]:
+            same = hashes[False] == hashes[True]
+            print(f"ctx={ctx:>6}: stock {s:.2f} tok/s | patched {p:.2f} tok/s "
+                  f"| speedup {p/s:.4f}x | outputs identical: {same}")
+        else:
+            arm = "stock" if rows[False] else "patched"
+            print(f"ctx={ctx:>6}: {arm}-only {(s or p):.2f} tok/s "
+                  f"({len(rows[False] or rows[True])} reps clean)")
+            same = True
+        if rows[False] and rows[True] and not same:
             print(f"   WARNING ctx={ctx}: output hashes differ "
                   f"(stock {sorted(hashes[False])}, patched {sorted(hashes[True])})")
 
