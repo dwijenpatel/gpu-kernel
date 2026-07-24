@@ -50,8 +50,18 @@ def _spent():
 
 
 def _add_spend(usd):
-    with open(SPEND_FILE, "w") as f:
-        f.write(f"{_spent() + usd:.6f}")
+    # read-modify-write under flock: 4 parallel workers race otherwise
+    # (measured: spend file said $0.64 while true telemetry spend was
+    # $14.10 — the cap must see true cumulative spend)
+    import fcntl
+    with open(SPEND_FILE + ".lock", "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        try:
+            cur = _spent()
+            with open(SPEND_FILE, "w") as f:
+                f.write(f"{cur + usd:.6f}")
+        finally:
+            fcntl.flock(lk, fcntl.LOCK_UN)
 
 
 class HardenedClaudeLLM(ClaudeCodeLLM):
