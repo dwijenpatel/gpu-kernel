@@ -1,8 +1,9 @@
 #!/bin/zsh
 # One-command overnight launch for the moe_ffn campaign.
-# Clears stray servers/runs, resets per-run state, then starts the
-# watchdog (which launches and supervises the campaign) under
-# caffeinate so the machine stays awake on AC.
+# Clears stray servers/runs, resets per-run state, STARTS the campaign,
+# then starts a watchdog that supervises it (resume-on-crash,
+# canary-gated restart on GPU hang). caffeinate keeps the machine awake
+# on AC.
 #
 #   zsh evolve/moe_ffn/launch_overnight.sh
 #
@@ -13,6 +14,7 @@ cd "$(dirname "$0")/../.." || exit 1
 
 pkill -f llama-server 2>/dev/null
 pkill -f run_campaign.py 2>/dev/null
+pkill -f watchdog.sh 2>/dev/null
 rm -f telemetry/.moe_ffn_best telemetry/.moe_ffn_llm_spend \
       evolve/moe_ffn/.gpu_lock
 sleep 2
@@ -20,7 +22,16 @@ sleep 2
 export CAMPAIGN_MAX_USD="${CAMPAIGN_MAX_USD:-150}"
 export CAMPAIGN_ITERATIONS="${CAMPAIGN_ITERATIONS:-250}"
 
+# 1) start the campaign now (log stream the watchdog also appends to)
+nohup uv run python evolve/moe_ffn/run_campaign.py \
+      --iterations "$CAMPAIGN_ITERATIONS" \
+      > /tmp/evolve_night.log 2>&1 &
+camp_pid=$!
+echo "campaign pid $camp_pid"
+
+# 2) give it a head start, then launch the supervisor
+sleep 5
 nohup caffeinate -s zsh evolve/moe_ffn/watchdog.sh \
       > /tmp/evolve_watchdog.out 2>&1 &
-echo "launched watchdog pid $! (max_usd=$CAMPAIGN_MAX_USD iters=$CAMPAIGN_ITERATIONS)"
-echo "check in ~2 min:  tail -3 /tmp/evolve_night.log"
+echo "watchdog pid $! (max_usd=$CAMPAIGN_MAX_USD iters=$CAMPAIGN_ITERATIONS)"
+echo "check in ~3 min:  tail -5 /tmp/evolve_night.log"
