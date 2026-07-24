@@ -1,9 +1,16 @@
 # Repo guide for Claude Code sessions
 
-This repo is an OKF knowledge bundle + active project. New docs are OKF
-concepts (YAML frontmatter with `type:`, listed in the directory's
-`index.md`, logged in `log.md`). Start at `index.md`; project design at
-`project/design.md`.
+This repo is a SOFTWARE ARTIFACT (see `README.md`): measurement
+harness, verifier, census/audit suites, and the evolutionary kernel
+pipeline. The OKF knowledge bundle (`index.md`, `log.md`,
+`glossary.md`, `foundations/`, `subproblems/`, `model-serving/`,
+`platforms/`, `project/`, and the root concept docs) lives in this
+directory but is PRIVATE — gitignored, never committed. Keep
+maintaining it locally exactly as before: new docs are OKF concepts
+(YAML frontmatter with `type:`, listed in the directory's `index.md`,
+logged in `log.md`); start at `index.md`; project design at
+`project/design.md`. Anything meant for the public repo goes in
+`README.md` or code-adjacent docs (e.g. `evolve/*/README.md`).
 
 ## Local LLM farm (offload coding tasks + collect baseline telemetry)
 

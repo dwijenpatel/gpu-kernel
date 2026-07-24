@@ -1,2 +1,16 @@
 __pycache__/
 evolve/*/openevolve_output/
+
+# Knowledge bundle (OKF research notes) — private to this directory,
+# not part of the software artifact
+/index.md
+/log.md
+/glossary.md
+/next-steps.md
+/llm-kernel-generation.md
+/openevolve-review.md
+/foundations/
+/subproblems/
+/model-serving/
+/platforms/
+/project/
