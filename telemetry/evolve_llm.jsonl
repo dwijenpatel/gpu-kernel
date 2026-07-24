@@ -1,0 +1,8 @@
+{"ts": "2026-07-23T22:52:36", "campaign": "moe_ffn", "model": "claude-sonnet-5", "cost_usd": 0.149129, "spend_total": 0.149129, "wall_s": 5.4, "in_tokens": 2, "out_tokens": 11, "cache_read": 0}
+{"ts": "2026-07-23T23:19:50", "campaign": "moe_ffn", "model": "claude-sonnet-5", "cost_usd": 0.39638720000000005, "spend_total": 0.396387, "wall_s": 243.0, "in_tokens": 2, "out_tokens": 22669, "cache_read": 25774}
+{"ts": "2026-07-23T23:29:31", "campaign": "moe_ffn", "model": "claude-sonnet-5", "cost_usd": 0.6121922, "spend_total": 0.612192, "wall_s": 435.2, "in_tokens": 2, "out_tokens": 37056, "cache_read": 25774, "cache_write": 7184}
+{"ts": "2026-07-23T23:39:07", "campaign": "moe_ffn", "model": "claude-sonnet-5", "cost_usd": 0.4852784, "spend_total": 0.485278, "wall_s": 334.5, "in_tokens": 2, "out_tokens": 31325, "cache_read": 32958, "cache_write": 0}
+{"ts": "2026-07-23T23:41:48", "campaign": "moe_ffn", "model": "claude-sonnet-5", "cost_usd": 0.150232, "spend_total": 0.150232, "wall_s": 5.3, "in_tokens": 2, "out_tokens": 64, "cache_read": 0, "cache_write": 24774}
+{"ts": "2026-07-23T23:45:22", "campaign": "moe_ffn", "model": "claude-sonnet-5", "cost_usd": 0.3693147, "spend_total": 0.369315, "wall_s": 202.4, "in_tokens": 2, "out_tokens": 19901, "cache_read": 23269, "cache_write": 9720}
+{"ts": "2026-07-23T23:45:36", "campaign": "moe_ffn", "model": "claude-sonnet-5", "cost_usd": 0.3499597, "spend_total": 0.34996, "wall_s": 216.4, "in_tokens": 2, "out_tokens": 18611, "cache_read": 23269, "cache_write": 9720}
+{"ts": "2026-07-23T23:48:34", "campaign": "moe_ffn", "model": "claude-sonnet-5", "cost_usd": 0.6285697, "spend_total": 0.62857, "wall_s": 394.9, "in_tokens": 2, "out_tokens": 37185, "cache_read": 23269, "cache_write": 9720}

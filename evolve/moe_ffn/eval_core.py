@@ -70,7 +70,7 @@ def _log_eval(program_path, stage, metrics, artifacts):
                    campaign="moe_ffn", stage=stage,
                    code_sha=hashlib.sha256(code.encode()).hexdigest()[:12],
                    code_chars=len(code), metrics=metrics,
-                   fail={k: str(v)[:400] for k, v in (artifacts or {}).items()
+                   fail={k: str(v)[-400:] for k, v in (artifacts or {}).items()
                          if k.endswith("_failure")} or None)
         with open(TELEMETRY, "a") as f:
             f.write(json.dumps(row) + "\n")

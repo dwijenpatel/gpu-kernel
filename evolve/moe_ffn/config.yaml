@@ -9,17 +9,26 @@ max_iterations: 200
 checkpoint_interval: 10
 log_level: "INFO"
 random_seed: 42
+# dead-man nights self-terminate instead of burning LLM calls until dawn
+early_stopping_patience: 15
+early_stopping_metric: "combined_score"
 
 llm:
-  # llama-server ignores the model name; avoid openevolve's reasoning-model
-  # prefixes (gpt-oss-*, o1-*, ...) which silently drop temperature.
-  primary_model: "local-35b"     # night: serve.sh fast (Qwen3.6-35B)
+  # Mutation engine: Sonnet 5 via hardened claude-CLI adapter
+  # (evolve/moe_ffn/claude_mutator.py, wired by run_campaign.py's
+  # init_client hook — launching via openevolve.cli would silently use
+  # the OpenAI path instead; always launch with run_campaign.py).
+  # Local-35b mutator measured impractical (thinking at 19 tok/s: 0
+  # iterations in 30 min); local-model "diversity" dropped per
+  # operator (correlated-blind-spot literature).
+  primary_model: "claude-sonnet-5"
   primary_model_weight: 1.0
-  api_base: "http://localhost:8090/v1"
-  temperature: 0.8
-  top_p: 0.95
-  max_tokens: 6144
-  timeout: 600
+  max_tokens: 16000
+  timeout: 600      # xhigh thinking on full prompts can run long; killpg on expiry
+  retries: 3
+  retry_delay: 5
+  reasoning_effort: "xhigh"
+  max_budget_usd: 5.0
 
 prompt:
   num_top_programs: 3
@@ -108,8 +117,12 @@ prompt:
     - grid is in THREADS (grid_x = threadgroups_x * threadgroup_x).
     - pass runtime scalars (like k) as tiny uint32 input arrays.
     - use #pragma unroll (NOT "#pragma unroll full").
-    - build kernels in prepare() (shape constants baked via Python
-      string formatting) and return them in state.
+    - build kernels in prepare() (shape constants baked into the
+      source string) and return them in state. CAUTION: if you build
+      MSL with Python str.format(), every literal MSL brace must be
+      doubled ({{ }}); safer is plain string concatenation or
+      f-strings with doubled braces. Unbalanced braces = KeyError at
+      prepare() time.
 
     MEASURED DEAD ENDS at these shapes — do not resubmit:
     - per-expert Python loop over pre-sliced weights: 0.77x
@@ -123,11 +136,16 @@ prompt:
     threadgroup/simdgroup barriers. Use only for loops with bounds
     derived from shape constants, and simd_* reductions.
 
+    YOU HAVE NO TOOLS. There is no shell, no file access, no
+    environment to inspect — every tool call is denied and only wastes
+    effort. All facts you need are in this prompt. Answer directly.
+
     OUTPUT FORMAT (STRICT): respond with exactly one fenced code
     block (```python ... ```) containing the COMPLETE program file —
     imports, prepare(), moe_ffn(), any kernel sources. No prose
-    outside the fence. A response without a valid fenced complete
-    program is discarded.
+    outside the fence, no explanations. Keep the file under ~180
+    lines — responses that exceed the token budget get truncated
+    mid-string and are discarded as syntax errors.
 
     FEEDBACK YOU GET PER CANDIDATE: measured speedup vs the
     gather_qmm baseline (paired interleaved timing) and achieved
@@ -146,11 +164,11 @@ database:
   feature_bins: 8
 
 evaluator:
-  timeout: 180
+  timeout: 360   # includes flock queue-wait with 4 workers; per-subprocess hang cap stays 150s
   max_retries: 1
   cascade_evaluation: true
   cascade_thresholds: [0.5]
-  parallel_evaluations: 1   # GPU timing: never evaluate concurrently
+  parallel_evaluations: 4   # GPU serialized via evaluator flock; 4 workers keep a candidate always ready
 
 diff_based_evolution: false   # small program; full rewrites are robust
 max_code_length: 20000

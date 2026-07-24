@@ -14,6 +14,7 @@ Layers (see project/gpu-hang-incident.md for why each exists):
    without touching the GPU, until a human removes the file.
 """
 
+import fcntl
 import json
 import os
 import re
@@ -76,24 +77,38 @@ def _run(stage, program_path):
     rejected = _static_screen(program_path)
     if rejected is not None:
         return rejected
-    try:
-        p = subprocess.run(
-            [sys.executable, os.path.join(_DIR, "eval_worker.py"),
-             stage, program_path],
-            capture_output=True, text=True, timeout=HANG_TIMEOUT_S,
-            cwd=os.path.dirname(os.path.dirname(_DIR)))
-    except subprocess.TimeoutExpired:
-        os.makedirs(os.path.dirname(KILL_FILE), exist_ok=True)
-        with open(KILL_FILE, "w") as f:
-            f.write(f"hang at stage={stage}\nprogram:\n"
-                    + open(program_path).read())
-        return EvaluationResult(
-            metrics=dict(FAIL0),
-            artifacts={"hang_failure":
-                       f"evaluation exceeded {HANG_TIMEOUT_S}s and was "
-                       f"killed. DEAD-MAN SWITCH ENGAGED: no further GPU "
-                       f"work this run (a wedged command buffer can "
-                       f"freeze the machine)."})
+    # Serialize ALL GPU work across worker processes via flock, so
+    # parallel_evaluations>1 overlaps LLM generation with evaluation
+    # while paired timing never shares the GPU with another eval.
+    with open(os.path.join(_DIR, ".gpu_lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            # re-check inside the lock: another worker may have engaged
+            # the dead-man switch while we waited
+            if os.path.exists(KILL_FILE):
+                return EvaluationResult(
+                    metrics=dict(FAIL0),
+                    artifacts={"dead_man_switch": "GPU work disabled "
+                               "(engaged while queued for the GPU lock)."})
+            p = subprocess.run(
+                [sys.executable, os.path.join(_DIR, "eval_worker.py"),
+                 stage, program_path],
+                capture_output=True, text=True, timeout=HANG_TIMEOUT_S,
+                cwd=os.path.dirname(os.path.dirname(_DIR)))
+        except subprocess.TimeoutExpired:
+            os.makedirs(os.path.dirname(KILL_FILE), exist_ok=True)
+            with open(KILL_FILE, "w") as f:
+                f.write(f"hang at stage={stage}\nprogram:\n"
+                        + open(program_path).read())
+            return EvaluationResult(
+                metrics=dict(FAIL0),
+                artifacts={"hang_failure":
+                           f"evaluation exceeded {HANG_TIMEOUT_S}s and was "
+                           f"killed. DEAD-MAN SWITCH ENGAGED: no further GPU "
+                           f"work this run (a wedged command buffer can "
+                           f"freeze the machine)."})
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
     if p.returncode != 0:
         return EvaluationResult(
             metrics=dict(FAIL0),

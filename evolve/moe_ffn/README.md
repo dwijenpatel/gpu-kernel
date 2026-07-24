@@ -5,16 +5,27 @@ for the contract) against the mlx-lm-style triple-`gather_qmm` baseline,
 orchestrated by OpenEvolve with this repo's measurement discipline
 wrapped in [evaluator.py](evaluator.py).
 
-Launch (from repo root; farm serving on :8090 for the local-LLM config):
+Mutations come from **Sonnet 5 via a hardened `claude -p` adapter**
+([claude_mutator.py](claude_mutator.py): settings/MCP/slash isolation,
+`--max-turns 1` pure completion, JSON-envelope cost telemetry to
+`telemetry/evolve_llm.jsonl`, process-group kill on timeout,
+exponential backoff + rate-limit-wall cooldown, run-level spend cap
+via `CAMPAIGN_MAX_USD`). Local-model mutation was measured
+impractical (35B thinking at 19 tok/s: 0 iterations in 30 min) and
+local "diversity" was dropped deliberately (correlated-blind-spot
+findings). No farm server is needed for the campaign.
+
+Launch via the library-API launcher (the CLI path cannot inject the
+adapter). Initial program = the fused Design-B seed
+(`seeds/fused_b.py`); the evaluator's baseline stays MLX gather_qmm:
 
 ```bash
-OPENAI_API_KEY=dummy uv run python -m openevolve.cli \
-  evolve/moe_ffn/initial_program.py evolve/moe_ffn/evaluator.py \
-  --config evolve/moe_ffn/config.yaml --iterations 10 \
-  --output evolve/moe_ffn/openevolve_output
+CAMPAIGN_MAX_USD=150 nohup uv run python evolve/moe_ffn/run_campaign.py \
+  --iterations 200 > /tmp/evolve_night.log 2>&1 &
 ```
 
 Resume: add `--checkpoint evolve/moe_ffn/openevolve_output/checkpoints/checkpoint_<N>`.
+Reset per-run state before a fresh campaign: `rm -f telemetry/.moe_ffn_best telemetry/.moe_ffn_llm_spend`.
 
 ## Spike results (2026-07-23, 10 iterations, farm day-20b as mutator)
 

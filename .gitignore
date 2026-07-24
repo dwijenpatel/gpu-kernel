@@ -14,3 +14,11 @@ evolve/*/openevolve_output/
 /model-serving/
 /platforms/
 /project/
+
+# moe_ffn campaign transient state (per-run, not artifacts)
+evolve/moe_ffn/openevolve_output/
+evolve/moe_ffn/openevolve_output_*/
+evolve/moe_ffn/.gpu_lock
+telemetry/.moe_ffn_best
+telemetry/.moe_ffn_llm_spend
+telemetry/.moe_ffn_llm_spend
