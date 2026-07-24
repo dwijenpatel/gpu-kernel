@@ -41,6 +41,7 @@ def build_prompt(tokenizer, n_tokens):
 def run_arm(model, tokenizer, prompt, gen, patched, moe, sdpa):
     if patched:
         patch_mlx_lm.apply(moe=moe, sdpa=sdpa)
+        patch_mlx_lm.reset_counts()
     try:
         sampler = make_sampler(temp=0.0)
         t0 = time.perf_counter()
@@ -53,9 +54,20 @@ def run_arm(model, tokenizer, prompt, gen, patched, moe, sdpa):
                 ttft = time.perf_counter() - t0
             last = r
             text.append(r.text)
+        calls = dict(patch_mlx_lm.CALLS) if patched else {"moe": 0, "sdpa": 0}
+        if patched:
+            # A patch that never fires looks like a perfect 1.00x result.
+            # (2026-07-24: qwen3_moe models silently ran stock all day.)
+            if moe and calls["moe"] == 0:
+                raise SystemExit("PATCH DID NOT FIRE: moe kernel never called "
+                                 "- model family not covered by patch_mlx_lm")
+            if sdpa and calls["sdpa"] == 0:
+                raise SystemExit("PATCH DID NOT FIRE: sdpa kernel never called "
+                                 "- model family not covered by patch_mlx_lm")
         return dict(decode_tps=last.generation_tps, ttft_s=ttft,
                     prefill_tps=last.prompt_tps, n_gen=last.generation_tokens,
-                    text_hash=hash("".join(text)) & 0xFFFFFFFF)
+                    text_hash=hash("".join(text)) & 0xFFFFFFFF,
+                    moe_calls=calls["moe"], sdpa_calls=calls["sdpa"])
     finally:
         if patched:
             patch_mlx_lm.restore()

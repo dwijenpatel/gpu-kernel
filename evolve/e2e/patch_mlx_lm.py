@@ -41,6 +41,12 @@ _champ = _load_mod(os.path.join(_EVOLVE, "sdpa_decode", "seeds",
                                 "champion_c2.py"), "champion_c2")
 
 _orig = {}
+CALLS = {"moe": 0, "sdpa": 0}
+
+
+def reset_counts():
+    CALLS["moe"] = 0
+    CALLS["sdpa"] = 0
 
 
 def _moe_call(self, x):
@@ -66,6 +72,7 @@ def _moe_call(self, x):
         state = _fused.prepare(gate_w, up_w, down_w)
         self._fused_state = state
 
+    CALLS["moe"] += 1
     y = _fused.moe_ffn(x, state, inds.astype(mx.uint32),
                        scores.astype(x.dtype))
     y = y.astype(x.dtype)
@@ -78,30 +85,80 @@ def _moe_call(self, x):
     return y
 
 
+def _moe_call_plain(self, x):
+    """qwen3_moe family (Qwen3MoeSparseMoeBlock): no shared expert."""
+    if not (x.ndim == 3 and x.shape[0] == 1 and x.shape[1] == 1):
+        return _orig["moe_call_plain"](self, x)     # prefill/batch: stock
+
+    gates = self.gate(x)
+    gates = mx.softmax(gates, axis=-1, precise=True)
+    k = self.top_k
+    inds = mx.argpartition(gates, kth=-k, axis=-1)[..., -k:]
+    scores = mx.take_along_axis(gates, inds, axis=-1)
+    if self.norm_topk_prob:
+        scores = scores / mx.sum(scores, axis=-1, keepdims=True)
+
+    state = getattr(self, "_fused_state", None)
+    if state is None:
+        sm = self.switch_mlp
+        state = _fused.prepare(
+            (sm.gate_proj.weight, sm.gate_proj.scales, sm.gate_proj.biases),
+            (sm.up_proj.weight, sm.up_proj.scales, sm.up_proj.biases),
+            (sm.down_proj.weight, sm.down_proj.scales, sm.down_proj.biases))
+        self._fused_state = state
+
+    CALLS["moe"] += 1
+    y = _fused.moe_ffn(x, state, inds.astype(mx.uint32),
+                       scores.astype(x.dtype))
+    return y.astype(x.dtype)
+
+
 def _sdpa(queries, keys, values, cache, scale, mask, sinks=None):
     if (sinks is None and not hasattr(cache, "bits")
             and queries.ndim == 4 and queries.shape[0] == 1
             and queries.shape[2] == 1 and queries.dtype in (mx.float16, mx.bfloat16)
             and isinstance(keys, mx.array) and keys.dtype == queries.dtype
             and (mask is None or (isinstance(mask, str) and mask == "causal"))):
+        CALLS["sdpa"] += 1
         return _champ.sdpa_decode(queries, keys, values, float(scale))
     return _orig["sdpa"](queries, keys, values, cache, scale, mask,
                          sinks=sinks)
 
 
 def apply(moe=True, sdpa=True):
+    """Patch every mlx-lm module family we support.
+
+    Each family imports scaled_dot_product_attention into its OWN
+    namespace, so the reference must be rebound per module (patching
+    only qwen3_next silently no-ops on qwen3_moe models - this cost us
+    a full day of stock-vs-stock measurements on 2026-07-24).
+    """
     import mlx_lm.models.qwen3_next as q3n
-    if moe and "moe_call" not in _orig:
-        _orig["moe_call"] = q3n.Qwen3NextSparseMoeBlock.__call__
-        q3n.Qwen3NextSparseMoeBlock.__call__ = _moe_call
-    if sdpa and "sdpa" not in _orig:
-        _orig["sdpa"] = q3n.scaled_dot_product_attention
-        q3n.scaled_dot_product_attention = _sdpa
+    import mlx_lm.models.qwen3_moe as q3m
+    if moe:
+        if "moe_call" not in _orig:
+            _orig["moe_call"] = q3n.Qwen3NextSparseMoeBlock.__call__
+            q3n.Qwen3NextSparseMoeBlock.__call__ = _moe_call
+        if "moe_call_plain" not in _orig:
+            _orig["moe_call_plain"] = q3m.Qwen3MoeSparseMoeBlock.__call__
+            q3m.Qwen3MoeSparseMoeBlock.__call__ = _moe_call_plain
+    if sdpa:
+        if "sdpa" not in _orig:
+            _orig["sdpa"] = q3n.scaled_dot_product_attention
+            q3n.scaled_dot_product_attention = _sdpa
+        if "sdpa_moe" not in _orig:
+            _orig["sdpa_moe"] = q3m.scaled_dot_product_attention
+            q3m.scaled_dot_product_attention = _sdpa
 
 
 def restore():
     import mlx_lm.models.qwen3_next as q3n
+    import mlx_lm.models.qwen3_moe as q3m
     if "moe_call" in _orig:
         q3n.Qwen3NextSparseMoeBlock.__call__ = _orig.pop("moe_call")
+    if "moe_call_plain" in _orig:
+        q3m.Qwen3MoeSparseMoeBlock.__call__ = _orig.pop("moe_call_plain")
     if "sdpa" in _orig:
         q3n.scaled_dot_product_attention = _orig.pop("sdpa")
+    if "sdpa_moe" in _orig:
+        q3m.scaled_dot_product_attention = _orig.pop("sdpa_moe")
