@@ -1,0 +1,104 @@
+"""Interleaved A/B: stock mlx-lm vs project kernels (moe_ffn + sdpa).
+
+For each context depth: build a synthetic prompt of ~N tokens, prefill
+once per arm per rep (prefill is stock in both arms — patches are
+decode-only), decode GEN tokens greedily, record decode tok/s and TTFT.
+Arms alternate A/B/B/A per rep pair to cancel drift. Output rows go to
+telemetry/e2e_ab.jsonl.
+
+Run:   uv run python -m evolve.e2e.ab_bench [--ctx 512 16384 32768]
+       [--reps 5] [--gen 128] [--moe-only | --sdpa-only]
+"""
+
+import argparse
+import json
+import os
+import statistics
+import time
+
+import mlx.core as mx
+from mlx_lm import load, stream_generate
+from mlx_lm.sample_utils import make_sampler
+
+from evolve.e2e import patch_mlx_lm
+
+MODEL = os.path.expanduser("~/models/qwen3.6-35b-mlx-4bit")
+OUT = os.path.join(os.path.dirname(os.path.dirname(
+    os.path.dirname(os.path.abspath(__file__)))), "telemetry", "e2e_ab.jsonl")
+
+
+def build_prompt(tokenizer, n_tokens):
+    base = ("The study of memory bandwidth in unified architectures "
+            "reveals subtle scheduling interactions. ")
+    text = base * (n_tokens // 15 + 2)
+    toks = tokenizer.encode(text)[:n_tokens]
+    return tokenizer.decode(toks)
+
+
+def run_arm(model, tokenizer, prompt, gen, patched, moe, sdpa):
+    if patched:
+        patch_mlx_lm.apply(moe=moe, sdpa=sdpa)
+    try:
+        sampler = make_sampler(temp=0.0)
+        t0 = time.perf_counter()
+        ttft = None
+        last = None
+        text = []
+        for r in stream_generate(model, tokenizer, prompt, max_tokens=gen,
+                                 sampler=sampler):
+            if ttft is None:
+                ttft = time.perf_counter() - t0
+            last = r
+            text.append(r.text)
+        return dict(decode_tps=last.generation_tps, ttft_s=ttft,
+                    prefill_tps=last.prompt_tps, n_gen=last.generation_tokens,
+                    text_hash=hash("".join(text)) & 0xFFFFFFFF)
+    finally:
+        if patched:
+            patch_mlx_lm.restore()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--ctx", type=int, nargs="+", default=[512, 16384, 32768])
+    ap.add_argument("--reps", type=int, default=5)
+    ap.add_argument("--gen", type=int, default=128)
+    ap.add_argument("--moe-only", action="store_true")
+    ap.add_argument("--sdpa-only", action="store_true")
+    args = ap.parse_args()
+    moe, sdpa = not args.sdpa_only, not args.moe_only
+
+    print(f"loading {MODEL} ...")
+    model, tokenizer = load(MODEL)
+    print("loaded")
+
+    for ctx in args.ctx:
+        prompt = build_prompt(tokenizer, ctx)
+        rows = {False: [], True: []}
+        hashes = {False: set(), True: set()}
+        # warmup both arms (compile kernels, page weights)
+        for p in (False, True):
+            run_arm(model, tokenizer, build_prompt(tokenizer, 64), 8, p, moe, sdpa)
+        for rep in range(args.reps):
+            order = (False, True) if rep % 2 == 0 else (True, False)
+            for patched in order:
+                r = run_arm(model, tokenizer, prompt, args.gen, patched,
+                            moe, sdpa)
+                rows[patched].append(r)
+                hashes[patched].add(r["text_hash"])
+                with open(OUT, "a") as f:
+                    f.write(json.dumps(dict(
+                        ts=time.strftime("%Y-%m-%dT%H:%M:%S"), ctx=ctx,
+                        patched=patched, moe=moe, sdpa=sdpa, **r)) + "\n")
+        s = statistics.median([r["decode_tps"] for r in rows[False]])
+        p = statistics.median([r["decode_tps"] for r in rows[True]])
+        same = hashes[False] == hashes[True]
+        print(f"ctx={ctx:>6}: stock {s:.2f} tok/s | patched {p:.2f} tok/s "
+              f"| speedup {p/s:.4f}x | outputs identical: {same}")
+        if not same:
+            print(f"   WARNING ctx={ctx}: output hashes differ "
+                  f"(stock {sorted(hashes[False])}, patched {sorted(hashes[True])})")
+
+
+if __name__ == "__main__":
+    main()

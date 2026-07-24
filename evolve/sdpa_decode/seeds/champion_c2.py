@@ -120,7 +120,7 @@ for (uint p=0;p<P;p++){
     run_acc=run_acc*alpha+w*acc_in[(h*P+p)*HD+d];
     run_m=new_m;
 }
-out[h*HD+d]=(half)(run_acc/max(run_l,1.0e-30f));
+out[h*HD+d]=(__T__)(run_acc/max(run_l,1.0e-30f));
 """
 
 
@@ -135,21 +135,21 @@ def _pick_rl_sgt(rep, hd):
     return rl, sgt
 
 
-def _get_kernels(H, KVH, HD):
-    key = (H, KVH, HD)
+def _get_kernels(H, KVH, HD, T="half"):
+    key = (H, KVH, HD, T)
     if key in _KCACHE:
         return _KCACHE[key]
     rep = H // KVH
     if HD == 64:
-        src1 = _SRC1_SPEC.replace("__REP__", str(rep)).replace("__HD__", str(HD)); tg = 32
+        src1 = _SRC1_SPEC.replace("__T__", T).replace("__REP__", str(rep)).replace("__HD__", str(HD)); tg = 32
     else:
         rl, sgt = _pick_rl_sgt(rep, HD)
-        src1 = _SRC1_GEN.replace("__REP__", str(rep)).replace("__RL__", str(rl)).replace("__HD__", str(HD))
+        src1 = _SRC1_GEN.replace("__T__", T).replace("__REP__", str(rep)).replace("__RL__", str(rl)).replace("__HD__", str(HD))
         tg = sgt * 32
-    src2 = _SRC2.replace("__HD__", str(HD)).replace("__H__", str(H))
-    k1 = mx.fast.metal_kernel(name=f"decode_partial_{H}_{KVH}_{HD}", input_names=["q", "k", "v", "params"],
+    src2 = _SRC2.replace("__T__", T).replace("__HD__", str(HD)).replace("__H__", str(H))
+    k1 = mx.fast.metal_kernel(name=f"decode_partial_{H}_{KVH}_{HD}_{T}", input_names=["q", "k", "v", "params"],
         output_names=["m_out", "l_out", "acc_out"], source=src1, header=_HEADER, ensure_row_contiguous=True)
-    k2 = mx.fast.metal_kernel(name=f"decode_combine_{H}_{KVH}_{HD}", input_names=["m_in", "l_in", "acc_in", "params"],
+    k2 = mx.fast.metal_kernel(name=f"decode_combine_{H}_{KVH}_{HD}_{T}", input_names=["m_in", "l_in", "acc_in", "params"],
         output_names=["out"], source=src2, header=_HEADER, ensure_row_contiguous=True)
     _KCACHE[key] = (k1, k2, tg)
     return _KCACHE[key]
@@ -160,7 +160,8 @@ def _choose_p(L):
 
 
 def _split_k_decode(q, k, v, scale, H, KVH, L, HD):
-    k1, k2, tg = _get_kernels(H, KVH, HD)
+    T = "bfloat" if q.dtype == mx.bfloat16 else "half"
+    k1, k2, tg = _get_kernels(H, KVH, HD, T)
     P = _choose_p(L)
     params = mx.array([scale, float(L), float(P)], dtype=mx.float32)
     m_out, l_out, acc_out = k1(inputs=[q, k, v, params],
@@ -170,7 +171,7 @@ def _split_k_decode(q, k, v, scale, H, KVH, L, HD):
     total = H * HD; tg2 = 32
     grid2 = ((total + tg2 - 1) // tg2) * tg2
     (out,) = k2(inputs=[m_out, l_out, acc_out, params],
-        output_shapes=[(H * HD,)], output_dtypes=[mx.float16],
+        output_shapes=[(H * HD,)], output_dtypes=[q.dtype],
         grid=(grid2, 1, 1), threadgroup=(tg2, 1, 1))
     return out.reshape(1, H, 1, HD)
 

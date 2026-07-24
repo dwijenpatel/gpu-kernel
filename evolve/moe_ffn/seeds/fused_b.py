@@ -31,10 +31,10 @@ _GATEUP_SRC = """
 
     const device uint32_t* wg = gate_w + (size_t)(e * F + f) * NW;
     const device uint32_t* wu = up_w   + (size_t)(e * F + f) * NW;
-    const device half* sg = gate_s + (size_t)(e * F + f) * (D / 64u);
-    const device half* bg = gate_b + (size_t)(e * F + f) * (D / 64u);
-    const device half* su = up_s   + (size_t)(e * F + f) * (D / 64u);
-    const device half* bu = up_b   + (size_t)(e * F + f) * (D / 64u);
+    const device {T}* sg = gate_s + (size_t)(e * F + f) * (D / 64u);
+    const device {T}* bg = gate_b + (size_t)(e * F + f) * (D / 64u);
+    const device {T}* su = up_s   + (size_t)(e * F + f) * (D / 64u);
+    const device {T}* bu = up_b   + (size_t)(e * F + f) * (D / 64u);
 
     float accg = 0.0f, accu = 0.0f;
     for (uint p = lane; p < NW; p += 32u) {{
@@ -56,7 +56,7 @@ _GATEUP_SRC = """
     const float u = simd_sum(accu);
     if (lane == 0) {{
         const float hval = (g / (1.0f + metal::exp(-g))) * u;   // silu(g)*u
-        h[j * F + f] = (half)hval;
+        h[j * F + f] = ({T})hval;
     }}
 """
 
@@ -73,9 +73,9 @@ _DOWN_SRC = """
     for (uint j = 0; j < K; ++j) {{
         const uint e = idx[j];
         const device uint32_t* wd = down_w + (size_t)(e * D + d) * NW;
-        const device half* sd = down_s + (size_t)(e * D + d) * (F / 64u);
-        const device half* bd = down_b + (size_t)(e * D + d) * (F / 64u);
-        const device half* hj = h + j * F;
+        const device {T}* sd = down_s + (size_t)(e * D + d) * (F / 64u);
+        const device {T}* bd = down_b + (size_t)(e * D + d) * (F / 64u);
+        const device {T}* hj = h + j * F;
         float part = 0.0f;
         for (uint p = lane; p < NW; p += 32u) {{
             const uint g8 = p / 8u;
@@ -93,26 +93,26 @@ _DOWN_SRC = """
         acc += (float)probs[j] * part;
     }}
     const float yd = simd_sum(acc);
-    if (lane == 0) y[d] = (half)yd;
+    if (lane == 0) y[d] = ({T})yd;
 """
 
 
-def _build_kernels(D, F):  # noqa: D103 — shapes baked per (D,F)
+def _build_kernels(D, F, T="half"):  # noqa: D103 — per (D,F,dtype)
     gateup = mx.fast.metal_kernel(
-        name=f"fused_gateup_{D}_{F}",
+        name=f"fused_gateup_{D}_{F}_{T}",
         input_names=["x", "gate_w", "gate_s", "gate_b",
                      "up_w", "up_s", "up_b", "idx"],
         output_names=["h"],
         header=_HDR,
-        source=_GATEUP_SRC.format(D=D, F=F),
+        source=_GATEUP_SRC.format(D=D, F=F, T=T),
     )
     down = mx.fast.metal_kernel(
-        name=f"fused_down_{D}_{F}",
+        name=f"fused_down_{D}_{F}_{T}",
         input_names=["h", "down_w", "down_s", "down_b",
                      "idx", "probs", "kk"],
         output_names=["y"],
         header=_HDR,
-        source=_DOWN_SRC.format(F=F, D=D),
+        source=_DOWN_SRC.format(F=F, D=D, T=T),
     )
     return gateup, down
 
@@ -120,8 +120,10 @@ def _build_kernels(D, F):  # noqa: D103 — shapes baked per (D,F)
 def prepare(gate, up, down):
     E, F = gate[1].shape[0], gate[1].shape[1]
     D = down[1].shape[1]
-    return dict(gate=gate, up=up, down=down, E=E, F=F, D=D,
-                kernels=_build_kernels(D, F))
+    dt = gate[1].dtype
+    T = "bfloat" if dt == mx.bfloat16 else "half"
+    return dict(gate=gate, up=up, down=down, E=E, F=F, D=D, dtype_mx=dt,
+                kernels=_build_kernels(D, F, T))
 
 
 def moe_ffn(x, state, idx, probs):
@@ -135,12 +137,12 @@ def moe_ffn(x, state, idx, probs):
         inputs=[x.reshape(-1), gate[0], gate[1], gate[2],
                 up[0], up[1], up[2], idx_flat],
         grid=(32 * F, k, 1), threadgroup=(32, 1, 1),
-        output_shapes=[(k, F)], output_dtypes=[mx.float16])
+        output_shapes=[(k, F)], output_dtypes=[state["dtype_mx"]])
 
     kk = mx.array([k], dtype=mx.uint32)
     (y,) = down_k(
         inputs=[h, down[0], down[1], down[2], idx_flat,
                 probs.reshape(-1), kk],
         grid=(32 * D, 1, 1), threadgroup=(32, 1, 1),
-        output_shapes=[(1, 1, D)], output_dtypes=[mx.float16])
+        output_shapes=[(1, 1, D)], output_dtypes=[state["dtype_mx"]])
     return y
