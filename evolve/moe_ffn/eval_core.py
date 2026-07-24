@@ -194,9 +194,16 @@ def _check(prep, fn, tag, E, D, F, k, rng):
     return None
 
 
-ROUNDS = 40           # regular evaluation
-DEFENSE_ROUNDS = 120  # champion-defense re-run
-NOISE_MARGIN = 0.04
+# Fitness v2 (post campaign-#1 winner's-curse post-mortem): single-call
+# timing had a ~±3-5% noise floor — the same size as real gains, so
+# best-of-N selection surfed noise. Now each timed sample is a STRIP of
+# N chained decode steps (launch/sync jitter amortized ~64x), sigma is
+# measured and reported, and promotion requires beating the incumbent
+# by >2*sigma in EVERY block of a spaced, independent defense.
+STRIP = 64            # moe_ffn calls per timed sample
+ROUNDS = 20           # paired strip-pairs per measurement
+DEFENSE_BLOCKS = 3    # independent measurement blocks for a would-be best
+MIN_MARGIN = 0.01     # promotion margin floor (fraction)
 BEST_FILE = os.path.join(os.path.dirname(TELEMETRY), ".moe_ffn_best")
 
 
@@ -207,24 +214,44 @@ def _best_so_far():
         return 1.0
 
 
-def _paired_speedup(prep, fn, E, D, F, k, rng, rounds=ROUNDS, warmup=6):
-    """Interleaved paired timing, order alternating per round (cancels
-    thermal drift AND position bias). Returns (speedup, cand_gbs)."""
+def _paired_strip_speedup(prep, fn, E, D, F, k, rng, rounds=ROUNDS,
+                          warmup=4):
+    """Paired timing where each sample is a strip of STRIP chained
+    decode steps over rotating inputs (realistic decode; jitter
+    amortized). Order alternates per round. Returns
+    (speedup, cand_gbs, sigma) where sigma is the standard error of
+    the median ratio (relative)."""
     state, (gate, up, down) = _prepared(prep, E, D, F)
-    x, idx, probs = _fresh_inputs(rng, E, D, k)
+    # DEPENDENT chain (fitness v2.1): step i+1's input mixes step i's
+    # output with a tiny coefficient, forcing true sequential execution
+    # like real decode (layer/token dependency). Independent strips let
+    # the GPU overlap calls and hide per-dispatch latency entirely —
+    # measured 2026-07-24: the plain gather_qmm baseline hits ~120 GB/s
+    # (roofline) when calls are independent, so the batched regime has
+    # no kernel headroom; the serving-relevant quantity is the
+    # dependent-chain latency below.
+    ins = [_fresh_inputs(rng, E, D, k) for _ in range(STRIP)]
 
-    def run_cand():
-        mx.eval(fn(x, state, idx, probs))
+    def _chain(step):
+        x = ins[0][0]
+        for i in range(STRIP):
+            y = step(x, ins[i][1], ins[i][2])
+            x = ins[(i + 1) % STRIP][0] + y.reshape(1, 1, D) * 1e-6
+        mx.eval(x)
 
-    def run_base():
-        mx.eval(_baseline(x, gate, up, down, idx, probs))
+    def strip_cand():
+        _chain(lambda x, idx, pr: fn(x, state, idx, pr))
+
+    def strip_base():
+        _chain(lambda x, idx, pr: _baseline(x, gate, up, down, idx, pr))
 
     for _ in range(warmup):
-        run_cand(), run_base()
+        strip_cand(), strip_base()
     mx.synchronize()
     ratios, cand_times = [], []
     for r in range(rounds):
-        first, second = (run_cand, run_base) if r % 2 == 0 else (run_base, run_cand)
+        first, second = ((strip_cand, strip_base) if r % 2 == 0
+                         else (strip_base, strip_cand))
         mx.synchronize(); t0 = time.perf_counter()
         first()
         mx.synchronize(); t1 = time.perf_counter()
@@ -233,9 +260,14 @@ def _paired_speedup(prep, fn, E, D, F, k, rng, rounds=ROUNDS, warmup=6):
         tc, tb = (t1 - t0, t2 - t1) if r % 2 == 0 else (t2 - t1, t1 - t0)
         cand_times.append(tc)
         ratios.append(tc / max(tb, 1e-9))
-    speedup = 1.0 / statistics.median(ratios)
-    gbs = k * 3 * F * D * BPW / statistics.median(cand_times) / 1e9
-    return speedup, gbs
+    med = statistics.median(ratios)
+    speedup = 1.0 / med
+    # standard error of the median (normal approx: 1.2533 * sem)
+    sem = statistics.stdev(ratios) / math.sqrt(len(ratios)) if len(ratios) > 1 else 0.0
+    sigma = 1.2533 * sem / med
+    gbs = (STRIP * k * 3 * F * D * BPW
+           / statistics.median(cand_times) / 1e9)
+    return speedup, gbs, sigma
 
 
 def evaluate_stage1(program_path):
@@ -284,34 +316,49 @@ def evaluate(program_path):
             _log_eval(program_path, "verify", res.metrics, res.artifacts)
             return res
 
-    def _measure(rounds):
+    def _measure():
         m, ln = {}, []
+        sigmas = []
         for tag, E, D, F, k in PRODUCT_SHAPES:
-            speedup, gbs = _paired_speedup(prep, fn, E, D, F, k, rng,
-                                           rounds=rounds)
+            speedup, gbs, sigma = _paired_strip_speedup(
+                prep, fn, E, D, F, k, rng)
             m[f"speedup_{tag}"] = speedup
             m[f"gbs_{tag}"] = gbs
+            sigmas.append(sigma)
             ln.append(f"{tag} (E={E} D={D} F={F} k={k}): "
-                      f"speedup {speedup:.3f}x vs gather_qmm baseline, "
-                      f"{gbs:.1f} GB/s = {100 * gbs / PEAK_BW:.1f}% of the "
-                      f"{PEAK_BW} GB/s bandwidth roofline")
+                      f"speedup {speedup:.3f}x (sigma {100*sigma:.2f}%) vs "
+                      f"gather_qmm baseline, {gbs:.1f} GB/s = "
+                      f"{100 * gbs / PEAK_BW:.1f}% of the {PEAK_BW} GB/s "
+                      f"bandwidth roofline")
         m["mbu_pct"] = 100 * m["gbs_qwen35b"] / PEAK_BW
+        m["sigma_pct"] = 100 * max(sigmas)
         m["combined_score"] = math.exp(
             sum(math.log(m[f"speedup_{t}"]) for t, *_ in PRODUCT_SHAPES)
             / len(PRODUCT_SHAPES))
         return m, ln
 
-    metrics, lines = _measure(ROUNDS)
-    # Champion defense: a would-be new best must reproduce its win in a
-    # fresh, longer paired run (kills winner's-curse promotions).
+    metrics, lines = _measure()
+    # Champion defense v2: a would-be best must beat the incumbent by
+    # > max(2*sigma, MIN_MARGIN) in EVERY one of DEFENSE_BLOCKS spaced,
+    # fully independent measurement blocks (fresh inputs each). The
+    # score kept is the WORST block — pessimistic by construction.
     best = _best_so_far()
-    if metrics["combined_score"] > best + NOISE_MARGIN:
+    margin = max(2 * metrics["sigma_pct"] / 100, MIN_MARGIN)
+    if metrics["combined_score"] > best + margin:
         first = metrics["combined_score"]
-        metrics, lines = _measure(DEFENSE_ROUNDS)
-        lines.append(f"champion defense: first run scored {first:.3f}, "
-                     f"defended {metrics['combined_score']:.3f} at "
-                     f"{DEFENSE_ROUNDS} rounds (best so far {best:.3f})")
-    if metrics["combined_score"] > best:
+        blocks = [(metrics, lines)]
+        for b in range(DEFENSE_BLOCKS - 1):
+            time.sleep(2.0)  # decorrelate scheduler/thermal state
+            blocks.append(_measure())
+        worst = min(blocks, key=lambda t: t[0]["combined_score"])
+        metrics, lines = worst
+        scores = ", ".join(f"{b[0]['combined_score']:.4f}" for b in blocks)
+        lines = list(lines)
+        lines.append(
+            f"champion defense: blocks [{scores}] -> kept worst "
+            f"{metrics['combined_score']:.4f} (first {first:.4f}, "
+            f"incumbent {best:.4f}, margin {margin:.3f})")
+    if metrics["combined_score"] > best + margin:
         try:
             with open(BEST_FILE, "w") as f:
                 f.write(f"{metrics['combined_score']:.6f}")

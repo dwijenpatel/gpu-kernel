@@ -66,3 +66,5 @@
 {"ts": "2026-07-24T01:17:52", "campaign": "moe_ffn", "model": "claude-sonnet-5", "cost_usd": 0.5128009, "spend_total": 0.512801, "wall_s": 195.0, "in_tokens": 2, "out_tokens": 19957, "cache_read": 25843, "cache_write": 30123}
 {"ts": "2026-07-24T01:18:42", "campaign": "moe_ffn", "model": "claude-sonnet-5", "cost_usd": 0.7247357000000001, "spend_total": 0.724736, "wall_s": 232.1, "in_tokens": 4, "out_tokens": 24588, "cache_read": 83039, "cache_write": 50709}
 {"ts": "2026-07-24T01:20:27", "campaign": "moe_ffn", "model": "claude-sonnet-5", "cost_usd": 0.6496789000000001, "spend_total": 0.649679, "wall_s": 315.1, "in_tokens": 2, "out_tokens": 30883, "cache_read": 25843, "cache_write": 26171}
+{"ts": "2026-07-24T02:14:54", "campaign": "moe_ffn", "model": "claude-sonnet-5", "cost_usd": 0.2891769, "spend_total": 0.289177, "wall_s": 172.2, "in_tokens": 2, "out_tokens": 18244, "cache_read": 33103, "cache_write": 0}
+{"ts": "2026-07-24T02:17:32", "campaign": "moe_ffn", "model": "claude-sonnet-5", "cost_usd": 0.6118789, "spend_total": 0.611879, "wall_s": 330.2, "in_tokens": 2, "out_tokens": 36998, "cache_read": 25843, "cache_write": 7260}
