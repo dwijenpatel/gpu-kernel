@@ -15,19 +15,39 @@ Layers (see project/gpu-hang-incident.md for why each exists):
 """
 
 import fcntl
+import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
+import time
 
 from openevolve.evaluation_result import EvaluationResult
 
 _DIR = os.path.dirname(os.path.abspath(__file__))
 HANG_TIMEOUT_S = 150   # < openevolve evaluator.timeout (180)
 KILL_FILE = os.path.join(_DIR, "openevolve_output", "GPU_HANG_STOP")
+TELEMETRY = os.path.join(os.path.dirname(os.path.dirname(_DIR)),
+                         "telemetry", "evolve.jsonl")
 
 FAIL0 = {"combined_score": 0.0, "stage1_ok": 0.0, "mbu_pct": 0.0}
+
+
+def _log_reject(program_path, stage, artifacts):
+    """Log wrapper-level rejections (screen/dead-man/hang/crash) that
+    never reach eval_core's logger — so publication data captures every
+    candidate, including safety rejects."""
+    try:
+        code = open(program_path).read()
+        with open(TELEMETRY, "a") as f:
+            f.write(json.dumps(dict(
+                ts=time.strftime("%Y-%m-%dT%H:%M:%S"), campaign="moe_ffn",
+                stage=stage, code_sha=hashlib.sha256(code.encode()).hexdigest()[:12],
+                code_chars=len(code), metrics=dict(FAIL0),
+                fail={k: str(v)[-400:] for k, v in artifacts.items()})) + "\n")
+    except Exception:  # noqa: BLE001 — telemetry never blocks
+        pass
 
 # Constructs that can produce non-terminating or deadlocking GPU code.
 # This op class needs only shape-bounded `for` loops; barriers are
@@ -68,14 +88,17 @@ def _static_screen(program_path):
 
 def _run(stage, program_path):
     if os.path.exists(KILL_FILE):
-        return EvaluationResult(
+        res = EvaluationResult(
             metrics=dict(FAIL0),
             artifacts={"dead_man_switch":
                        "GPU work disabled: a previous candidate hit the "
                        "hang timeout. Human must inspect the machine and "
                        f"remove {KILL_FILE} to resume."})
+        _log_reject(program_path, "dead_man", res.artifacts)
+        return res
     rejected = _static_screen(program_path)
     if rejected is not None:
+        _log_reject(program_path, "screen", rejected.artifacts)
         return rejected
     # Serialize ALL GPU work across worker processes via flock, so
     # parallel_evaluations>1 overlaps LLM generation with evaluation
