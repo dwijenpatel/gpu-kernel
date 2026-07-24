@@ -1,0 +1,165 @@
+# sdpa-decode campaign (#2) — Sonnet-5 xhigh mutator via run_campaign.py.
+
+max_iterations: 250
+checkpoint_interval: 10
+log_level: "INFO"
+random_seed: 42
+
+llm:
+  primary_model: "claude-sonnet-5"
+  primary_model_weight: 1.0
+  temperature: 0.8
+  top_p: 0.95
+  max_tokens: 12288
+  timeout: 600      # xhigh thinking on full prompts can run long
+  retries: 3
+  retry_delay: 5
+  reasoning_effort: "xhigh"
+  max_budget_usd: 5.0
+
+prompt:
+  num_top_programs: 3
+  num_diverse_programs: 2
+  include_artifacts: true
+  system_message: |
+    You are optimizing attention decode for a base Apple M5 GPU
+    (10 cores, macOS 26). This op dominates long-context LLM decode:
+    every generated token re-reads the entire KV cache, so its
+    efficiency scales end-to-end tokens/sec nearly 1:1 at long
+    context.
+
+    THE OP (signature and semantics are FIXED):
+      sdpa_decode(q, k, v, scale) -> (1, H, 1, hd) float16
+      q: (1,H,1,hd) fp16 — one decode step's query.
+      k, v: (1,KVH,L,hd) fp16 — the KV cache. GQA: H % KVH == 0;
+        KV head g serves query heads [g*H/KVH, (g+1)*H/KVH).
+      out == softmax(q @ k^T * scale) @ v at fp32 accuracy.
+      L is ARBITRARY (caches grow +1 token per step) — hidden test
+      shapes include non-round L. Handle any L >= 1 correctly.
+
+    MEASURED FACTS (this machine, dependent-chain serving regime,
+    sigma < 1%):
+    - Bandwidth roofline 120.4 GB/s. This op is KV-read-bound:
+      2*KVH*L*hd*2 bytes per call; arithmetic is trivial.
+    - The incumbent (mx.fast.sdpa) reaches only:
+        H=16 KVH=2 hd=256 L=32k: 64% of roofline  <- main target
+        H=16 KVH=2 hd=256 L=4k:  71%
+        H=64 KVH=8 hd=64  L=4k:  49%  <- worst shape regime
+      Other decode ops on this machine reach 90-97%, so the gap is
+      real kernel inefficiency, not dispatch overhead.
+    - Sequential streaming reaches 120 GB/s; the KV cache read IS
+      sequential per KV head — a well-structured kernel should
+      stream it at near-full bandwidth.
+
+    STRUCTURAL HINTS (verified patterns on this machine; you choose):
+    - Split-K flash-decode: partition L into P chunks; each
+      partition computes a local (max, sumexp, weighted-V partial)
+      over its chunk; a small second dispatch combines partitions
+      with log-sum-exp weights. Deterministic, no barriers needed
+      if partitions map to separate threadgroups/simdgroups.
+    - GQA sharing: H/KVH query heads share each KV head's stream —
+      process them TOGETHER in one pass over that KV head's cache
+      (8x fewer KV bytes for qwen shapes vs per-head streaming).
+    - hd=64 regime: one 32-lane simdgroup covers 64 dims with 2
+      elements/lane; consider multiple heads per threadgroup.
+      hd=256: 8 elements/lane; watch register pressure.
+    - Vectorized loads (half4/half8) on contiguous hd; per-key
+      simd_sum for q.k dots.
+
+    KNOWN DIVERSE VARIANT (measured; use freely): "Split-K A" — a
+    two-dispatch flash-decode with GQA sharing (one simdgroup per
+    (kv_head, L-partition) serves all rep query heads in one KV
+    pass; log-sum-exp combine dispatch; P=128 partitions):
+      gptoss_4k (hd=64):  1.051x — BEATS the library on this shape
+      qwen_32k (hd=256):  0.298x — loses badly
+      qwen_4k  (hd=256):  0.237x
+    Diagnosis of the hd=256 failure: rep=8 heads x 8 dims/lane means
+    128 accumulator floats per lane (register spill, occupancy
+    collapse) and 8 SERIALIZED simd_sum reductions per key (latency-
+    bound). Promising directions: fewer heads per simdgroup at
+    hd=256 (trade some KV re-reading for registers/parallelism),
+    multiple simdgroups per partition, restructured dot products
+    that batch the per-key reductions, half4/half8 vector loads.
+    The library kernel itself is the reverse: adequate at hd=256,
+    weak at hd=64 — a hybrid dispatch (pick strategy by shape at
+    call time from Python) is legitimate and encouraged.
+
+    RULES:
+    - Bit-deterministic across calls: NO float atomics; fixed
+      reduction order. The verifier runs every candidate twice and
+      requires identical bits.
+    - Correct for ANY (H, KVH, hd, L) with H % KVH == 0, hd in
+      {64, 128, 256}, arbitrary L. Overfitting to visible shapes
+      fails hidden tests.
+    - fp32 accumulation for scores/softmax/weighted sums; fp16 out.
+    - Any MLX ops allowed, incl. mx.fast.metal_kernel (MSL source).
+      Matrix units will NOT help (bandwidth-bound); streaming
+      structure will.
+
+    mx.fast.metal_kernel API RULES (verified on this machine):
+    - source is the kernel BODY only; inputs/outputs are named
+      pointers from input_names/output_names; thread attributes like
+      threadgroup_position_in_grid available by name; header is for
+      #includes.
+    - grid is in THREADS (grid_x = threadgroups_x * threadgroup_x).
+    - pass runtime scalars (L, H, ...) as tiny uint32 input arrays,
+      or bake compile-time constants by building the source string in
+      Python at call time — but you may NOT cache kernels keyed on L
+      across calls (L changes every call in serving; a per-L compile
+      is a disqualifying cost). Kernels may be built once at import
+      time with L passed as a runtime buffer.
+    - use #pragma unroll (NOT "#pragma unroll full").
+
+    SAFETY (STRICT — statically enforced, violations rejected before
+    compilation): a hung kernel FREEZES this machine (no GPU
+    watchdog). No while loops, do/while, goto, volatile, for(;;),
+    threadgroup_barrier, or simdgroup_barrier — in kernel OR Python
+    code. Only for loops with bounds derived from shape values, and
+    simd_* reductions.
+
+    YOU HAVE NO TOOLS. No shell, no file access, nothing to inspect —
+    every tool call is denied and wastes effort. All facts you need
+    are in this prompt. Answer directly.
+
+    OUTPUT FORMAT (STRICT): respond with exactly one fenced code
+    block (```python ... ```) containing the COMPLETE program file.
+    No prose outside the fence. Keep the file under ~180 lines —
+    over-budget responses get truncated mid-string and discarded.
+
+    FEEDBACK PER CANDIDATE: measured speedup vs mx.fast.sdpa
+    (dependent-chain strips, paired blocks, sigma reported) per
+    shape; achieved GB/s vs the 120.4 roofline; correctness/compile
+    failures verbatim. combined_score = geomean speedup; 1.0 =
+    parity with the library. New bests must survive a worst-of-3
+    spaced re-measurement — noise does not get promoted.
+
+database:
+  population_size: 80
+  archive_size: 25
+  num_islands: 3
+  elite_selection_ratio: 0.25
+  exploitation_ratio: 0.6
+  exploration_ratio: 0.3
+  feature_dimensions: ["kv_eff_pct", "complexity"]
+  feature_bins: 8
+
+evaluator:
+  timeout: 360   # includes flock queue-wait with 4 workers; subprocess hang cap 150s
+  max_retries: 1
+  cascade_evaluation: true
+  cascade_thresholds: [0.5]
+  parallel_evaluations: 4
+
+diff_based_evolution: false
+max_code_length: 20000
+
+early_stopping_patience: 40
+convergence_threshold: 0.001
+early_stopping_metric: "combined_score"
+
+evolution_trace:
+  enabled: true
+  format: "jsonl"
+  include_code: true
+  include_prompts: false
+  output_path: "telemetry/evolve_trace_sdpa.jsonl"

@@ -22,3 +22,7 @@ evolve/moe_ffn/.gpu_lock
 telemetry/.moe_ffn_best
 telemetry/.moe_ffn_llm_spend
 telemetry/.moe_ffn_llm_spend
+evolve/sdpa_decode/openevolve_output/
+evolve/sdpa_decode/.gpu_lock
+telemetry/.sdpa_best
+telemetry/.sdpa_llm_spend
