@@ -5,7 +5,7 @@ verified kernels:
   (Qwen3NextSparseMoeBlock.__call__, single-token decode only; router,
   shared expert, prefill and batching stay stock)
 - attention decode      -> campaign-2 champion
-  (evolve/sdpa_decode/seeds/champion_c2.py; patches the
+  (evolve/sdpa_decode/seeds/champion_c2_strided.py - stride-aware;
   scaled_dot_product_attention reference inside mlx_lm.models.qwen3_next,
   single-query fp16 case only — the champion itself falls back to the
   library kernel on anything unusual)
@@ -38,7 +38,7 @@ def _load_mod(path, name):
 _fused = _load_mod(os.path.join(_EVOLVE, "moe_ffn", "seeds", "fused_b.py"),
                    "fused_b")
 _champ = _load_mod(os.path.join(_EVOLVE, "sdpa_decode", "seeds",
-                                "champion_c2.py"), "champion_c2")
+                                "champion_c2_strided.py"), "champion_c2_strided")
 
 _orig = {}
 CALLS = {"moe": 0, "sdpa": 0}
