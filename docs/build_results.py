@@ -16,6 +16,9 @@ identity never rests on colour alone.
 """
 
 GLOSS_SRC = '''
+instruction set|The vocabulary of operations a processor actually executes, and the encoding of each one. NVIDIA documents theirs; Apple does not publish the GPU equivalent, so nobody outside Apple can see what a compiled kernel really became.
+reverse engineering|Recovering how undocumented hardware behaves by probing it: timing microbenchmarks, diffing compiler output, or intercepting what the official driver sends the chip. It is how essentially all public knowledge of Apple GPUs was obtained.
+oracle|A system you cannot read the internals of, but can ask questions of by running experiments and observing results. The stance this project takes toward the GPU.
 roofline|The hard ceiling a piece of code can reach on given hardware: it either runs out of memory bandwidth or runs out of arithmetic. Scoring an operation as a % of its roofline says how much of the machine it is actually using. 90% means there is almost nothing left to win.
 ridge point|The arithmetic intensity (FLOPs per byte moved) at which a chip stops being limited by memory and starts being limited by compute. Below it, feed the machine faster; above it, do the math faster.
 arithmetic intensity|How many calculations you do per byte you fetch. Low intensity = bandwidth-bound; high = compute-bound.
@@ -563,13 +566,29 @@ def build():
     A('<div class="eyebrow">Apple M5 (base · 10 GPU cores · 24&nbsp;GB) · measurement '
       'harness + evolutionary kernel search · 2026-07-19 → 07-24</div>')
     A("<h1>Where MLX leaves performance on the table</h1>")
-    A('<p class="claim">Measure the machine, score every operation against its own '
-      'roofline, <b>then</b> let an LLM-driven evolutionary loop rewrite only the kernels '
-      'with room left. The measuring turned out to be the hard part: three audit rounds, '
-      'each of which <b>overturned the previous one’s conclusions</b>, and five separate '
-      'occasions where a plausible number described something the product never does. '
-      'The headline is not a kernel — it is that Apple’s matmul kernels are already '
-      'excellent and its attention kernels are not.</p>')
+    A('<p class="claim">On an NVIDIA GPU you can read the instruction-set manual and '
+      'disassemble what actually ran. Apple publishes no equivalent. The instruction set, '
+      'instruction latencies, register file, occupancy rules and cache behaviour are all '
+      'undocumented; a Metal kernel compiles to an intermediate form and the <i>driver</i> '
+      'turns that into machine code you never see. Everything known publicly comes from '
+      'community reverse engineering that trails the silicon by two to three generations '
+      '&mdash; and for the M5, whose GPU gained genuinely new matrix hardware, there was no '
+      'public characterisation at all.</p>')
+    A('<p class="claim">The obvious response is to reverse-engineer the chip first. This '
+      'project did not, and that is its main structural finding: <b>you do not need the '
+      'specification in order to beat the software running on top of it.</b> What '
+      'optimisation actually requires is two trustworthy measurements &mdash; an honest '
+      'ceiling to divide by, and a fitness signal that survives being wrong. With those, an '
+      'undocumented chip stops being a black box to decode and becomes an oracle to query. '
+      'Every number here was obtained that way, and not one of them required knowing how the '
+      'hardware works inside.</p>')
+    A('<p class="claim">What that bought: a first characterisation of the M5\u2019s matrix '
+      'units, a map of where Apple\u2019s own inference stack sits against its ceilings, and '
+      'a working evolutionary kernel search. The headline is not a kernel &mdash; it is that '
+      '<b>Apple\u2019s matrix-multiply kernels are already excellent and its attention '
+      'kernels are not</b>. Getting to a number worth trusting turned out to be the hard '
+      'part: three audit rounds, each overturning the previous one, and six distinct ways a '
+      'plausible measurement can describe something the software never does.</p>')
     A(f'<div class="status mono">census · audit v1 / v2 / v3 · 2 campaigns · '
       f'{d["cand_total"]} candidates logged · generated {time.strftime("%Y-%m-%d %H:%M")}</div>')
 
