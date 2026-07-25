@@ -26,6 +26,11 @@ decode|Generating tokens one at a time, each depending on the last. Barely any a
 prefill|Processing the entire prompt at once, before generation starts. Highly parallel and arithmetic-heavy, so it is limited by compute rather than bandwidth. This is what determines how long you wait for the first word.
 time-to-first-token|How long a user waits after hitting enter before anything appears. Dominated by prefill, and the metric agentic coding tools live or die on.
 KV cache|Attention needs every earlier token's keys and values. Rather than recompute them each step they are cached. It grows linearly with conversation length and quickly dominates memory traffic during decode.
+hd|Short for head_dim: the width of a single attention head, in numbers. A model splits attention across many heads and this is how wide each one is. MLX's attention throughput swings by more than 50 percentage points depending on this one value, which is why the sweeps isolate it.
+H|The number of query heads in an attention layer. Prefill attention cost scales with this number, which is why it matters more than the key/value head count for how long you wait for the first token.
+KVH|The number of key/value heads. Having fewer of these than query heads means several queries share one set of keys and values, which shrinks the KV cache substantially. H divided by KVH is the sharing ratio.
+fp16|16-bit floating point: half the memory and roughly twice the arithmetic throughput of 32-bit, at reduced precision. The normal working format for inference on this hardware.
+int8|8-bit integers. On the M5 the matrix units run int8 faster than fp16 (18.6 versus 15.4 TFLOPS), which inverts the usual assumption that half-precision floats are the fast path.
 head dimension|The width of one attention head. A model splits attention across many heads; this is how wide each one is. MLX's attention speed swings by more than 50 percentage points depending on this single number.
 GQA|Grouped-Query Attention: several query heads share one set of keys and values, shrinking the KV cache several-fold. Standard in modern models.
 MoE|Mixture of Experts: the feed-forward layer is split into many "experts" and each token is routed to only a few of them. Large-model quality at small-model compute — but each token still drags its own experts' weights out of memory.
@@ -185,7 +190,11 @@ for _l in GLOSS_SRC.strip().splitlines():
 # Longest first so "head dimension" wins over "dimension", etc.
 _TERMS = sorted(GLOSS, key=len, reverse=True)
 _ALIAS = {"roofline": ["roofline", "rooflines"],
-          "head dimension": ["head dimension", "head_dim", "head dimensions"],
+          "head dimension": ["head dimension", "head dimensions"],
+          "hd": ["hd", "head_dim"],
+          "H": ["H"], "KVH": ["KVH"],
+          "fp16": ["fp16", "FP16", "half-precision"],
+          "int8": ["int8", "INT8"],
           "time-to-first-token": ["time-to-first-token", "time to first token", "TTFT"],
           "Neural Accelerator": ["Neural Accelerator", "Neural Accelerators", "NA ceiling"],
           "winner": ["winner\u2019s curse", "winner's curse"],
@@ -258,17 +267,38 @@ def annotate(frag, seen):
 
 
 def dref(label):
-    """Definition for an SVG label, if any term appears in it."""
+    """Definitions for an SVG label. Chart labels routinely pack two terms
+    ("lm_head · GEMV", "sdpa decode · hd=128") and the element can only
+    carry one tooltip, so return up to two, each named."""
+    hits, spans = [], []
     for alias, term in _PATLIST:
-        if re.search(r"(?<![\w-])" + re.escape(alias) + r"(?![\w-])", label, re.I):
-            return esc(GLOSS[term])
-    return None
+        if term in [t for t, _ in hits]:
+            continue
+        m = re.search(r"(?<![\w-])" + re.escape(alias) + r"(?![\w-])", label, re.I)
+        if not m or any(m.start() < e and s_ < m.end() for s_, e in spans):
+            continue
+        spans.append((m.start(), m.end()))
+        hits.append((term, m.start()))
+        if len(hits) == 2:
+            break
+    if not hits:
+        return None
+    hits.sort(key=lambda r: r[1])
+    return "<br><br>".join(f"<b>{esc(t)}</b> &mdash; {esc(GLOSS[t])}"
+                           for t, _ in hits)
 
 
 # ------------------------------------------------------------------- svg bits
 
 def esc(s):
     return html.escape(str(s), quote=True)
+
+
+
+def _dattr(label):
+    """class/data-def attributes for an SVG <text> label carrying jargon."""
+    d = dref(label)
+    return f' class="t" tabindex="0" data-def="{d}"' if d else ""
 
 
 def hbars(items, width=1180, rowh=27, pad_l=310, vmax=110, ref=None):
@@ -289,7 +319,10 @@ def hbars(items, width=1180, rowh=27, pad_l=310, vmax=110, ref=None):
                  f'opacity=".55"/>')
     for i, (lab, val, col, note) in enumerate(items):
         y = 24 + i * rowh
-        p.append(f'<text x="{x0-10}" y="{y+11}" class="rowlab" '
+        da = dref(lab)
+        cls = "rowlab t" if da else "rowlab"
+        extra = f' tabindex="0" data-def="{da}"' if da else ""
+        p.append(f'<text x="{x0-10}" y="{y+11}" class="{cls}"{extra} '
                  f'text-anchor="end">{esc(lab)}</text>')
         w = max(sx(val) - x0, 1)
         p.append(f'<rect x="{x0}" y="{y}" width="{w:.1f}" height="15" rx="2" '
@@ -314,7 +347,10 @@ def linechart(series, xs, width=540, height=300, ymax=100, xlab="", ylab=""):
         p.append(f'<text x="{l-8}" y="{sy(g)+4:.1f}" class="tick" '
                  f'text-anchor="end">{g}%</text>')
     for i, x in enumerate(xs):
-        p.append(f'<text x="{sx(i):.1f}" y="{height-b+18}" class="tick" '
+        da = dref(str(x))
+        cls = "tick t" if da else "tick"
+        extra = f' tabindex="0" data-def="{da}"' if da else ""
+        p.append(f'<text x="{sx(i):.1f}" y="{height-b+18}" class="{cls}"{extra} '
                  f'text-anchor="middle">{esc(x)}</text>')
     for name, col, ys in series:
         pts = " ".join(f"{sx(i):.1f},{sy(v):.1f}" for i, v in enumerate(ys))
@@ -355,7 +391,10 @@ def groupbars(groups, series, width=540, height=300, ymax=120, note=""):
                      f'<title>{esc(name)} · {esc(gl)}: {v:.1f}%</title></rect>')
             p.append(f'<text x="{x+bw/2:.1f}" y="{sy(v)-5:.1f}" class="barlab" '
                      f'fill="{col}" text-anchor="middle">{v:.0f}</text>')
-        p.append(f'<text x="{cx:.1f}" y="{height-b+18}" class="tick" '
+        dg = dref(str(gl))
+        clsg = "tick t" if dg else "tick"
+        exg = f' tabindex="0" data-def="{dg}"' if dg else ""
+        p.append(f'<text x="{cx:.1f}" y="{height-b+18}" class="{clsg}"{exg} '
                  f'text-anchor="middle">{esc(gl)}</text>')
     if note:
         p.append(f'<text x="{l}" y="{height-8}" class="barnote">{esc(note)}</text>')
@@ -375,7 +414,10 @@ def stackbar(rows, width=1100, rowh=76):
     for i, (phase, total, segs) in enumerate(rows):
         y = 22 + i * rowh
         tot = sum(v for _, v, _ in segs)
-        p.append(f'<text x="{x0}" y="{y-6}" class="rowlab">{esc(phase)}</text>')
+        dp = dref(phase)
+        clsp = "rowlab t" if dp else "rowlab"
+        exp_ = f' tabindex="0" data-def="{dp}"' if dp else ""
+        p.append(f'<text x="{x0}" y="{y-6}" class="{clsp}"{exp_}>{esc(phase)}</text>')
         p.append(f'<text x="{x1+12}" y="{y+21}" class="vlabm" fill="#EAF2F9">{esc(total)}</text>')
         cx = x0
         for lab, v, col in segs:
@@ -386,7 +428,10 @@ def stackbar(rows, width=1100, rowh=76):
             if w > 62:
                 p.append(f'<text x="{cx+w/2-1:.1f}" y="{y+19}" class="segl" '
                          f'text-anchor="middle">{100*v/tot:.0f}%</text>')
-            p.append(f'<text x="{cx:.1f}" y="{y+45}" class="barnote">{esc(lab)}</text>')
+            dl = dref(lab)
+            clsl = "barnote t" if dl else "barnote"
+            exl = f' tabindex="0" data-def="{dl}"' if dl else ""
+            p.append(f'<text x="{cx:.1f}" y="{y+45}" class="{clsl}"{exl}>{esc(lab)}</text>')
             cx += w
     p.append("</svg>")
     return "".join(p)
@@ -471,8 +516,9 @@ border-radius:4px;padding:11px 13px;font:13px/1.55 var(--sans);color:var(--text)
 box-shadow:0 10px 30px rgba(0,0,0,.75);opacity:0;visibility:hidden;transition:opacity .12s;
 pointer-events:none;text-transform:none;letter-spacing:normal}
 #tip.on{opacity:1;visibility:visible}
-#tip b{display:block;font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;
-color:var(--champ);margin-bottom:5px}
+#tip .th{display:block;font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;
+color:var(--champ);margin-bottom:6px}
+#tip b{font:600 12.5px var(--mono);color:#EAF2F9}
 .hint{font:11.5px var(--mono);color:var(--dim);margin-top:10px}
 .hint span{border-bottom:1px dotted rgba(124,143,160,.75)}
 footer{display:block;margin-top:26px;color:var(--dim);font:11.5px var(--mono);line-height:1.7}
@@ -583,6 +629,10 @@ def build():
     seen = set()
 
     def A(frag):
+        # A term is re-annotated once per panel: readers land mid-page and
+        # should not have to hunt upward for the one definition on the page.
+        if '<div class="panel' in frag or '<div class="grid' in frag:
+            seen.clear()
         raw = (frag.startswith("<svg") or frag.startswith("<meta")
                or "<style" in frag or "<script" in frag)
         P.append(frag if raw else annotate(frag, seen))
@@ -894,7 +944,8 @@ def build_tail(A, d):
       '</footer>'
       '<div class="hint">Dotted terms carry definitions &mdash; hover, tap, or tab to '
       'them. <span>Like this.</span></div>'
-      '</div>' + TIPJS)
+      '</div>')
+    A(TIPJS)
 
 
 def main():
