@@ -386,9 +386,14 @@ CSS = """
 body{margin:0;background:var(--ink);color:var(--text);font:15px/1.55 var(--sans)}
 .wrap{max-width:1160px;margin:0 auto;padding:34px 22px 80px}
 .eyebrow{font:600 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
-h1{font:700 30px/1.15 var(--mono);letter-spacing:-.02em;margin:10px 0 6px;color:#EAF2F9;text-wrap:balance}
-.claim{max-width:70ch;margin:0 0 6px}
-.status{font:12px var(--mono);color:var(--dim)}
+h1{font:700 30px/1.15 var(--mono);letter-spacing:-.02em;margin:12px 0 0;color:#EAF2F9;text-wrap:balance}
+/* Full-bleed lede. Three columns rather than one 115-character line: it fills the
+   width the operator asked for while keeping ~55ch measure, which is readable. */
+.lede{display:grid;grid-template-columns:repeat(3,1fr);gap:0 32px;margin:36px 0 34px;
+padding:26px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+@media(max-width:900px){.lede{grid-template-columns:1fr;gap:18px 0}}
+.claim{max-width:none;margin:0;font-size:14.5px;line-height:1.62}
+.status{font:12px var(--mono);color:var(--dim);margin-top:2px}
 .grid{display:grid;gap:14px;margin-top:14px}
 .g-2{grid-template-columns:1fr 1fr}.g-3{grid-template-columns:repeat(3,1fr)}
 .g-4{grid-template-columns:repeat(4,1fr)}.g-low{grid-template-columns:7fr 5fr}
@@ -566,6 +571,7 @@ def build():
     A('<div class="eyebrow">Apple M5 (base · 10 GPU cores · 24&nbsp;GB) · measurement '
       'harness + evolutionary kernel search · 2026-07-19 → 07-24</div>')
     A("<h1>Where MLX leaves performance on the table</h1>")
+    A('<div class="lede">')
     A('<p class="claim">On an NVIDIA GPU you can read the instruction-set manual and '
       'disassemble what actually ran. Apple publishes no equivalent. The instruction set, '
       'instruction latencies, register file, occupancy rules and cache behaviour are all '
@@ -589,6 +595,7 @@ def build():
       'kernels are not</b>. Getting to a number worth trusting turned out to be the hard '
       'part: three audit rounds, each overturning the previous one, and six distinct ways a '
       'plausible measurement can describe something the software never does.</p>')
+    A('</div>')
     A(f'<div class="status mono">census · audit v1 / v2 / v3 · 2 campaigns · '
       f'{d["cand_total"]} candidates logged · generated {time.strftime("%Y-%m-%d %H:%M")}</div>')
 
