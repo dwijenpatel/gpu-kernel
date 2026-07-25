@@ -98,9 +98,14 @@ EFF_CHAMP = 0.878           # campaign-#2 champion, 105.7 GB/s on hd=256
 # MLX's sdpa is shape-dependent, so a champion tuned at hd=256 has nothing
 # to win at hd=128. Treat inferred values as provisional until measured.
 MODELS = {
+    # 84.4% is now MEASURED: audit v3's controlled sweep at H=32/KVH=4/hd=128/
+    # L=32768 is exactly this model's shape (telemetry/audit3.csv, 2026-07-24).
+    # It replaces the 91.8% back-solved from a single E2E datapoint. The 7-point
+    # gap is the cost of inference-from-E2E: that route had to assume a 90%
+    # weight path and absorbed every other error into the one free variable.
     "coder30b (hd=128, 48/48 full-attn)": dict(
         path="/Users/dwijen/models/qwen3-coder-30b-mlx-4bit",
-        eff_sdpa=None, source="inferred from E2E", e2e=(32768, 22.29, 1.029)),
+        eff_sdpa=0.844, source="measured (audit3 sweep)", e2e=(32768, 22.29, 1.029)),
     "qwen35b  (hd=256, 10/40 full-attn)": dict(
         path="/Users/dwijen/models/qwen3.6-35b-mlx-4bit",
         eff_sdpa=0.638, source="measured (audit2)", e2e=None),
