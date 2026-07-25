@@ -518,9 +518,7 @@ border-radius:4px;padding:11px 13px;font:13px/1.55 var(--sans);color:var(--text)
 box-shadow:0 10px 30px rgba(0,0,0,.75);opacity:0;visibility:hidden;transition:opacity .12s;
 pointer-events:none;text-transform:none;letter-spacing:normal}
 #tip.on{opacity:1;visibility:visible}
-#tip .th{display:block;font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;
-color:var(--champ);margin-bottom:6px}
-#tip b{font:600 12.5px var(--mono);color:#EAF2F9}
+#tip b{font:600 12.5px var(--mono);color:var(--champ)}
 .hint{font:11.5px var(--mono);color:var(--dim);margin-top:10px}
 .hint span{border-bottom:1px dotted rgba(124,143,160,.75)}
 footer{display:block;margin-top:26px;color:var(--dim);font:11.5px var(--mono);line-height:1.7}
@@ -613,7 +611,7 @@ LESSONS = [
 ]
 
 
-TIPJS = ('<div id="tip" role="tooltip"></div><script>(function(){var tip=document.getElementById("tip"),cur=null;function show(el){var d=el.getAttribute("data-def");if(!d)return;cur=el;tip.innerHTML="<b>"+(el.getAttribute("data-term")||el.textContent.trim())+"</b>"+d;tip.classList.add("on");var r=el.getBoundingClientRect(),t=tip.getBoundingClientRect();var x=r.left+r.width/2-t.width/2;x=Math.max(10,Math.min(x,window.innerWidth-t.width-10));var y=r.bottom+9;if(y+t.height>window.innerHeight-10){y=r.top-t.height-9;}tip.style.left=x+"px";tip.style.top=Math.max(8,y)+"px";}function hide(){tip.classList.remove("on");cur=null;}document.querySelectorAll("[data-def]").forEach(function(el){el.removeAttribute("title");el.addEventListener("mouseenter",function(){show(el)});el.addEventListener("mouseleave",hide);el.addEventListener("focus",function(){show(el)});el.addEventListener("blur",hide);el.addEventListener("click",function(e){e.stopPropagation();cur===el?hide():show(el)});});document.addEventListener("click",hide);window.addEventListener("scroll",hide,{passive:true});document.addEventListener("keydown",function(e){if(e.key==="Escape")hide()});})();</script>')
+TIPJS = ('<div id="tip" role="tooltip"></div><script>(function(){var tip=document.getElementById("tip"),cur=null;function show(el){var d=el.getAttribute("data-def");if(!d)return;cur=el;var lab=el.getAttribute("data-term")||el.textContent.trim();tip.innerHTML=(d.slice(0,3)==="<b>"?"":"<b>"+lab+"</b>: ")+d;tip.classList.add("on");var r=el.getBoundingClientRect(),t=tip.getBoundingClientRect();var x=r.left+r.width/2-t.width/2;x=Math.max(10,Math.min(x,window.innerWidth-t.width-10));var y=r.bottom+9;if(y+t.height>window.innerHeight-10){y=r.top-t.height-9;}tip.style.left=x+"px";tip.style.top=Math.max(8,y)+"px";}function hide(){tip.classList.remove("on");cur=null;}document.querySelectorAll("[data-def]").forEach(function(el){el.removeAttribute("title");el.addEventListener("mouseenter",function(){show(el)});el.addEventListener("mouseleave",hide);el.addEventListener("focus",function(){show(el)});el.addEventListener("blur",hide);el.addEventListener("click",function(e){e.stopPropagation();cur===el?hide():show(el)});});document.addEventListener("click",hide);window.addEventListener("scroll",hide,{passive:true});document.addEventListener("keydown",function(e){if(e.key==="Escape")hide()});})();</script>')
 
 
 def build():
