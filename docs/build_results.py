@@ -214,7 +214,15 @@ _PATLIST = _pats()
 
 
 def _wrap_text(txt, seen):
-    """Annotate the FIRST occurrence of each term in a bare text run."""
+    """Annotate the first occurrence of each term in a bare text run.
+
+    Matches are collected against the ORIGINAL string and spliced in one
+    pass. Searching the string as it is mutated lets a later term match
+    inside an already-inserted data-def attribute and shred the tag —
+    which is how "black box to decode" once rendered as
+    `black box to token.">decode`.
+    """
+    hits = []
     for alias, term in _PATLIST:
         if term in seen:
             continue
@@ -222,11 +230,20 @@ def _wrap_text(txt, seen):
                       re.I if alias.islower() else 0)
         if not m:
             continue
+        if any(m.start() < e and s_ < m.end() for s_, e, _ in hits):
+            continue                      # overlaps a term already claimed here
+        hits.append((m.start(), m.end(), term))
         seen.add(term)
-        d = esc(GLOSS[term])
-        txt = (txt[:m.start()] + f'<span class="t" tabindex="0" data-def="{d}">'
-               + m.group(0) + "</span>" + txt[m.end():])
-    return txt
+    if not hits:
+        return txt
+    out, prev = [], 0
+    for a, b, term in sorted(hits):
+        out.append(txt[prev:a])
+        out.append(f'<span class="t" tabindex="0" data-def="{esc(GLOSS[term])}">'
+                   + txt[a:b] + "</span>")
+        prev = b
+    out.append(txt[prev:])
+    return "".join(out)
 
 
 def annotate(frag, seen):
@@ -464,12 +481,17 @@ footer{display:block;margin-top:26px;color:var(--dim);font:11.5px var(--mono);li
 
 
 NEW = [
- ("M5 Neural Accelerators characterised as programmable matrix hardware",
-  "New silicon in this chip generation, and reachable directly from a custom Metal kernel. "
-  "Measured 15.4 TFLOPS fp16 against a 4.3 TFLOPS general-purpose ceiling, and 18.6 TFLOPS "
-  "int8 &mdash; <i>above</i> the fp16 number, which inverts the usual assumption that fp16 "
-  "is the fast path. Packed 4-bit operands are consumed natively; fp8 does not exist in the "
-  "toolchain."),
+ ("The M5 matrix path is fully drivable from a hand-written kernel",
+  "Others have characterised these units' throughput. The result here is a different one and "
+  "an engineering one: the whole tensor-op path is reachable from "
+  "<span class='mono'>mx.fast.metal_kernel</span>, bit-exact against "
+  "<span class='mono'>mx.matmul</span>, with cooperative-tensor epilogues working &mdash; so "
+  "an evolutionary search can emit kernels that use the new silicon <b>without rebuilding the "
+  "framework</b>. int8 runs at 18.6 TFLOPS, above the fp16 number, which inverts the usual "
+  "assumption that fp16 is the fast path; packed 4-bit operands are consumed natively; fp8 "
+  "does not exist in the toolchain. Our 15.4 TFLOPS fp16 figure agrees to 3% with published "
+  "A19 per-core measurements scaled to this chip's core count &mdash; an independent check "
+  "this project had never previously had."),
  ("A measured roofline for the base M5, not a spec-sheet one",
   "120.5 GB/s sustained against Apple's published 153 &mdash; the spec overstates by 21%. "
   "Ridge point 128 FLOP/byte. Scattered-read floor 7.4 GB/s, 16&times; below streaming. "
@@ -577,20 +599,26 @@ def build():
       'instruction latencies, register file, occupancy rules and cache behaviour are all '
       'undocumented; a Metal kernel compiles to an intermediate form and the <i>driver</i> '
       'turns that into machine code you never see. Everything known publicly comes from '
-      'community reverse engineering that trails the silicon by two to three generations '
-      '&mdash; and for the M5, whose GPU gained genuinely new matrix hardware, there was no '
-      'public characterisation at all.</p>')
-    A('<p class="claim">The obvious response is to reverse-engineer the chip first. This '
-      'project did not, and that is its main structural finding: <b>you do not need the '
-      'specification in order to beat the software running on top of it.</b> What '
-      'optimisation actually requires is two trustworthy measurements &mdash; an honest '
-      'ceiling to divide by, and a fitness signal that survives being wrong. With those, an '
-      'undocumented chip stops being a black box to decode and becomes an oracle to query. '
-      'Every number here was obtained that way, and not one of them required knowing how the '
-      'hardware works inside.</p>')
-    A('<p class="claim">What that bought: a first characterisation of the M5\u2019s matrix '
-      'units, a map of where Apple\u2019s own inference stack sits against its ceilings, and '
-      'a working evolutionary kernel search. The headline is not a kernel &mdash; it is that '
+      'community reverse engineering, and it trails the silicon: each generation '
+      're-breaks the encodings, so the deepest work runs two to three generations '
+      'behind the hardware.</p>')
+    A('<p class="claim">Two communities answer that differently. Driver projects '
+      '(<span class="mono">applegpu</span>, Asahi Linux) really do decode the instruction '
+      'encodings, because a compiler backend has to emit machine code &mdash; a multi-year '
+      'effort, repeated every generation. A second tradition decodes nothing and recovers '
+      'behaviour purely by measurement: <span class="mono">metal-benchmarks</span>, Rigel\u2019s '
+      'characterisation of the M4 tensor path, and the A19/M5 Neural Accelerator '
+      'benchmarks.</p>')
+    A('<p class="claim">This work sits in that second tradition, and its claim is a narrow '
+      'one: <b>to beat the software running on undocumented hardware you need two '
+      'trustworthy measurements, not a specification</b> &mdash; an honest ceiling to divide '
+      'by, and a fitness signal that survives being wrong. With those the chip stops being a '
+      'black box to decode and becomes an oracle to query. Nothing here required knowing how '
+      'the hardware works inside, and the one figure that could be checked against an '
+      'independent measurement agrees with it to 3%.</p>')
+    A('<p class="claim">What that bought: a map of where Apple\u2019s own inference stack '
+      'sits against its measured ceilings, and a working evolutionary kernel search. '
+      'The headline is not a kernel &mdash; it is that '
       '<b>Apple\u2019s matrix-multiply kernels are already excellent and its attention '
       'kernels are not</b>. Getting to a number worth trusting turned out to be the hard '
       'part: three audit rounds, each overturning the previous one, and six distinct ways a '
@@ -607,11 +635,13 @@ def build():
       f'<b>{peak:.1f}</b>. The spec overstates by <b>{100*(153/peak-1):.0f}%</b>. Using it '
       f'would have inflated every gap on this page and pointed the whole project at the '
       f'wrong target.</p>')
-    A(f'<p>The M5’s <b>Neural Accelerators are real matrix hardware</b>: {t16:.1f} TFLOPS '
-      f'fp16 against a {alu:.1f} TFLOPS ALU ceiling, a {t16/alu:.1f}× gap that only exists '
-      f'if dedicated silicon does the work. int8 measured <b>18.6 TFLOPS</b> — <i>above</i> '
-      f'the fp16 ceiling. No such units exist on M4 or earlier, so every "% of NA ceiling" '
-      f'below is generation-specific rather than a universal constant.</p>')
+    A(f'<p>The M5’s <b>Neural Accelerators are real matrix hardware</b>, not a shader '
+      f'trick: {t16:.1f} TFLOPS fp16 on the matmul path against {alu:.1f} on the '
+      f'general-purpose one. Treat that ratio as a floor rather than a headline — our shader '
+      f'probe issues scalar half operations and so understates the packed peak, and scaling '
+      f'published A19 per-core figures to this chip puts the honest gap nearer 2.4×. int8 '
+      f'measured <b>18.6 TFLOPS</b>, <i>above</i> the fp16 number. No such units exist on M4 '
+      f'or earlier, so every "% of NA ceiling" here is generation-specific.</p>')
     A(f'<p>Scattered reads collapse to <b>{gath:.1f} GB/s</b>, {peak/gath:.0f}× below '
       f'streaming. That is physics, not an MLX defect — a random 4-byte read wastes most of '
       f'its cache line. It is also why we ruled out SSD-streamed MoE decode on our own '

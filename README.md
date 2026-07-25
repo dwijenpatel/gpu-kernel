@@ -61,16 +61,34 @@ Everything known publicly comes from community reverse engineering:
   path on M4 Max at the API level — still no dedicated matrix
   datapath on M4, and FP8 matmul is software-emulated.
 
-The structural picture: community visibility **trails the hardware by
-2–3 generations** (driver-goal-driven, one generation at a time, each
-generation re-breaks the encodings). For the M5 — whose GPU gained
-genuinely new matrix hardware — there was, as of mid-2026, no public
-characterization at all. This repo's census (below) is, to our
-knowledge, the first: it shows M5's Neural Accelerators are **real
-matrix hardware** (15.4 TFLOPS fp16 = 3.6× the measured shader-ALU
-ceiling — the datapath Rigel proved absent on M4), natively consuming
-int8 (at 18.6 TFLOPS, *above* the fp16 ceiling) and packed 4-bit
-weights, with no fp8 anywhere in the toolchain.
+Two distinct efforts get conflated here, and the difference matters.
+**ISA-level** work (`applegpu`, Asahi) decodes instruction encodings
+because a compiler backend must emit machine code; that is the
+multi-year, generation-by-generation effort, and it does trail the
+hardware by 2–3 generations. **Behavioural** work (`metal-benchmarks`,
+Rigel, and independent A19/M5 Neural-Accelerator benchmarks) decodes
+nothing and recovers what it needs by microbenchmark. Anyone writing
+Metal kernels — this repo included — needs only the second.
+
+This repo's census is in that second tradition, and is **not** the
+first look at M5's matrix units: independent benchmarks of the A19/M5
+Neural Accelerators and Apple's own MLX writeup predate or parallel it.
+What it adds is a check and an engineering result. The check: our
+15.4 TFLOPS fp16 matmul figure agrees to ~3% with published A19
+per-core numbers scaled to this chip's core count (1.50 TFLOPS/core ×
+10 cores = 15.0), which is the first independent corroboration this
+project has had. The engineering result: the full tensor-op path is
+drivable from `mx.fast.metal_kernel`, bit-exact against `mx.matmul`,
+so evolved kernels can target the new silicon with no framework
+rebuild. Also measured: int8 at 18.6 TFLOPS (*above* the fp16 figure),
+native packed-4-bit operands, and no fp8 anywhere in the toolchain.
+
+One caveat we own: the shader-ALU comparison point (4.3 TFLOPS fp16)
+is measured with **scalar** half FMAs, so it understates the packed
+peak — our fp32:fp16 ratio is 1.26 where packed would give ~2. The
+matmul-vs-shader gap is therefore nearer 2.4× than the 3.6× a naive
+division suggests. It still establishes dedicated matrix hardware; it
+is not a headline number.
 
 The methodological consequence of the void: **measure everything,
 trust nothing**. There are no docs to be right or wrong about; the
@@ -110,7 +128,7 @@ engineering here is measurement integrity:
 |---|---|
 | M5 sustained bandwidth (census) | 120.4 GB/s (153 spec) |
 | Random-gather floor | ~7 GB/s (access pattern is everything) |
-| M5 Neural Accelerators | real hardware: 15.4 TFLOPS fp16 (3.6× ALU); int8 18.6 TFLOPS; native packed-int4 operands; no fp8 |
+| M5 Neural Accelerators | real matrix hardware: 15.4 TFLOPS fp16 (~2.4× the shader path; agrees to 3% with scaled A19 figures); int8 18.6 TFLOPS; native packed-int4 operands; no fp8 |
 | NA reachability | full tensor-op path usable from `mx.fast.metal_kernel` (bit-exact vs `mx.matmul`) — no framework rebuild needed |
 | MoE decode efficiency today (MLX path) | 38–45% of bandwidth roofline |
 | Prefill efficiency today | 87–89% of NA ceiling (near-optimal; deprioritized) |
