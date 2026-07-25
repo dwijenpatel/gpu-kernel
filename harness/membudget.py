@@ -25,6 +25,14 @@ import os
 RUNTIME_HEADROOM_GB = 1.0     # activations, graph, tokenizer, scratch
 KV_BYTES_PER_ELEM = 2         # mlx-lm keeps KV in the model dtype (fp16/bf16)
 
+# Fitting under the GPU cap is NECESSARY BUT NOT SUFFICIENT. The cap is a
+# ceiling on GPU allocation, not a promise that the rest of the system can
+# live on what remains. Going OVER the cap panicked the kernel twice on
+# 2026-07-24; starving macOS underneath a generous cap is the OTHER failure
+# mode, and it produced the 2026-07-23 hard freeze. So we check both.
+SYSTEM_RESERVE_GB = 4.3       # ~4.0 GiB: macOS floor, apps closed, headless
+SYSTEM_RESERVE_ATTENDED_GB = 6.4   # ~6.0 GiB: operator present, apps open
+
 
 def _cfg(model_path):
     """Load config.json, flattening the multimodal `text_config` wrapper
@@ -69,34 +77,51 @@ def _budget_bytes():
     return info["max_recommended_working_set_size"]
 
 
-def estimate(model_path, ctx, batch=1):
-    """-> dict of GB figures; `over` is True when the run should not start."""
+def _total_ram_gb():
+    import subprocess
+    return int(subprocess.run(["sysctl", "-n", "hw.memsize"],
+                              capture_output=True, text=True).stdout) / 1e9
+
+
+def estimate(model_path, ctx, batch=1, attended=True):
+    """-> dict of GB figures. `over` = exceeds the GPU cap (panic risk);
+    `starves` = fits the cap but leaves macOS too little (freeze risk)."""
     c = _cfg(model_path)
     w = _weight_bytes(model_path) / 1e9
     kv = _kv_bytes(c, ctx) * batch / 1e9
     budget = _budget_bytes() / 1e9
+    ram = _total_ram_gb()
+    reserve = SYSTEM_RESERVE_ATTENDED_GB if attended else SYSTEM_RESERVE_GB
     total = w + kv + RUNTIME_HEADROOM_GB
     return dict(weights_gb=w, kv_gb=kv, runtime_gb=RUNTIME_HEADROOM_GB,
                 total_gb=total, budget_gb=budget, margin_gb=budget - total,
-                over=total > budget, full_attn_layers=(
-                    c.get("num_hidden_layers", 0) //
-                    (c.get("full_attention_interval") or 1)))
+                ram_gb=ram, free_gb=ram - total, reserve_gb=reserve,
+                over=total > budget, starves=(ram - total) < reserve,
+                full_attn_layers=(c.get("num_hidden_layers", 0) //
+                                  (c.get("full_attention_interval") or 1)))
 
 
-def check(model_path, ctx, batch=1, force=False):
-    """Refuse to start an over-budget run. Returns the estimate."""
-    e = estimate(model_path, ctx, batch)
-    tag = ("OVER BUDGET" if e["over"] else "ok")
+def check(model_path, ctx, batch=1, force=False, attended=True):
+    """Refuse runs that either exceed the GPU cap or starve macOS."""
+    e = estimate(model_path, ctx, batch, attended)
+    tag = ("OVER GPU BUDGET" if e["over"] else
+           "STARVES macOS" if e["starves"] else "ok")
     msg = (f"[membudget] {os.path.basename(model_path)} ctx={ctx} batch={batch}: "
            f"weights {e['weights_gb']:.2f} + KV {e['kv_gb']:.2f} + runtime "
-           f"{e['runtime_gb']:.2f} = {e['total_gb']:.2f} GB vs budget "
-           f"{e['budget_gb']:.2f} GB (margin {e['margin_gb']:+.2f} GB) — {tag}")
+           f"{e['runtime_gb']:.2f} = {e['total_gb']:.2f} GB | GPU cap "
+           f"{e['budget_gb']:.2f} (margin {e['margin_gb']:+.2f}) | leaves "
+           f"{e['free_gb']:.2f} of {e['ram_gb']:.2f} GB RAM (need "
+           f"{e['reserve_gb']:.2f}) — {tag}")
     print(msg)
-    if e["over"] and not force:
-        raise SystemExit(
-            msg + "\nRefusing to run: over-budget working sets caused both "
-            "2026-07-24 kernel panics. Raise iogpu.wired_limit_mb, lower "
-            "--ctx, or pass --force.")
+    if (e["over"] or e["starves"]) and not force:
+        why = ("Over the GPU cap: this is what panicked the kernel twice on "
+               "2026-07-24. Raise iogpu.wired_limit_mb or lower --ctx."
+               if e["over"] else
+               "Fits the GPU cap but leaves macOS too little to run on. A "
+               "generous cap is not permission to consume it — memory "
+               "starvation froze this machine on 2026-07-23. Lower --ctx, "
+               "lower batch, or use a smaller model.")
+        raise SystemExit(msg + "\nRefusing to run. " + why + " (--force overrides.)")
     return e
 
 
