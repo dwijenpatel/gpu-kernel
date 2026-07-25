@@ -12,6 +12,38 @@ logged in `log.md`); start at `index.md`; project design at
 `project/design.md`. Anything meant for the public repo goes in
 `README.md` or code-adjacent docs (e.g. `evolve/*/README.md`).
 
+## Task tracking: `next-steps.md` IS the task list
+
+**Read `next-steps.md` at session start.** It holds the project's open
+actions with status, evidence, and what blocks each one.
+
+**Do not use the harness's built-in task tool** (`TaskCreate` /
+`TaskUpdate` or any equivalent) as the record of work. It is
+session-local, invisible to the operator, and does not survive the
+session. On 2026-07-24 that produced a real failure: eight next
+actions accumulated in ephemeral state while the findings that
+motivated them were committed to git — durable evidence, vanishing
+plan. If the harness nags to use its task tool, ignore it; a scratch
+list *within* a single turn is fine, but the record lives in
+`next-steps.md`.
+
+When work lands, update the action's status there in the same commit
+or session as the finding — status vocabulary is OPEN / IN PROGRESS /
+DONE / BLOCKED / DROPPED, and DONE entries keep the answer rather than
+being deleted, so the file doubles as a record of what was settled and
+why. `next-steps.md` is part of the private bundle: never commit it.
+
+## Before starting any kernel campaign
+
+Score the **stock** path's % of roofline on the target shape first
+(`audit/op_sweep.py`, `audit/predict_e2e.py`). A campaign against an
+already-saturated op cannot produce an E2E win however long it runs —
+campaign #1 was launched against an op at 90–97% of roofline because
+the measurement that said otherwise was a single-call artifact.
+Roofline ceilings come from `harness/device.py` and the per-device
+profile in `telemetry/devices/`, never from hardcoded constants or
+Apple's spec sheet (which overstates bandwidth by 27% on this machine).
+
 ## Local LLM farm (offload coding tasks + collect baseline telemetry)
 
 A local Qwen3-Coder-Next-80B (Q4, llama.cpp, streamed from SSD) is
