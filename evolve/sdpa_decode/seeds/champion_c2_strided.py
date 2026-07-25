@@ -161,8 +161,46 @@ def _get_kernels(H, KVH, HD, T="half"):
     return _KCACHE[key]
 
 
-def _choose_p(L):
-    return min(128, L, max(1, L // 128))
+# Split-K sizing is the ONLY part of this kernel that depends on the chip
+# rather than the core. _pick_rl_sgt above is safe across tiers: it keys off
+# simdgroup width (32) and the per-thread register budget, both identical on
+# M5 base/Pro/Max, which are the same core replicated N times.
+#
+# The split count is not. Threadgroups launched = KVH * P, so a cap tuned for
+# a 10-core GPU under-saturates a 40-core one: at L=4096 with KVH=2 this
+# yields 64 threadgroups = 6.4/core here but 1.6/core on an M5 Max, and the
+# kernel would lose there for reasons unrelated to its quality.
+SPLITS_PER_CORE = 12.8         # 12.8 * 10 cores = the 128 cap this was tuned at
+MIN_ROWS_PER_SPLIT = 128       # work granularity; a core property, not a chip one
+_CORES = None
+
+# KNOWN RESIDUAL, deliberately not "fixed" blind: this scales the LONG-context
+# regime only. At moderate L the MIN_ROWS_PER_SPLIT term binds instead of the
+# cap, so L=4096 yields P=32 on a 40-core GPU exactly as on a 10-core one
+# (64 threadgroups = 1.6/core, under-fed). Saturating there needs a SMALLER
+# MIN_ROWS_PER_SPLIT, and the right value is a granularity/parallelism
+# trade-off that cannot be picked without measuring on the target device.
+# Both constants are autotune targets for the first run on new hardware;
+# guessing them here would trade a known limitation for an unmeasured one.
+
+
+def _gpu_cores():
+    """Probe once. Falls back to 10 (this machine) if the probe is
+    unavailable — a no-regression default, since 10 reproduces the
+    originally verified tuning exactly."""
+    global _CORES
+    if _CORES is None:
+        try:
+            from harness.device import gpu_cores
+            _CORES = gpu_cores() or 10
+        except Exception:      # noqa: BLE001 — seed must stay import-safe
+            _CORES = 10
+    return _CORES
+
+
+def _choose_p(L, cores=None):
+    cap = max(1, int(round(SPLITS_PER_CORE * (cores or _gpu_cores()))))
+    return min(cap, L, max(1, L // MIN_ROWS_PER_SPLIT))
 
 
 def _split_k_decode(q, k, v, scale, H, KVH, L, HD):

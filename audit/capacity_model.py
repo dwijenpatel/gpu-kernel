@@ -4,19 +4,16 @@ Answers two operator questions asked 2026-07-24:
   1. Is 32k qwen35b safe to run unattended overnight?
   2. At B=1/2/4 and ctx 16k/32k/64k, what RAM and tok/s do we get?
 
-MEMORY. Total RAM is 24 GiB. The GPU wired budget is a CAP, not a
-reservation — raising it does not consume memory, but it does remove
-the ceiling that would otherwise stop an over-budget workload. Both
-2026-07-24 kernel panics were workloads that went OVER the then-current
-cap. The opposite failure (cap raised high AND workload actually large)
-starves macOS into compression/swap, which on this machine has already
-produced one hard freeze. So the safety condition is not "fits under
-the cap" but "leaves macOS enough to live on".
-
-Observed floor: a sum-RSS sample with normal apps open was 7.3 GiB.
-Headless overnight with apps closed, macOS needs ~4 GiB. We use:
-    SAFE_OVERNIGHT = 4.0 GiB reserved (unattended, apps closed)
-    SAFE_ATTENDED  = 6.0 GiB reserved (operator present, apps open)
+MEMORY. RAM and the OS wired floor are PROBED (harness/device.py), not
+assumed, so this runs unchanged on a 32/64/128 GB machine. The GPU wired
+budget is a CAP, not a reservation — raising it does not consume memory,
+but mlx-lm calls set_wired_limit(cap) (generate.py:262), so it will wire
+the whole cap. Both 2026-07-24 kernel panics were workloads that went
+OVER the then-current cap. The opposite failure (cap raised high AND
+workload actually large) starves macOS into compression/swap, which on
+this machine has already produced one hard freeze. So the safety
+condition is not "fits under the cap" but "leaves macOS enough to live
+on", and additionally cap + os_wired must fit in RAM.
 
 THROUGHPUT. Calibrated on the measured Coder-30B A/B (2026-07-24,
 telemetry/e2e_ab.jsonl):
@@ -39,14 +36,18 @@ gather window measured at 6-16 MB, so we report the pessimistic
 import json
 import os
 
-TOTAL_RAM_GIB = 24.0
-# MEASURED 2026-07-24, not assumed. `vm_stat` "Pages wired down" = 2.32 GB
-# = the OS memory that CANNOT be paged out no matter what is closed. Idle
-# apps do not count against us: the compressor was holding 602262 pages of
-# app memory in 31804 physical pages (19:1), i.e. every open app together
-# occupied 0.52 GB. Closing apps frees ~2-3 GB from the ACTIVE set, not the
-# 7.3 GB a sum-of-RSS sample suggests.
-OS_WIRED_GIB = 2.2             # measured non-pageable floor
+from harness.device import (ram_gib as _ram_gib,
+                            os_wired_gib as _os_wired_gib,
+                            profile as _profile)
+
+TOTAL_RAM_GIB = _ram_gib()
+# PROBED LIVE, not assumed. `vm_stat` "Pages wired down" = the OS memory
+# that CANNOT be paged out no matter what is closed. Idle apps do not
+# compete for it: the compressor was holding 602262 pages of app memory in
+# 31804 physical pages (19:1), i.e. every open app together occupied
+# 0.52 GB. Closing apps frees ~2-3 GB from the ACTIVE set, not the 7.3 GB
+# a sum-of-RSS sample suggests.
+OS_WIRED_GIB = _os_wired_gib()
 COMPRESSOR_SLACK_GIB = 1.0     # room for the compressor + minimal pageable set
 EVICTION_MARGIN_GIB = 1.0      # cap must sit ABOVE the workload: running AT the
                                # cap is the eviction-churn state that panicked
@@ -59,13 +60,18 @@ GIB = 1024 ** 3
 GPU_CEILING_GIB = TOTAL_RAM_GIB - OS_WIRED_GIB - COMPRESSOR_SLACK_GIB
 MAX_WORKLOAD_GIB = GPU_CEILING_GIB - EVICTION_MARGIN_GIB
 
-# --- throughput constants, fit on measured Coder-30B (see module docstring)
+# --- throughput calibration. FIT ON THIS DEVICE (see module docstring).
+# These are achieved rates, not ceilings, so they do NOT come from the
+# device profile — they must be REFIT from a measured A/B on any new
+# machine before this model's tok/s columns mean anything there. The
+# feasibility columns are device-independent; the throughput columns are not.
+_SUSTAINED = _profile()["sustained_bw_gbs"]
 FIXED_MS = 4.02                # per-STEP overhead: dispatch, router, norms,
                                # sampling, MLX graph eval. Amortizes over batch.
 EFF_W_GBS = 114.0              # achieved GB/s on the quantized weight path
 EFF_KV_HD128 = 124.6           # achieved GB/s on sdpa, hd=128 (near peak)
-EFF_KV_HD256 = 80.4            # sdpa hd=256: 63.8% of 126 GB/s (audit2)
-EFF_KV_HD256_CHAMP = 110.6     # our champion at hd=256: 87.8% of 126
+EFF_KV_HD256 = 0.638 * _SUSTAINED       # MLX sdpa hd=256 (audit2 chain audit)
+EFF_KV_HD256_CHAMP = 0.878 * _SUSTAINED # campaign-#2 champion at hd=256
 
 
 def cfg(path):
@@ -190,13 +196,18 @@ MODELS = [
 ]
 
 if __name__ == "__main__":
-    print(f"RAM {TOTAL_RAM_GIB} GiB - OS wired {OS_WIRED_GIB} (measured, "
-          f"non-pageable) - compressor slack {COMPRESSOR_SLACK_GIB}")
+    from harness.device import wired_limit_gib
+    cap = wired_limit_gib()
+    print(f"RAM {TOTAL_RAM_GIB:.1f} GiB - OS wired {OS_WIRED_GIB:.2f} (probed, "
+          f"non-pageable) - compressor slack {COMPRESSOR_SLACK_GIB:.1f}")
     print(f"  => GPU ceiling {GPU_CEILING_GIB:.1f} GiB; max workload "
           f"{MAX_WORKLOAD_GIB:.1f} GiB (cap must sit {EVICTION_MARGIN_GIB} "
           f"GiB above it)")
-    print(f"  => required wired_limit_mb = {int(GPU_CEILING_GIB*1024)} "
-          f"(current setting is 22528 = 22 GiB, which OVERCOMMITS)")
+    verdict = ("OVERCOMMITS: cap + OS wired exceeds RAM"
+               if cap + OS_WIRED_GIB > TOTAL_RAM_GIB else "ok")
+    print(f"  => wired_limit: current {cap:.2f} GiB ({int(cap*1024)} MB), "
+          f"recommended <= {GPU_CEILING_GIB:.2f} GiB "
+          f"({int(GPU_CEILING_GIB*1024)} MB) - {verdict}")
     print("SAFE = >=1 GiB spare | tight = at the limit | UNSAFE/WON'T FIT = no")
     for name, path in MODELS:
         report(name, path)

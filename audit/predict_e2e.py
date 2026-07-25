@@ -19,7 +19,9 @@ Run:  uv run python -m audit.predict_e2e
 import json
 import os
 
-PEAK_BW = 120.4          # GB/s, measured census 2026-07-22 (NOT the 153 spec)
+from harness.device import profile as _profile
+
+PEAK_BW = _profile()["peak_bw_gbs"]   # measured on THIS device, not the spec figure
 BPW_Q4 = 4.5 / 8
 
 

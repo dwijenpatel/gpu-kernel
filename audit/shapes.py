@@ -17,8 +17,18 @@ MODELS = {
 }
 
 BPW_Q4 = 4.5 / 8            # bytes/param, 4-bit + group-64 scales
-PEAK_BW = 120.4             # GB/s, measured census 2026-07-22
-PEAK_T16 = 15.4             # TFLOPS fp16 (NA path), census
+
+# Roofline ceilings come from the CURRENT machine's measured profile, not
+# from constants baked in for one laptop. Every %roofline number in this
+# repo is relative to these, so a stale or borrowed value silently
+# rescales the entire opportunity map. See telemetry/devices/README.md.
+from harness.device import profile as _profile   # noqa: E402
+
+_P = _profile()
+PEAK_BW = _P["peak_bw_gbs"]         # GB/s, sustained large-working-set read
+PEAK_T16 = _P["peak_tflops_fp16"]   # TFLOPS, fp16 Neural-Accelerator path
+PEAK_T8 = _P["peak_tflops_int8"]    # TFLOPS, i8xi8->i32 NA path
+GPU_CORES = _P["gpu_cores"]         # scales kernel grid sizing across tiers
 
 def expert_gemv_shapes(m):
     """(out, in) weight shapes of one expert's three matmuls."""

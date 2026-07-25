@@ -1,0 +1,14 @@
+{
+  "device_name": "Apple M5",
+  "architecture": "applegpu_g17g",
+  "gpu_cores": 10,
+  "spec_bw_gbs": 153.0,
+  "peak_bw_gbs": 120.4,
+  "sustained_bw_gbs": 126.6,
+  "peak_tflops_fp16": 15.4,
+  "peak_tflops_int8": 18.6,
+  "gather_bw_gbs_1gb": 7.4,
+  "ridge_flop_per_byte": 128,
+  "measured_on": "2026-07-22",
+  "notes": "MacBook Pro base M5 / 24GB. peak_bw_gbs = census bw_read @1024MB; the 153 GB/s spec figure overstates achievable by ~27% and must not be used for roofline math. peak_tflops_int8 (i8xi8->i32) exceeds the fp16 ceiling by 21% (census/na_probe.py, 2026-07-23). gather collapses to 7.4 GB/s at 1GB working sets - hardware-bound (random 4B reads waste most of each cache line), not an MLX defect."
+}
