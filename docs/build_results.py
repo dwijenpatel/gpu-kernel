@@ -449,12 +449,14 @@ body{margin:0;background:var(--ink);color:var(--text);font:15px/1.55 var(--sans)
 .wrap{max-width:1160px;margin:0 auto;padding:34px 22px 80px}
 .eyebrow{font:600 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
 h1{font:700 30px/1.15 var(--mono);letter-spacing:-.02em;margin:12px 0 0;color:#EAF2F9;text-wrap:balance}
-/* Full-bleed lede. Three columns rather than one 115-character line: it fills the
-   width the operator asked for while keeping ~55ch measure, which is readable. */
-.lede{display:grid;grid-template-columns:repeat(3,1fr);gap:0 32px;margin:36px 0 34px;
-padding:26px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-@media(max-width:900px){.lede{grid-template-columns:1fr;gap:18px 0}}
-.claim{max-width:none;margin:0;font-size:14.5px;line-height:1.62}
+/* Full-bleed lede in two columns. CSS multi-column rather than a grid: with three
+   paragraphs a 2-up grid leaves a ragged hole in the second row, whereas multicol
+   reflows the text and balances the two column heights automatically. */
+.lede{column-count:2;column-gap:38px;margin:36px 0 34px;padding:26px 0;
+border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+@media(max-width:900px){.lede{column-count:1}}
+.claim{max-width:none;margin:0 0 13px;font-size:14.5px;line-height:1.62}
+.claim:last-child{margin-bottom:0}
 .status{font:12px var(--mono);color:var(--dim);margin-top:2px}
 .grid{display:grid;gap:14px;margin-top:14px}
 .g-2{grid-template-columns:1fr 1fr}.g-3{grid-template-columns:repeat(3,1fr)}
@@ -535,9 +537,10 @@ NEW = [
   "an evolutionary search can emit kernels that use the new silicon <b>without rebuilding the "
   "framework</b>. int8 runs at 18.6 TFLOPS, above the fp16 number, which inverts the usual "
   "assumption that fp16 is the fast path; packed 4-bit operands are consumed natively; fp8 "
-  "does not exist in the toolchain. Our 15.4 TFLOPS fp16 figure agrees to 3% with published "
-  "A19 per-core measurements scaled to this chip's core count &mdash; an independent check "
-  "this project had never previously had."),
+  "does not exist in the toolchain. Both ceilings agree with published A19 per-core "
+  "measurements scaled to this chip: matrix 15.4 against 15.0 predicted, shader 6.1 "
+  "against 6.4 &mdash; the first independent check this project has had, and it caught "
+  "a real defect in our own shader probe on the way through."),
  ("A measured roofline for the base M5, not a spec-sheet one",
   "120.5 GB/s sustained against Apple's published 153 &mdash; the spec overstates by 21%. "
   "Ridge point 128 FLOP/byte. Scattered-read floor 7.4 GB/s, 16&times; below streaming. "
@@ -618,7 +621,8 @@ def build():
     peak = cen.get(("bw_read", "1024MB"), 120.4)
     gath = cen.get(("bw_gather", "1024MB"), 7.4)
     t16 = cen.get(("mxmm_fp16", "4096"), 15.4)
-    alu = cen.get(("alu_fma_fp16", "-"), 4.3)
+    alu = cen.get(("alu_fma_fp16_packed", "-"), 6.1)
+    alu_scalar = cen.get(("alu_fma_fp16_scalar", "-"), 4.24)
     floor = d.get("floor_us", 2.90)
     pf, sw = d["prefill"], d["sweep"]
 
@@ -664,8 +668,9 @@ def build():
       'trustworthy measurements, not a specification</b> &mdash; an honest ceiling to divide '
       'by, and a fitness signal that survives being wrong. With those the chip stops being a '
       'black box to decode and becomes an oracle to query. Nothing here required knowing how '
-      'the hardware works inside, and the one figure that could be checked against an '
-      'independent measurement agrees with it to 3%.</p>')
+      'the hardware works inside. Both figures that could be checked against an '
+      'independent measurement agree with it — the matrix ceiling to 3%, the '
+      'shader ceiling to 5%.</p>')
     A('<p class="claim">What that bought: a map of where Apple\u2019s own inference stack '
       'sits against its measured ceilings, and a working evolutionary kernel search. '
       'The headline is not a kernel &mdash; it is that '
@@ -686,12 +691,13 @@ def build():
       f'would have inflated every gap on this page and pointed the whole project at the '
       f'wrong target.</p>')
     A(f'<p>The M5’s <b>Neural Accelerators are real matrix hardware</b>, not a shader '
-      f'trick: {t16:.1f} TFLOPS fp16 on the matmul path against {alu:.1f} on the '
-      f'general-purpose one. Treat that ratio as a floor rather than a headline — our shader '
-      f'probe issues scalar half operations and so understates the packed peak, and scaling '
-      f'published A19 per-core figures to this chip puts the honest gap nearer 2.4×. int8 '
-      f'measured <b>18.6 TFLOPS</b>, <i>above</i> the fp16 number. No such units exist on M4 '
-      f'or earlier, so every "% of NA ceiling" here is generation-specific.</p>')
+      f'trick: <b>{t16:.1f} TFLOPS</b> fp16 on the matmul path against <b>{alu:.1f}</b> on '
+      f'the general-purpose one — a {t16/alu:.1f}× gap that only exists if dedicated silicon '
+      f'is doing the work. That shader figure is measured with <i>packed</i> operands; an '
+      f'earlier probe issued scalar half instructions and read {alu_scalar:.1f}, which would '
+      f'have flattered the gap to {t16/alu_scalar:.1f}×. int8 measured <b>18.6 TFLOPS</b>, '
+      f'<i>above</i> the fp16 number. No such units exist on M4 or earlier, so every '
+      f'"% of NA ceiling" here is generation-specific.</p>')
     A(f'<p>Scattered reads collapse to <b>{gath:.1f} GB/s</b>, {peak/gath:.0f}× below '
       f'streaming. That is physics, not an MLX defect — a random 4-byte read wastes most of '
       f'its cache line. It is also why we ruled out SSD-streamed MoE decode on our own '
@@ -701,7 +707,7 @@ def build():
                  ("…vs Apple’s spec figure", "153 GB/s &nbsp;(−21%)"),
                  ("fp16 matmul · NA path", f"{t16:.1f} TFLOPS"),
                  ("int8 matmul · NA path", "18.6 TFLOPS"),
-                 ("ALU-only fp16 ceiling", f"{alu:.1f} TFLOPS"),
+                 ("Shader fp16 ceiling (packed)", f"{alu:.1f} TFLOPS"),
                  ("Ridge point", "128 FLOP/byte"),
                  ("Gather floor @ 1 GB", f"{gath:.1f} GB/s"),
                  ("Kernel dispatch floor", f"{floor:.2f} µs")]:

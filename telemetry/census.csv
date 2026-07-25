@@ -221,3 +221,8 @@ ts,round,probe,param,value,unit,iqr_rel,llama_up
 2026-07-22T03:26:48,3,ssd_rand_gpuload,-,6.7916,GB/s,0.0000,False
 2026-07-22T03:26:48,3,gpu_copy_alone_ms,-,4.4476,ms,0.0000,False
 2026-07-22T03:26:48,3,gpu_copy_ssdload_ms,-,4.8720,ms,0.0000,False
+2026-07-25T01:06:28,packed-fix,alu_fma_fp32,-,3.4513,TFLOPS,0.0093,False
+2026-07-25T01:06:28,packed-fix,alu_fma_fp16_scalar,-,4.2612,TFLOPS,0.0112,False
+2026-07-25T01:06:28,packed-fix,alu_fma_fp16_packed,-,6.0976,TFLOPS,0.0073,False
+2026-07-25T01:06:28,packed-fix,alu_lat_fp32,-,0.6664,TFLOPS,0.0146,False
+2026-07-25T01:06:28,packed-fix,alu_lat_fp16,-,0.6666,TFLOPS,0.0325,False

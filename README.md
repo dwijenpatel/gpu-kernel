@@ -83,12 +83,14 @@ so evolved kernels can target the new silicon with no framework
 rebuild. Also measured: int8 at 18.6 TFLOPS (*above* the fp16 figure),
 native packed-4-bit operands, and no fp8 anywhere in the toolchain.
 
-One caveat we own: the shader-ALU comparison point (4.3 TFLOPS fp16)
-is measured with **scalar** half FMAs, so it understates the packed
-peak — our fp32:fp16 ratio is 1.26 where packed would give ~2. The
-matmul-vs-shader gap is therefore nearer 2.4× than the 3.6× a naive
-division suggests. It still establishes dedicated matrix hardware; it
-is not a headline number.
+A defect the cross-check caught, now fixed: the shader-ALU comparison
+point was measured with **scalar** half FMAs and read 4.3 TFLOPS, an
+fp32:fp16 ratio of 1.23 where Apple's shaders do fp16 at roughly twice
+fp32 given packed operands — i.e. it measured the scalar issue rate,
+not the ceiling. Re-run with packed `half2` (`census/alu.py`,
+2026-07-25) it measures **6.1 TFLOPS**, a 1.77× ratio, and lands within
+5% of the same A19-scaled prediction. The matmul-vs-shader gap is
+therefore **2.5×**, not the 3.6× the broken probe implied.
 
 The methodological consequence of the void: **measure everything,
 trust nothing**. There are no docs to be right or wrong about; the
@@ -127,8 +129,9 @@ engineering here is measurement integrity:
 | Result | Number |
 |---|---|
 | M5 sustained bandwidth (census) | 120.4 GB/s (153 spec) |
+| M5 shader fp16 ceiling | 6.1 TFLOPS packed `half2` (scalar-half probe read 4.3 — see caveat above) |
 | Random-gather floor | ~7 GB/s (access pattern is everything) |
-| M5 Neural Accelerators | real matrix hardware: 15.4 TFLOPS fp16 (~2.4× the shader path; agrees to 3% with scaled A19 figures); int8 18.6 TFLOPS; native packed-int4 operands; no fp8 |
+| M5 Neural Accelerators | real matrix hardware: 15.4 TFLOPS fp16 = 2.5× the shader path (6.1 TFLOPS packed fp16); both agree with scaled A19 figures to 3% / 5%; int8 18.6 TFLOPS; native packed-int4 operands; no fp8 |
 | NA reachability | full tensor-op path usable from `mx.fast.metal_kernel` (bit-exact vs `mx.matmul`) — no framework rebuild needed |
 | MoE decode efficiency today (MLX path) | 38–45% of bandwidth roofline |
 | Prefill efficiency today | 87–89% of NA ceiling (near-optimal; deprioritized) |
