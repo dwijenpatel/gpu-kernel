@@ -24,6 +24,7 @@ from mlx_lm import load, stream_generate
 from mlx_lm.sample_utils import make_sampler
 
 from evolve.e2e import patch_mlx_lm
+from harness.membudget import check as membudget_check
 
 MODEL = os.path.expanduser("~/models/qwen3.6-35b-mlx-4bit")
 OUT = os.path.join(os.path.dirname(os.path.dirname(
@@ -101,6 +102,9 @@ def main():
     _preflight(args.force)
     global MODEL
     MODEL = args.model
+    # Over-budget working sets caused BOTH 2026-07-24 kernel panics.
+    # Checked at the deepest context before any weight is loaded.
+    membudget_check(MODEL, max(args.ctx), force=args.force)
     moe, sdpa = not args.sdpa_only, not args.moe_only
 
     print(f"loading {MODEL} ...")
