@@ -12,6 +12,9 @@ and any op.
 and the cost is recorded with the rule.** A methodology document without
 the incidents is advice. With them it is evidence.
 
+**Start at section 0.** Sections 1 to 6 are how to do each thing correctly;
+section 0 is what order to do them in, which turned out to matter more.
+
 ## Updating this file
 
 When a measurement technique is found to be wrong, or a better one is
@@ -21,6 +24,75 @@ evidence, change the rule and say what changed it. Do not leave a
 superseded rule standing because it was expensive to learn.
 
 `CLAUDE.md` points every session here.
+
+---
+
+## 0. The order of operations
+
+**Read this section first. It is the one that would have saved the most
+time, and this project ran it almost exactly backwards.**
+
+The techniques below are ordered by what they cost to run. That ordering
+matters more than anything else here, because **each stage can veto every
+stage after it, and each costs roughly ten times the one above.** Run them
+out of order and you pay for an answer you could have had for nothing.
+
+| # | stage | cost here | what it can veto |
+|---|---|---|---|
+| 1 | read the checkpoint's tensor shapes | milliseconds, no GPU | the whole model of what the model *is* |
+| 2 | measure the device's ceilings | minutes | every `%roofline` downstream |
+| 3 | measure the **product** end-to-end, warm, at the target context | ~1 min per config | the entire project |
+| 4 | read the framework's dispatch source for the ops that carry time | hours, no GPU | which ops are even worth probing |
+| 5 | probe ops in dependent chains, sweeping caller-side parameters | minutes of GPU | which op to work on |
+| 6 | build a model and force it to close against stage 3 | hours, no GPU | every claim of expected value |
+| 7 | hand-write one kernel for the top-priced op | a session | whether a search has anything to tune |
+| 8 | run an evolutionary search to tune it | hours of GPU, ~\$70/campaign | — |
+
+**Stage 3 is the one to move earliest, and it is the one we moved last.**
+Scoring stock mlx-lm end-to-end against the *measured* peak took one
+afternoon and found it already at **91% of roofline at 32k**. That single
+number bounds every possible win on this machine at ~9%, and it was
+knowable on day one. We produced it after two evolutionary campaigns had
+already run. Before optimising anything, ask what fraction of the ceiling
+the shipping product already reaches — the answer is often
+"embarrassingly high", and it reprices everything.
+
+**Stages 1 and 4 are nearly free and repeatedly found the biggest things.**
+Reading MLX's dispatch source explained three separate measured anomalies
+in twenty lines and, on a second pass, found the routed-expert tiling
+defect that accounted for **13 of 26 unexplained seconds**. Reading
+safetensors headers corrected active parameters by **23%**. Neither needs
+a GPU. Both were done late, after the expensive stages had already
+committed us to targets.
+
+**The search does not diagnose. It executes a diagnosis.** In both
+campaigns the winning idea was identified by analysis *before* the search
+started — the search tuned around it. Campaign #2 cost 129 iterations,
+2.5 GPU-hours and \$71.50 to produce a 1.23x kernel that the value model
+later priced at **1.04x** end-to-end. Treat search as the last mile after
+a hand-written kernel already beats the incumbent, never as the way to
+find out what to build.
+
+**What each stage costs is not what each stage is worth.** The two most
+expensive stages produced the least here; the two cheapest produced the
+most. That is not a coincidence about this project — cheap stages
+constrain the search space, and an unconstrained search is what expensive
+stages are for.
+
+The honest counterfactual: run 1 → 8 in order and this project reaches its
+current state in a fraction of the time, having skipped campaign #1
+entirely (it targeted an op at 90–97% of roofline), repriced campaign #2
+before spending on it, and found both source-level defects in week one.
+Nothing here would have been *missed* by the cheap path. It would have
+been found sooner and acted on better.
+
+**What the expensive stages are genuinely for.** They are not wrong, they
+are wrong *first*. Three things on this project could not have been
+learned any other way: the strided-KV integration bug (only an end-to-end
+patch reveals it), which of two kernel *families* the chip actually
+selects (only building from source reveals it), and whether a fused kernel
+beats an unfused one on real silicon (only writing it reveals it). Spend
+there once the cheap stages have told you where.
 
 ---
 
@@ -248,6 +320,14 @@ architecture before pricing a fix.
 
 ## 5. Running a search
 
+**Do not start one until a hand-written kernel already beats the
+incumbent.** See section 0: the search executes a diagnosis, it does not
+produce one. Both campaigns here won on an idea identified by analysis
+before the search began, and the search's contribution was tuning around
+it. If you cannot beat the incumbent by hand, you do not yet understand
+the op well enough to specify a fitness function that rewards the right
+thing — and the search will happily optimise the wrong one for \$70.
+
 **Best-of-N selects the luckiest measurement.** At sub-millisecond kernel
 times the paired noise was ±3 to 5%, the same size as the gains being
 chased. A reported 1.0595x champion re-verified at ~1.007 and was **worse
@@ -341,3 +421,5 @@ Dropping the chunk to 512 saved 0.90 GiB and moved the edge from "fails at
 | 2026-07-26 | check which silicon a path uses before assuming fusion wins | fused simdgroup kernel measured 0.37x against two NA matmuls |
 | 2026-07-26 | sweep the parameters the CALLER picks, not just the op's | routed-expert matmul swings 16x on rows-per-expert; audit probed a chunk size the product never uses |
 | 2026-07-26 | confirm a source-read mechanism with a control that isolates it | same run length, two tile phases: 11.94 TF vs 6.85 TF |
+| 2026-07-26 | section 0 added: run the stages in cost order, cheapest first | the project ran them backwards; stage 3 cost one afternoon and bounded the whole effort at ~9%, and we did it after two campaigns |
+| 2026-07-26 | no search until a hand-written kernel beats the incumbent | search executes a diagnosis, it does not produce one |
