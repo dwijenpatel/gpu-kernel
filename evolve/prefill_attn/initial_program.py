@@ -21,15 +21,16 @@ The third is what sets the tile. Because the op cannot accumulate, O
 needs its own buffer plus a separate landing buffer for each P@V product,
 so threadgroup memory holds four arrays at once:
 
-  Os  BQ*BD fp32   accumulator          8 KB
-  PVt BQ*BD fp32   P@V landing zone     8 KB
-  Ss  BQ*BK fp32   scores               2 KB
-  Ps  BQ*BK half   softmaxed scores     1 KB
-                                       19 KB of a 32 KB budget
+  Ss  BQ*BK fp32   scores               8 KB
+  Ps  BQ*BK half   softmaxed scores     4 KB
+                                       12 KB of a 32 KB budget
 
-BQ=8 follows from that: BQ=16 would need 36 KB and not fit. A future
-candidate that finds an accumulating formulation gets BQ back, and that
-is one of the more promising directions for the search.
+O is held in REGISTERS as a cooperative tensor rather than in threadgroup
+memory, which is what buys BQ=32 instead of 8. Two more primitives were
+measured to make that possible: a cooperative tensor survives across
+run() calls as an accumulator, and get_multidimensional_index(i) returns
+the tile coordinate of element i, with ids[1] the ROW, which is what the
+per-row softmax rescale needs.
 
 CORRECTNESS DETAILS THAT ARE EASY TO GET WRONG. Causal masking with q
 shorter than k means query i sits at absolute position L-M+i, so it
@@ -41,7 +42,7 @@ already.
 
 import mlx.core as mx
 
-BQ, BK = 8, 64
+BQ, BK = 32, 64
 TG = 128                       # 4 simdgroups, matching execution_simdgroups<4>
 
 _HEADER = """
@@ -59,23 +60,18 @@ _SRC = """
 
     const uint tid = thread_position_in_threadgroup.x;
     const uint tg  = threadgroup_position_in_grid.x;
-    const uint h   = tg % H;                 // head
-    const uint qt  = tg / H;                 // query tile
-    const uint q0  = qt * BQ;                // first query row in this tile
-    const uint hk  = h / REP;                // kv head for this query head
+    const uint h   = tg % H;
+    const uint qt  = tg / H;
+    const uint q0  = qt * BQ;
+    const uint hk  = h / REP;
 
-    threadgroup float Os[BQ * BD];
-    threadgroup float PVt[BQ * BD];
     threadgroup float Ss[BQ * BK];
     threadgroup half  Ps[BQ * BK];
     threadgroup float ms[BQ], ls[BQ], cs[BQ];
 
-    for (uint i = tid; i < BQ * BD; i += __TG__) { Os[i] = 0.0f; }
     for (uint i = tid; i < BQ; i += __TG__) { ms[i] = -INFINITY; ls[i] = 0.0f; }
     threadgroup_barrier(mem_flags::mem_threadgroup);
 
-    // Q rows for this (head, tile). Layout [1,H,M,BD] so row m of head h is
-    // at ((h*M)+m)*BD.
     auto tQ = tensor<device half, dextents<int32_t,2>, tensor_inline>(
         (device half*)(q + (size_t)(h * M + q0) * BD),
         dextents<int32_t,2>(BD, BQ));
@@ -83,20 +79,38 @@ _SRC = """
         Ss, dextents<int32_t,2>(BK, BQ));
     auto tPs = tensor<threadgroup half, dextents<int32_t,2>, tensor_inline>(
         Ps, dextents<int32_t,2>(BK, BQ));
-    auto tPV = tensor<threadgroup float, dextents<int32_t,2>, tensor_inline>(
-        PVt, dextents<int32_t,2>(BD, BQ));
 
     constexpr auto dS = matmul2d_descriptor(BQ, BK, BD, false, true, false);
     constexpr auto dO = matmul2d_descriptor(BQ, BD, BK, false, false, false);
     matmul2d<dS, execution_simdgroups<4>> opS;
     matmul2d<dO, execution_simdgroups<4>> opO;
 
-    // Highest key index any query in this tile may attend. Whole tiles past
-    // it are skipped rather than computed and masked away.
-    const int last_key = CAUSAL ? (int)(L - M + q0 + BQ - 1) : (int)(L - 1);
+    // O lives in REGISTERS. matmul2d overwrites its destination, so the
+    // running accumulator and each P@V product are separate cooperative
+    // tensors and the rescale-and-add is explicit. Keeping both off
+    // threadgroup memory is what buys the larger query tile.
+    auto tV0 = tensor<device half, dextents<int32_t,2>, tensor_inline>(
+        (device half*)v, dextents<int32_t,2>(BD, BK));
+    auto oT  = opO.get_destination_cooperative_tensor<decltype(tPs), decltype(tV0), float>();
+    auto pvT = opO.get_destination_cooperative_tensor<decltype(tPs), decltype(tV0), float>();
+    #pragma unroll
+    for (uint16_t i = 0; i < oT.get_capacity(); ++i)
+        if (oT.is_valid_element(i)) oT[i] = 0.0f;
 
-    for (int k0 = 0; k0 + BK <= L; k0 += BK) {
+    const int last_key = CAUSAL ? (int)(L - M + q0 + BQ - 1) : (int)(L - 1);
+    const int n_full   = L / BK;
+    const int tail0    = n_full * BK;
+
+    // Ragged tails are handled by making the final tile OVERLAP the previous
+    // one, starting at L-BK, and masking the keys it already counted. That
+    // keeps every read in bounds without padding K and V, which would copy
+    // the KV cache.
+    for (int t = 0; t <= n_full; ++t) {
+        const bool is_tail = (t == n_full);
+        if (is_tail && tail0 == L) { break; }
+        const int k0 = is_tail ? (L - BK) : (t * BK);
         if (k0 > last_key) { break; }
+        const int skip_below = is_tail ? tail0 : 0;
 
         auto tK = tensor<device half, dextents<int32_t,2>, tensor_inline>(
             (device half*)(k + (size_t)(hk * L + k0) * BD),
@@ -104,27 +118,27 @@ _SRC = """
         opS.run(tQ, tK, tSs);
         threadgroup_barrier(mem_flags::mem_threadgroup);
 
-        // One thread per query row owns that row's softmax state.
         if (tid < BQ) {
             const int qpos = CAUSAL ? (int)(L - M + q0 + tid) : (int)(L - 1);
             float rmax = -INFINITY;
             for (int j = 0; j < BK; ++j) {
-                float s = Ss[tid * BK + j] * __SCALE__;
-                if (CAUSAL && (k0 + j) > qpos) { s = -INFINITY; }
-                Ss[tid * BK + j] = s;
-                rmax = max(rmax, s);
+                float sv = Ss[tid * BK + j] * __SCALE__;
+                const int kj = k0 + j;
+                if (kj < skip_below || (CAUSAL && kj > qpos)) { sv = -INFINITY; }
+                Ss[tid * BK + j] = sv;
+                rmax = max(rmax, sv);
             }
-            const float m_new = max(ms[tid], rmax);
+            const float m_new = (rmax == -INFINITY) ? ms[tid] : max(ms[tid], rmax);
             float rsum = 0.0f;
             for (int j = 0; j < BK; ++j) {
-                const float p = (Ss[tid * BK + j] == -INFINITY)
-                              ? 0.0f : exp(Ss[tid * BK + j] - m_new);
-                Ps[tid * BK + j] = (half)p;
-                rsum += p;
+                const float pv = (Ss[tid * BK + j] == -INFINITY || m_new == -INFINITY)
+                               ? 0.0f : exp(Ss[tid * BK + j] - m_new);
+                Ps[tid * BK + j] = (half)pv;
+                rsum += pv;
             }
-            const float corr = (ms[tid] == -INFINITY) ? 0.0f
-                                                      : exp(ms[tid] - m_new);
-            cs[tid] = corr;                 // rescale for the accumulator
+            const float corr = (ms[tid] == -INFINITY || m_new == -INFINITY)
+                             ? 0.0f : exp(ms[tid] - m_new);
+            cs[tid] = corr;
             ls[tid] = ls[tid] * corr + rsum;
             ms[tid] = m_new;
         }
@@ -133,49 +147,29 @@ _SRC = """
         auto tV = tensor<device half, dextents<int32_t,2>, tensor_inline>(
             (device half*)(v + (size_t)(hk * L + k0) * BD),
             dextents<int32_t,2>(BD, BK));
-        opO.run(tPs, tV, tPV);
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-
-        // matmul2d overwrites, so the rescale-and-add is explicit.
-        for (uint i = tid; i < BQ * BD; i += __TG__) {
-            Os[i] = Os[i] * cs[i / BD] + PVt[i];
-        }
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-    }
-
-    // Ragged tail: fewer than BK keys remain. Scalar, so no padding copy.
-    const int tail0 = (L / BK) * BK;
-    if (tail0 < L && (!CAUSAL || tail0 <= last_key)) {
-        if (tid < BQ) {
-            const int qpos = CAUSAL ? (int)(L - M + q0 + tid) : (int)(L - 1);
-            for (int j = tail0; j < L; ++j) {
-                if (CAUSAL && j > qpos) { continue; }
-                float s = 0.0f;
-                device const half* qp = q + (size_t)(h * M + q0 + tid) * BD;
-                device const half* kp = k + (size_t)(hk * L + j) * BD;
-                for (int d = 0; d < BD; ++d) { s += (float)qp[d] * (float)kp[d]; }
-                s *= __SCALE__;
-                const float m_new = max(ms[tid], s);
-                const float corr = (ms[tid] == -INFINITY) ? 0.0f
-                                                          : exp(ms[tid] - m_new);
-                const float p = exp(s - m_new);
-                device const half* vp = v + (size_t)(hk * L + j) * BD;
-                for (int d = 0; d < BD; ++d) {
-                    Os[tid * BD + d] = Os[tid * BD + d] * corr + p * (float)vp[d];
-                }
-                ls[tid] = ls[tid] * corr + p;
-                ms[tid] = m_new;
+        opO.run(tPs, tV, pvT);
+        #pragma unroll
+        for (uint16_t i = 0; i < oT.get_capacity(); ++i) {
+            if (oT.is_valid_element(i)) {
+                auto ids = oT.get_multidimensional_index(i);   // ids[1] is the row
+                oT[i] = oT[i] * cs[ids[1]] + pvT[i];
             }
         }
         threadgroup_barrier(mem_flags::mem_threadgroup);
     }
 
-    for (uint i = tid; i < BQ * BD; i += __TG__) {
-        const uint r = i / BD;
-        const uint c = i % BD;
-        const float denom = (ls[r] > 0.0f) ? ls[r] : 1.0f;
-        if (q0 + r < M) {
-            out[(size_t)(h * M + q0 + r) * BD + c] = (half)(Os[i] / denom);
+    // Written element-wise rather than with cT.store(): the accumulator is
+    // fp32 and the output is fp16, and store() has no converting overload.
+    // get_multidimensional_index gives (col, row) so the address is direct.
+    #pragma unroll
+    for (uint16_t i = 0; i < oT.get_capacity(); ++i) {
+        if (oT.is_valid_element(i)) {
+            auto ids = oT.get_multidimensional_index(i);
+            const uint r = (uint)ids[1], c = (uint)ids[0];
+            if (q0 + r < M) {
+                const float d = (ls[r] > 0.0f) ? ls[r] : 1.0f;
+                out[(size_t)(h * M + q0 + r) * BD + c] = (half)(oT[i] / d);
+            }
         }
     }
 """
