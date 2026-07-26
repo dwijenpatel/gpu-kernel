@@ -163,6 +163,20 @@ grows linearly, so doubling the context tells you which you have. Measured
 1.94x then 1.63x, not 4x, and the question was answered without knowing
 which mechanism was responsible.
 
+**A fallback is not automatically slow, and "fused" is not automatically
+fast.** MLX's hd=256 prefill fallback runs at 44% of ceiling because it
+is two large matmuls on the Neural Accelerators, not a naive loop.
+Replacing it with a genuinely fused kernel on the general-purpose ALUs
+measured **0.37x**. Before assuming a fused kernel wins, check which
+silicon each path actually runs on: fusing into slower units loses to not
+fusing on faster ones.
+
+**Reading source tells you what exists; building tells you what runs.**
+Source reading found one prefill kernel family and its head-dim list.
+Building revealed two families, with the Neural-Accelerator one selected
+on this chip and carrying a different, narrower list. The patch was
+correct about a code path the machine never takes.
+
 **When a measurement is anomalous, read the dispatch code before
 theorising about the hardware.** Three separate anomalies here (a 43%
 prefill efficiency at one head width, a cliff at another, and a mask
@@ -298,3 +312,5 @@ Dropping the chunk to 512 saved 0.90 GiB and moved the edge from "fails at
 | 2026-07-26 | sweep a parameter, never sample two values | 512-vs-2048 would have missed both the knee at 1024 and a 3x cliff below 256 |
 | 2026-07-26 | fastest setting and feasible setting are separate questions | chunk 1024 is 26% faster at 8k and unrunnable at 32k |
 | 2026-07-26 | read the dispatch code before theorising about hardware | three anomalies, one cause, twenty lines of source, no GPU |
+| 2026-07-26 | reading source finds what exists, building finds what runs | patched the wrong kernel family; M5 uses the NA path, not the simdgroup one |
+| 2026-07-26 | check which silicon a path uses before assuming fusion wins | fused simdgroup kernel measured 0.37x against two NA matmuls |
