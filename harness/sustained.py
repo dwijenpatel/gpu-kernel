@@ -79,8 +79,15 @@ def main():
     ap.add_argument("--model", default=os.path.expanduser("~/models/qwen3.6-35b-mlx-4bit"))
     ap.add_argument("--ctx", type=int, default=32768)
     ap.add_argument("--gen", type=int, default=400)
-    ap.add_argument("--prefill-step", type=int, default=512)
+    ap.add_argument("--prefill-step", type=int, nargs="+", default=[512],
+                    help="one or more chunk sizes; swept with a single model "
+                         "load. Two points cannot distinguish a curve from a "
+                         "cliff, and this codebase already produced one cliff "
+                         "(hd=192 sat 30 points below both its neighbours).")
     ap.add_argument("--mem-limit-gib", type=float, default=20.50)
+    ap.add_argument("--no-warmup", action="store_true",
+                    help="skip the untimed pass; measures COLD, which includes "
+                         "kernel compilation and is 17%% slower at 32k")
     args = ap.parse_args()
 
     import mlx.core as mx
@@ -107,44 +114,53 @@ def main():
         print(f"[promt] {n_prompt} tokens of real repo source + the question\n",
               flush=True)
 
-        mx.reset_peak_memory()
-        t0 = time.perf_counter()
-        ttft = None
-        r = None
-        text = []
-        for r in stream_generate(model, tok, prompt, max_tokens=args.gen,
-                                 sampler=make_sampler(temp=0.0),
-                                 prefill_step_size=args.prefill_step):
-            if ttft is None:
-                ttft = time.perf_counter() - t0
-                print(f"[ttft ] {ttft:.1f}s", flush=True)
-            text.append(r.text)
-        wall = time.perf_counter() - t0
-        peak = mx.get_peak_memory() / GIB
-
-        print(f"\n{'prompt tokens':<22} {n_prompt}")
-        print(f"{'TTFT':<22} {ttft:.1f}s")
-        print(f"{'prefill':<22} {r.prompt_tps:.1f} tok/s")
-        print(f"{'decode (sustained)':<22} {r.generation_tps:.1f} tok/s")
-        print(f"{'tokens generated':<22} {r.generation_tokens}")
-        print(f"{'wall clock':<22} {wall:.1f}s")
-        print(f"{'peak memory':<22} {peak:.2f} GiB  "
-              f"({args.mem_limit_gib - peak:+.2f} vs rail)")
-        print(f"{'swap growth':<22} {swap_mb()-sw0:+.0f} MB")
-        if r.generation_tokens < args.gen // 4:
-            print("\n  WARNING: generation stopped early, so the decode rate is "
-                  "measured over too few tokens to trust.")
-        print(f"\n--- first 400 chars of output ---\n{''.join(text)[:400]}")
-
-        with open(OUT, "a") as f:
-            f.write(json.dumps(dict(
-                ts=time.strftime("%Y-%m-%dT%H:%M:%S"),
-                model=os.path.basename(args.model), ctx=args.ctx,
-                n_prompt=n_prompt, prefill_step=args.prefill_step,
-                ttft_s=ttft, prefill_tps=r.prompt_tps,
-                decode_tps=r.generation_tps, n_gen=r.generation_tokens,
-                wall_s=wall, peak_gib=peak, load_peak_gib=load_peak,
-                swap_growth_mb=swap_mb() - sw0)) + "\n")
+        print(f"{'chunk':>7} {'TTFT':>8} {'prefill':>11} {'decode':>10} "
+              f"{'peak':>9} {'vs rail':>8} {'gen':>5}", flush=True)
+        print("-" * 64, flush=True)
+        for step in args.prefill_step:
+            # Untimed pass first. The same config measured 70.2s cold and 58.1s
+            # warm at 32k, a 17% artifact, because the first prefill at a new
+            # shape compiles kernels. chain_audit has always used time-based
+            # warmup; this harness was written without it and the omission
+            # inflated an "unexplained" prefill residual by 12 seconds.
+            if not args.no_warmup:
+                for _ in stream_generate(model, tok, prompt, max_tokens=1,
+                                         sampler=make_sampler(temp=0.0),
+                                         prefill_step_size=step):
+                    pass
+            mx.reset_peak_memory()
+            t0 = time.perf_counter()
+            ttft, r, text = None, None, []
+            try:
+                for r in stream_generate(model, tok, prompt, max_tokens=args.gen,
+                                         sampler=make_sampler(temp=0.0),
+                                         prefill_step_size=step):
+                    if ttft is None:
+                        ttft = time.perf_counter() - t0
+                    text.append(r.text)
+            except Exception as e:  # noqa: BLE001 - a clean refusal is a result
+                print(f"{step:>7} {'-':>8} {'-':>11} {'-':>10} {'-':>9} "
+                      f"{'-':>8} RAISED  {type(e).__name__}", flush=True)
+                continue
+            peak = mx.get_peak_memory() / GIB
+            print(f"{step:>7} {ttft:>7.1f}s {r.prompt_tps:>10.1f} "
+                  f"{r.generation_tps:>9.1f} {peak:>8.2f}G "
+                  f"{args.mem_limit_gib-peak:>+7.2f} {r.generation_tokens:>5}",
+                  flush=True)
+            with open(OUT, "a") as f:
+                f.write(json.dumps(dict(
+                    ts=time.strftime("%Y-%m-%dT%H:%M:%S"),
+                    model=os.path.basename(args.model), ctx=args.ctx,
+                    n_prompt=n_prompt, prefill_step=step, ttft_s=ttft,
+                    prefill_tps=r.prompt_tps, decode_tps=r.generation_tps,
+                    n_gen=r.generation_tokens, peak_gib=peak,
+                    load_peak_gib=load_peak,
+                    swap_growth_mb=swap_mb() - sw0)) + "\n")
+        if len(args.prefill_step) > 1:
+            print("\n  Throughput and feasibility are separate questions. Run this "
+                  "at a context where every chunk fits to get the clean time "
+                  "curve, then at the target context to find the largest chunk "
+                  "that still fits under the rail.", flush=True)
 
 
 if __name__ == "__main__":

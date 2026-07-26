@@ -67,6 +67,27 @@ large opportunity and none.
 **Rotate the buffers.** Re-reading the same weights lets cache serve what
 48 distinct layers would miss.
 
+**Warm up before timing, in every harness, not just the one where you
+learned it.** The first call at a new shape compiles kernels. The same
+32k config measured **70.2s cold and 58.1s warm**, a 17% artifact that
+inflated an "unexplained" residual by 12 seconds and sent me hunting a
+mechanism that was not there. `chain_audit` had used time-based warmup
+since the beginning; a harness written later did not, because the rule
+lived in one file instead of in this one.
+
+**Sweep a parameter; do not sample two values of it.** Two points cannot
+tell a curve from a cliff. Sampling prefill chunk size at 512 and 2048
+would have shown 11.5s against 9.3s and concluded it barely mattered. The
+full sweep found the knee at 1024 and a **3x cliff** below 256. This
+codebase had already produced one non-monotonic result (hd=192 sitting 30
+points below both neighbours), which is reason enough to distrust two
+points anywhere.
+
+**The fastest setting and the feasible setting are different questions.**
+Measure throughput where everything fits, then measure feasibility at the
+target. Chunk 1024 is 26% faster than 512 at 8k and drove the machine into
+paging churn at 32k, so 512 is correct at the context that matters.
+
 **Report sigma per probe.** Below ~1% is trustworthy. A speedup smaller
 than the noise is not a speedup.
 
@@ -264,3 +285,6 @@ Dropping the chunk to 512 saved 0.90 GiB and moved the edge from "fails at
 | 2026-07-26 | read the checkpoint, not the config | config-derived active params wrong by 23%; missed 30 layers and a vision tower |
 | 2026-07-26 | never substitute bytes for parameters | decode wants bytes, prefill wants params; 4-bit packs 8 per uint32 |
 | 2026-07-26 | models self-validate and refuse where they cannot | decode closed to 4%, prefill left 54% unexplained and said so |
+| 2026-07-26 | warm up in EVERY harness, not just where the rule was learned | same config read 70.2s cold and 58.1s warm; 12s of a "residual" was compilation |
+| 2026-07-26 | sweep a parameter, never sample two values | 512-vs-2048 would have missed both the knee at 1024 and a 3x cliff below 256 |
+| 2026-07-26 | fastest setting and feasible setting are separate questions | chunk 1024 is 26% faster at 8k and unrunnable at 32k |
