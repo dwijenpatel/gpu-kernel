@@ -163,6 +163,15 @@ grows linearly, so doubling the context tells you which you have. Measured
 1.94x then 1.63x, not 4x, and the question was answered without knowing
 which mechanism was responsible.
 
+**When a measurement is anomalous, read the dispatch code before
+theorising about the hardware.** Three separate anomalies here (a 43%
+prefill efficiency at one head width, a cliff at another, and a mask
+penalty that appeared at only one head width) had a single cause visible
+in twenty lines of the framework's source: the fused kernel is compiled
+for three head dimensions and everything else silently falls back. That
+cost days of hypothesising about state traffic, register pressure and
+recurrences. Free, no GPU, and it should come first.
+
 ## 4. Turning op measurements into decisions
 
 **Score the stock path before starting any optimisation.** A campaign
@@ -288,3 +297,4 @@ Dropping the chunk to 512 saved 0.90 GiB and moved the edge from "fails at
 | 2026-07-26 | warm up in EVERY harness, not just where the rule was learned | same config read 70.2s cold and 58.1s warm; 12s of a "residual" was compilation |
 | 2026-07-26 | sweep a parameter, never sample two values | 512-vs-2048 would have missed both the knee at 1024 and a 3x cliff below 256 |
 | 2026-07-26 | fastest setting and feasible setting are separate questions | chunk 1024 is 26% faster at 8k and unrunnable at 32k |
+| 2026-07-26 | read the dispatch code before theorising about hardware | three anomalies, one cause, twenty lines of source, no GPU |
