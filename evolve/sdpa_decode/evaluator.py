@@ -56,7 +56,7 @@ def _log_reject(program_path, stage, artifacts):
 # strings) — crude by design; false positives get artifact feedback
 # and cost one candidate.
 BANNED = [
-    (re.compile(r"\bwhile\s*[\(:]"), "while loops"),
+    (re.compile(r"\bwhile\b"), "while loops"),
     (re.compile(r"\bdo\s*\{"), "do/while loops"),
     (re.compile(r"\bgoto\b"), "goto"),
     (re.compile(r"\bvolatile\b"), "volatile"),

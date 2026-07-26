@@ -42,6 +42,7 @@ already.
 
 import mlx.core as mx
 
+# EVOLVE-BLOCK-START
 BQ, BK = 32, 128
 PARTS = 4                      # threads cooperating on each query row's softmax
 TG = 128                       # 4 simdgroups, matching execution_simdgroups<4>
@@ -122,7 +123,7 @@ _SRC = """
 
         // Softmax across __PARTS__ threads per row rather than one. With BQ=32
         // and 128 threads the single-thread version left 96 threads idle
-        // while the row loop ran, and that loop is now the tile's fixed cost.
+        // during the row loop, and that loop is now the tile's fixed cost.
         {
             const uint row  = tid / __PARTS__;
             const uint part = tid % __PARTS__;
@@ -241,3 +242,4 @@ def attention(q, k, v, scale, causal):
                   output_shapes=[(1, H, M, BD)], output_dtypes=[q.dtype],
                   grid=(TG * n_tiles * H, 1, 1), threadgroup=(TG, 1, 1))
     return out
+# EVOLVE-BLOCK-END

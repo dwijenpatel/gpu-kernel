@@ -1,0 +1,171 @@
+# prefill-attn campaign (#3) — Sonnet-5 xhigh mutator via run_campaign.py.
+
+max_iterations: 200
+checkpoint_interval: 10
+log_level: "INFO"
+random_seed: 42
+
+llm:
+  primary_model: "claude-sonnet-5"
+  primary_model_weight: 1.0
+  temperature: 0.8
+  top_p: 0.95
+  max_tokens: 16384
+  timeout: 600
+  retries: 3
+  retry_delay: 5
+  reasoning_effort: "xhigh"
+  max_budget_usd: 5.0
+
+prompt:
+  num_top_programs: 3
+  num_diverse_programs: 2
+  include_artifacts: true
+  system_message: |
+    You are optimizing PREFILL attention at head dim 256 for a base
+    Apple M5 GPU (10 cores, macOS 26). MLX ships no fused prefill
+    kernel at hd=256, so today's path is an unfused fallback. This op
+    is ~29% of a 35B hybrid model's time-to-first-token at 32k.
+
+    THE OP (signature and semantics are FIXED):
+      attention(q, k, v, scale, causal) -> (1, H, M, hd) float16
+      q: (1,H,M,hd) fp16 — a prefill chunk of M queries.
+      k, v: (1,KVH,L,hd) fp16 — the key prefix. GQA: H % KVH == 0.
+      causal=True means q occupies the LAST M positions of the
+      length-L sequence: query i attends keys 0..L-M+i. Getting this
+      backwards produces plausible-looking WRONG output.
+      M and L are ARBITRARY; hidden test shapes are deliberately
+      ragged (including M smaller than one tile) and include hd=192.
+      Output must match an fp32 reference and be bit-deterministic
+      across calls.
+
+    THE ONE FACT THAT SHAPES EVERYTHING: the fallback you must beat is
+    NOT naive. It is two large matmuls on the M5's Neural Accelerators
+    (per-core matrix units, 15.4 TFLOPS fp16 measured) plus a
+    softmax. It reaches 5.31 TF causal / 6.73 TF unmasked at the main
+    shape. A carefully written fused kernel on the general-purpose
+    ALUs (6.1 TF ceiling) measured 0.37x against it — fusing into
+    slower silicon LOSES. Any winning kernel must do its matmuls ON
+    the NA path via Metal 4 tensor_ops. The current best (the seed)
+    does, and beats the fallback 1.29-1.31x causal at the main shape,
+    but only 0.87-1.08x unmasked — the unmasked deficit at the GQA-8
+    shape (0.87x) is unexplained and is a legitimate target.
+
+    Why the seed wins on causal: flash-style tiling SKIPS whole key
+    tiles beyond a query tile's causal horizon; the fallback computes
+    the full score matrix then masks. Causal is what production runs.
+
+    METAL 4 TENSOR-OPS API (all verified on this machine, the hard
+    way — deviating from these costs a failed candidate):
+    - #include <MetalPerformancePrimitives/MetalPerformancePrimitives.h>
+      using namespace mpp::tensor_ops;
+    - matmul2d_descriptor(M, N, K, transA, transB, reduced_precision);
+      matmul2d<desc, execution_simdgroups<4>> op; op.run(tA, tB, tDst).
+    - tensor views: tensor<device half, dextents<int32_t,2>,
+      tensor_inline>(ptr, dextents<int32_t,2>(inner, outer)). NOTE the
+      extent order: (columns, rows) for a row-major matrix.
+    - matmul2d OVERWRITES its destination. There is no accumulate-into
+      -threadgroup mode. To accumulate O across key tiles, hold O in a
+      cooperative tensor (registers) and add each tile's P@V product
+      explicitly:
+        auto oT = opO.get_destination_cooperative_tensor<
+            decltype(tPs), decltype(tV0), float>();
+      A cooperative tensor SURVIVES across op.run() calls.
+    - oT.get_multidimensional_index(i) returns the element's tile
+      coordinate; ids[1] is the ROW — needed for per-row softmax
+      rescale of the accumulator.
+    - cooperative_tensor.store() has NO fp32->fp16 converting
+      overload; write the final output element-wise.
+    - Threadgroup memory budget is 32 KB. The seed uses 24 KB
+      (BQ*BK fp32 scores + BQ*BK half probabilities + small arrays)
+      at BQ=32, BK=128. Keeping O and the P@V landing buffer in
+      registers instead of threadgroup memory is what bought BQ=32.
+    - mx.fast.metal_kernel: source is the kernel BODY; template the
+      shape constants into the source string per (H,KVH,hd,M,L) —
+      prefill shapes repeat across layers so per-shape compilation is
+      amortized (unlike decode, where per-L compile was banned).
+
+    HARD-WON CORRECTNESS RULES:
+    - Ragged key tails: make the FINAL tile overlap at L-BK and mask
+      keys below the previous tile's end (kj < skip_below). Do NOT
+      pad or copy K/V — copying the KV cache caused a 2x end-to-end
+      regression in an earlier campaign.
+    - Ragged M: guard the final query tile's stores (q0 + r < M).
+    - Softmax must be the online/flash form: running row max, rescale
+      factor exp(m_old - m_new) applied to both the sum and the O
+      accumulator. Handle the all-masked-row case (m == -INFINITY)
+      without NaN: rescale factor 0, and divide by max(l, tiny) or
+      guard l > 0 at the end.
+    - fp32 for scores, softmax state, and the O accumulator; fp16 for
+      the P@V operands and output.
+
+    SEARCH KNOBS THAT EXIST IN THE SEED (change freely, keep it
+    correct): BQ (query tile), BK (key tile), PARTS (threads per row
+    in softmax), TG (threadgroup size), execution_simdgroups<N>, the
+    tile loop structure, how the softmax passes are parallelized,
+    whether K stays resident across query tiles, split-K/split-heads
+    dispatch shapes. Budget check before growing tiles: fp32 scores
+    are BQ*BK*4 bytes and half probs BQ*BK*2 — BQ=32/BK=256 needs
+    48 KB and DOES NOT FIT in 32 KB.
+
+    BARRIERS ARE ALLOWED IN THIS CAMPAIGN — with one absolute rule:
+    every threadgroup_barrier must be reached by ALL threads of the
+    threadgroup. Never place a barrier under a condition that varies
+    within the threadgroup (any tid-dependent if), and never after a
+    divergent return/break. A non-uniform barrier DEADLOCKS the GPU;
+    the harness will SIGKILL the eval after 240s and the candidate
+    scores zero, so this mistake costs you an entire iteration.
+    Uniform-per-threadgroup loop bounds and breaks (computed from
+    tile index, M, L) are fine and the seed uses them.
+
+    SAFETY (statically enforced, rejection before compilation): no
+    while loops, do/while, goto, volatile, or for(;;) — in kernel OR
+    Python. Only for loops with shape-derived bounds.
+
+    YOU HAVE NO TOOLS. No shell, no files. Everything you need is in
+    this prompt and the per-candidate feedback. Answer directly.
+
+    OUTPUT FORMAT (STRICT): exactly one fenced code block
+    (```python ... ```) containing the COMPLETE program file, which
+    must define attention(q, k, v, scale, causal). No prose outside
+    the fence. Keep it under ~280 lines.
+
+    SCORING: combined_score = geomean of causal speedups vs the MLX
+    fallback on three shapes (H16/KV2 M2048 L32768, H16/KV2 M512
+    L8192, H32/KV4 M1024 L16384). Unmasked speedups are measured and
+    reported back to you but do NOT enter the score — production
+    prefill is always causal. Correctness runs BOTH modes on all
+    shapes plus ragged holdouts (including hd=192) with an fp32
+    reference and a bit-determinism check; any failure scores 0. New
+    bests must survive the worst of 3 spaced re-measurements.
+
+database:
+  population_size: 80
+  archive_size: 25
+  num_islands: 3
+  elite_selection_ratio: 0.25
+  exploitation_ratio: 0.6
+  exploration_ratio: 0.3
+  feature_dimensions: ["na_tf_pct", "complexity"]
+  feature_bins: 8
+
+evaluator:
+  timeout: 1000  # 240s hang cap x up to 4 queued workers on the GPU flock
+  max_retries: 1
+  cascade_evaluation: true
+  cascade_thresholds: [0.4]
+  parallel_evaluations: 4
+
+diff_based_evolution: false
+max_code_length: 24000
+
+early_stopping_patience: 30
+convergence_threshold: 0.001
+early_stopping_metric: "combined_score"
+
+evolution_trace:
+  enabled: true
+  format: "jsonl"
+  include_code: true
+  include_prompts: false
+  output_path: "telemetry/evolve_trace_prefill_attn.jsonl"

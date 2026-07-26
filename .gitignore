@@ -26,3 +26,4 @@ evolve/sdpa_decode/openevolve_output/
 evolve/sdpa_decode/.gpu_lock
 telemetry/.sdpa_best
 telemetry/.sdpa_llm_spend
+evolve/*/.ref_cache/
