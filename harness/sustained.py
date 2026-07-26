@@ -167,6 +167,11 @@ def main():
             with open(OUT, "a") as f:
                 f.write(json.dumps(dict(
                     ts=time.strftime("%Y-%m-%dT%H:%M:%S"),
+                    # A/B runs against a patched MLX flip kernel choices via
+                    # env; without recording it, control and treatment rows
+                    # are indistinguishable in this file.
+                    mlx_env={k: v for k, v in os.environ.items()
+                             if k.startswith("MLX_")} or None,
                     model=os.path.basename(args.model), ctx=args.ctx,
                     n_prompt=n_prompt, prefill_step=step, ttft_s=ttft,
                     prefill_tps=r.prompt_tps, decode_tps=r.generation_tps,
