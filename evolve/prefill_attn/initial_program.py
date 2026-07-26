@@ -42,7 +42,8 @@ already.
 
 import mlx.core as mx
 
-BQ, BK = 32, 64
+BQ, BK = 32, 128
+PARTS = 4                      # threads cooperating on each query row's softmax
 TG = 128                       # 4 simdgroups, matching execution_simdgroups<4>
 
 _HEADER = """
@@ -67,7 +68,8 @@ _SRC = """
 
     threadgroup float Ss[BQ * BK];
     threadgroup half  Ps[BQ * BK];
-    threadgroup float ms[BQ], ls[BQ], cs[BQ];
+    threadgroup float ms[BQ], ls[BQ], cs[BQ], mn[BQ];
+    threadgroup float pmax[__TG__], psum[__TG__];
 
     for (uint i = tid; i < BQ; i += __TG__) { ms[i] = -INFINITY; ls[i] = 0.0f; }
     threadgroup_barrier(mem_flags::mem_threadgroup);
@@ -118,29 +120,62 @@ _SRC = """
         opS.run(tQ, tK, tSs);
         threadgroup_barrier(mem_flags::mem_threadgroup);
 
-        if (tid < BQ) {
-            const int qpos = CAUSAL ? (int)(L - M + q0 + tid) : (int)(L - 1);
-            float rmax = -INFINITY;
-            for (int j = 0; j < BK; ++j) {
-                float sv = Ss[tid * BK + j] * __SCALE__;
-                const int kj = k0 + j;
+        // Softmax across __PARTS__ threads per row rather than one. With BQ=32
+        // and 128 threads the single-thread version left 96 threads idle
+        // while the row loop ran, and that loop is now the tile's fixed cost.
+        {
+            const uint row  = tid / __PARTS__;
+            const uint part = tid % __PARTS__;
+            const uint c0   = part * (BK / __PARTS__);
+            const uint c1   = c0 + (BK / __PARTS__);
+            const int qpos  = CAUSAL ? (int)(L - M + q0 + row) : (int)(L - 1);
+
+            float mx_ = -INFINITY;
+            for (uint j = c0; j < c1; ++j) {
+                float sv = Ss[row * BK + j] * __SCALE__;
+                const int kj = k0 + (int)j;
                 if (kj < skip_below || (CAUSAL && kj > qpos)) { sv = -INFINITY; }
-                Ss[tid * BK + j] = sv;
-                rmax = max(rmax, sv);
+                Ss[row * BK + j] = sv;
+                mx_ = max(mx_, sv);
             }
-            const float m_new = (rmax == -INFINITY) ? ms[tid] : max(ms[tid], rmax);
+            pmax[tid] = mx_;
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+
+        if (tid % __PARTS__ == 0) {
+            const uint row = tid / __PARTS__;
+            float rmax = -INFINITY;
+            for (uint p = 0; p < __PARTS__; ++p) { rmax = max(rmax, pmax[tid + p]); }
+            const float m_new = (rmax == -INFINITY) ? ms[row] : max(ms[row], rmax);
+            mn[row] = m_new;
+            cs[row] = (ms[row] == -INFINITY || m_new == -INFINITY)
+                    ? 0.0f : exp(ms[row] - m_new);
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+
+        {
+            const uint row  = tid / __PARTS__;
+            const uint part = tid % __PARTS__;
+            const uint c0   = part * (BK / __PARTS__);
+            const uint c1   = c0 + (BK / __PARTS__);
+            const float m_new = mn[row];
+            float sm = 0.0f;
+            for (uint j = c0; j < c1; ++j) {
+                const float pv = (Ss[row * BK + j] == -INFINITY || m_new == -INFINITY)
+                               ? 0.0f : exp(Ss[row * BK + j] - m_new);
+                Ps[row * BK + j] = (half)pv;
+                sm += pv;
+            }
+            psum[tid] = sm;
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+
+        if (tid % __PARTS__ == 0) {
+            const uint row = tid / __PARTS__;
             float rsum = 0.0f;
-            for (int j = 0; j < BK; ++j) {
-                const float pv = (Ss[tid * BK + j] == -INFINITY || m_new == -INFINITY)
-                               ? 0.0f : exp(Ss[tid * BK + j] - m_new);
-                Ps[tid * BK + j] = (half)pv;
-                rsum += pv;
-            }
-            const float corr = (ms[tid] == -INFINITY || m_new == -INFINITY)
-                             ? 0.0f : exp(ms[tid] - m_new);
-            cs[tid] = corr;
-            ls[tid] = ls[tid] * corr + rsum;
-            ms[tid] = m_new;
+            for (uint p = 0; p < __PARTS__; ++p) { rsum += psum[tid + p]; }
+            ls[row] = ls[row] * cs[row] + rsum;
+            ms[row] = mn[row];
         }
         threadgroup_barrier(mem_flags::mem_threadgroup);
 
@@ -184,7 +219,7 @@ def _kernel(H, KVH, BD, M, L, causal, scale):
     src = (_SRC.replace("__BQ__", str(BQ)).replace("__BK__", str(BK))
            .replace("__BD__", str(BD)).replace("__H__", str(H))
            .replace("__KVH__", str(KVH)).replace("__M__", str(M))
-           .replace("__L__", str(L)).replace("__TG__", str(TG))
+           .replace("__L__", str(L)).replace("__TG__", str(TG)).replace("__PARTS__", str(PARTS))
            .replace("__CAUSAL__", "true" if causal else "false")
            .replace("__SCALE__", f"{scale:.8f}f")
            )
