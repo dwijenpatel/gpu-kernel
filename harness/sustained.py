@@ -85,6 +85,8 @@ def main():
                          "cliff, and this codebase already produced one cliff "
                          "(hd=192 sat 30 points below both its neighbours).")
     ap.add_argument("--mem-limit-gib", type=float, default=20.50)
+    ap.add_argument("--force", action="store_true",
+                    help="override the membudget refusal. The refusal exists because a soft memory limit does not stop an over-budget run.")
     ap.add_argument("--no-warmup", action="store_true",
                     help="skip the untimed pass; measures COLD, which includes "
                          "kernel compilation and is 17%% slower at 32k")
@@ -94,6 +96,7 @@ def main():
     from mlx_lm import load, stream_generate
     from mlx_lm.sample_utils import make_sampler
     from harness.gpulock import gpu_lock
+    from harness import membudget
 
     with gpu_lock(tag="sustained"):
         mx.set_memory_limit(int(args.mem_limit_gib * GIB))
@@ -118,6 +121,20 @@ def main():
               f"{'peak':>9} {'vs rail':>8} {'gen':>5}", flush=True)
         print("-" * 64, flush=True)
         for step in args.prefill_step:
+            # Gate BEFORE attempting, per step. `mx.set_memory_limit` above is
+            # a soft limit: it pages once swap exists rather than raising, so
+            # the try/except below never fires on an over-budget config. On
+            # 2026-07-26 chunk 1024 at 32k was attempted on the assumption
+            # that it would, and the machine thrashed until the kernel
+            # watchdog panicked. The only working guard is refusing to start.
+            try:
+                membudget.check(args.model, args.ctx, chunk=step,
+                                force=args.force, attended=True)
+            except SystemExit as e:
+                print(f"{step:>7} {'-':>8} {'-':>11} {'-':>10} {'-':>9} "
+                      f"{'-':>8} REFUSED", flush=True)
+                print(f"        {str(e).splitlines()[-1]}", flush=True)
+                continue
             # Untimed pass first. The same config measured 70.2s cold and 58.1s
             # warm at 32k, a 17% artifact, because the first prefill at a new
             # shape compiles kernels. chain_audit has always used time-based

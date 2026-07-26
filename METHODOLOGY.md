@@ -386,6 +386,46 @@ which on a 248k vocabulary is **1.89 GiB** at the default 2048 chunk.
 Dropping the chunk to 512 saved 0.90 GiB and moved the edge from "fails at
 4k" to "32k fits".
 
+**A rule in this file is not a guard. Only code that refuses is a guard.**
+The rule directly above — that MLX's memory limit pages instead of raising
+— was written here days before it mattered, and then relied on anyway. On
+2026-07-26 a chunk-size sweep at 32k was launched having predicted ~20.9
+GB against a 20.80 GB cap. That prediction was already **over the cap**,
+and it was called "marginal" and attempted because the harness set
+`mx.set_memory_limit` and caught exceptions per step. No exception ever
+came: the soft limit paged, wired oscillated between 16 and 22 GB with the
+compressor cycling 1.6 to 16.3 GB, and after roughly six minutes the
+kernel watchdog panicked and took the whole machine down. **A predicted
+peak above the cap is a refusal, not an experiment.** `membudget.check()`
+now runs per chunk, before the attempt, and the harness has no other
+guard because there is no other guard to have.
+
+**Never extrapolate a memory prediction past the range you have
+measured.** Fitting the same prefill transient gives **3.41** score-matrix
+copies at ctx=8192 across six points and **1.93** at ctx=32768 across two.
+Both cannot be right, and the config that killed the machine sat outside
+both fits. The gate now uses the measured peak when one exists,
+interpolates between measured chunks, and **refuses outright** when asked
+for a chunk larger than anything measured at that context. Measure the
+next rung at a smaller context first, where failure is cheap.
+
+**Two transients that are both linear in the parameter you are sweeping
+are indistinguishable until you sweep a different one.** The chunk-scaling
+memory here fits `chunk x vocab x 4` (prefill logits) and
+`heads x chunk x ctx x 2` (the unfused score matrix) equally well at fixed
+context, because both are linear in chunk. They separate only on context:
+logits are context-independent and the score matrix is not. The 32k points
+sit between the two predictions, so both terms are probably live and the
+single-context fit attributed all of it to one. Sweep the second axis
+before naming a mechanism.
+
+**The wired limit does not survive a reboot.** `iogpu.wired_limit_mb`
+returns to its default, which on this machine drops the cap from 22.33 GB
+to 19.07 GB — below what every 32k config here needs. Re-check it at the
+start of any session that follows a restart, especially a restart *caused
+by* a memory incident, which is exactly when the limit is gone and the
+config that crashed will now refuse for a different reason.
+
 **Test the edge attended, on a ladder, with the abort thresholds armed**
 (`harness/edge_test.py`). Peak, pressure and swap recorded at every rung.
 
@@ -423,3 +463,7 @@ Dropping the chunk to 512 saved 0.90 GiB and moved the edge from "fails at
 | 2026-07-26 | confirm a source-read mechanism with a control that isolates it | same run length, two tile phases: 11.94 TF vs 6.85 TF |
 | 2026-07-26 | section 0 added: run the stages in cost order, cheapest first | the project ran them backwards; stage 3 cost one afternoon and bounded the whole effort at ~9%, and we did it after two campaigns |
 | 2026-07-26 | no search until a hand-written kernel beats the incumbent | search executes a diagnosis, it does not produce one |
+| 2026-07-26 | a rule in this file is not a guard; only code that refuses is | the soft-limit rule was written here, then relied on, and the machine died |
+| 2026-07-26 | never extrapolate a memory prediction past the measured range | same transient fits 3.41 copies at 8k and 1.93 at 32k |
+| 2026-07-26 | sweep a second axis before naming a transient | logits and score matrix are both linear in chunk and confounded at one context |
+| 2026-07-26 | re-check iogpu.wired_limit_mb after any reboot | it resets to default, dropping the cap 22.33 -> 19.07 GB |
