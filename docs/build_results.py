@@ -156,9 +156,14 @@ NEW = [
   "missing entry in a specialised-shape dispatch table rather than a slow kernel."),
  ("Prefill attention scored for the first time",
   "Earlier audits scored only the matrix multiplies in the prompt-processing path. "
-  "Attention itself is roughly 70% of prefill arithmetic at long context, and at hd=256 "
-  "it runs at 34 to 43% of the accelerator ceiling while hd=64 and hd=128 reach 78 to "
-  "113%."),
+  "At hd=256 attention runs at 34 to 43% of the accelerator ceiling, while hd=64 and "
+  "hd=128 reach 78 to 113%. On a model whose every layer uses full attention it is "
+  "also roughly 70% of prefill arithmetic at long context. <b>On a hybrid it is not.</b> "
+  "Measured on a 40-layer model with only 10 attention layers, doubling the context "
+  "multiplied time-to-first-token by 1.94 and then 1.63 rather than by four, and "
+  "prefill throughput held near-constant: linear per-token work dominates and "
+  "attention is a minor term. Which architecture is in front of you decides whether "
+  "this gap is worth anything."),
  ("The fixed per-token cost is dispatch, and it is measurable",
   "A kernel launch costs 2.9 microseconds on this machine whatever the work inside it. "
   "Seven small operations per layer, among them the norms, the rotary embedding and the "
@@ -206,6 +211,14 @@ LESSONS = [
   "happened with the lock held and nothing else running. Worse, the experiment meant to "
   "settle it changed two variables at once. Controlling one factor while quietly moving "
   "another invalidates the inference."),
+ ("A model can be wrong by omission, and omissions leave no trace",
+  "A wrong number gets caught by a sanity check. A missing term does not: the model stays "
+  "self-consistent, its output stays plausible, and nothing anywhere reads as an error.",
+  "The value model counted the attention projections of a hybrid model's 10 attention "
+  "layers and its experts, and counted nothing at all for the other 30 layers. Predicted "
+  "time-to-first-token came out three times optimistic, and the error surfaced only when a "
+  "scaling test contradicted it. Enumerate what a model does not count, not only what it "
+  "does."),
  ("A probe can faithfully measure an operation the system never performs",
   "Standing in for production code with something that looks equivalent produces a real, "
   "reproducible, low-variance number about the wrong thing.",
@@ -276,7 +289,7 @@ def build():
       'The headline is not a kernel. It is that <b>Apple\u2019s matrix-multiply kernels are '
       'already excellent and its attention kernels are not</b>. Reaching a number worth '
       'trusting was the hard part: three audit rounds, each overturning the one before it, '
-      'and six ways a plausible measurement can describe something the software never '
+      'and seven ways a plausible number can describe something that is not happening '
       'does.</p>')
     A('</div>')
     A(f'<div class="status mono">census · audit v1 / v2 / v3 · 2 campaigns · '
