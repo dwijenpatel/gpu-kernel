@@ -45,6 +45,26 @@ SDPA_AFTER, PREFILL_AFTER, EFF_W, EFF_GEMM = 0.95, 0.90, 0.90, 0.85
 # 3.00 ms to launch-bound small ops. Fusing them is the "after" case.
 FIXED_NOW, FIXED_AFTER = 4.02e-3, 1.00e-3
 
+# MLX's routed-expert matmul on the Neural-Accelerator path re-runs its
+# whole K loop once per distinct expert inside a BM-row tile and keeps only
+# that expert's slice (`affine_gather_qmm_rhs_nax`, quantized_nax.h). So
+# useful arithmetic is min(1, rows_per_expert / BM), and rows per expert is
+# a CALLER-side quantity: prefill_step * top_k / num_experts.
+# Measured (telemetry/gather_qmm_sweep.csv), relative to the 87.2%-of-
+# ceiling this shape reaches when runs are long: 0.06 / 0.12 / 0.24 / 0.48 /
+# 0.89 / 0.97 / 1.00 at R = 4 / 8 / 16 / 32 / 64 / 128 / 256 — the law to
+# within 0.02 over a 16x range.
+BM_NAX = 64
+MOE_SAT = 0.872                  # what the shape reaches once runs are long
+
+
+def moe_eff(prefill_step, topk, n_experts):
+    """Fraction of MOE_SAT that routed experts actually achieve."""
+    if not n_experts:
+        return 1.0
+    R = prefill_step * topk / n_experts
+    return MOE_SAT * min(1.0, R / BM_NAX)
+
 _CSV = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                     "telemetry", "audit3.csv")
 
@@ -174,14 +194,36 @@ def arch(layers, d, H, KVH, hd, E, k, ff, full_frac=1.0, vocab=151936,
     else:
         wbytes, active_p = measured[0], measured[1] / 1e9
     return dict(layers=layers, d=d, H=H, KVH=KVH, hd=hd, n_full=n_full,
-                k=k, ff=ff, weight_bytes=wbytes, active_b=active_p)
+                k=k, ff=ff, weight_bytes=wbytes, active_b=active_p,
+                # routed-expert params are priced separately: they run
+                # through a kernel whose efficiency depends on the caller's
+                # chunk size, not on the op's own shape. See moe_eff.
+                routed_b=moe_p / 1e9, E=E)
 
 
 def kv_bytes(a, ctx):
     return a["n_full"] * 2 * a["KVH"] * a["hd"] * ctx * 2
 
 
-def turn_s(a, ctx, prompt, gen, after, only=None, prefill_after=None):
+def _prefill_s(a, prompt, e_pref, prefill_step):
+    """Prefill seconds, splitting routed experts out of the GEMM term.
+
+    They are separate because their efficiency is set by rows-per-expert,
+    which the serving loop's chunk size controls, and lumping them into one
+    EFF_GEMM hid 13s of a 26s unexplained residual.
+    """
+    e_moe = moe_eff(prefill_step, a["k"], a.get("E"))
+    routed = 2 * a.get("routed_b", 0.0) * 1e9 * prompt
+    other = 2 * (a["active_b"] - a.get("routed_b", 0.0)) * 1e9 * prompt
+    # causal self-attention over the whole prompt: 2*layers*H*hd*P^2
+    attn = 2 * a["n_full"] * a["H"] * a["hd"] * prompt * prompt
+    return (other / (T16 * 1e12 * EFF_GEMM)
+            + routed / (T16 * 1e12 * e_moe)
+            + attn / (T16 * 1e12 * e_pref))
+
+
+def turn_s(a, ctx, prompt, gen, after, only=None, prefill_after=None,
+           prefill_step=512):
     """Seconds for one turn: prefill `prompt` tokens, decode `gen`.
 
     `only` restricts which fix is active, which is what makes the
@@ -196,11 +238,7 @@ def turn_s(a, ctx, prompt, gen, after, only=None, prefill_after=None):
 
     per_tok = (fixed + a["weight_bytes"] / (BW * 1e9 * EFF_W)
                + kv_bytes(a, ctx) / (BW * 1e9 * e_sdpa))
-    gemm = 2 * a["active_b"] * 1e9 * prompt
-    # causal self-attention over the whole prompt: 2*layers*H*hd*P^2
-    attn = 2 * a["n_full"] * a["H"] * a["hd"] * prompt * prompt
-    prefill = gemm / (T16 * 1e12 * EFF_GEMM) + attn / (T16 * 1e12 * e_pref)
-    return prefill + gen * per_tok
+    return _prefill_s(a, prompt, e_pref, prefill_step) + gen * per_tok
 
 
 def speedup(a, ctx=32768, prompt=32768, gen=500, **kw):
@@ -208,28 +246,40 @@ def speedup(a, ctx=32768, prompt=32768, gen=500, **kw):
             / turn_s(a, ctx, prompt, gen, True, **kw))
 
 
-def validate(a, ctx, measured_ttft_s, measured_decode_tps):
+def validate(a, ctx, measured_ttft_s, measured_decode_tps, prefill_step=512):
     """Compare the model against a measured run. Nothing here is trustworthy
-    until this closes, and it closes on decode but NOT on prefill for hybrid
-    architectures. Returns (report_lines, prefill_unexplained_fraction)."""
+    until this closes. Decode closed at 4%; prefill left 54% unexplained
+    until routed experts were priced at the chunk size actually used, which
+    took the residual to 19%. Returns (report_lines, unexplained_fraction)."""
     kv = kv_bytes(a, ctx)
     dec = 1.0 / (FIXED_NOW + a["weight_bytes"] / (BW * 1e9 * EFF_W)
                  + kv / (BW * 1e9 * SDPA_NOW[a["hd"]]))
-    gemm = 2 * a["active_b"] * 1e9 * ctx / (T16 * 1e12 * EFF_GEMM)
+    e_moe = moe_eff(prefill_step, a["k"], a.get("E"))
+    routed = 2 * a.get("routed_b", 0.0) * 1e9 * ctx / (T16 * 1e12 * e_moe)
+    other = (2 * (a["active_b"] - a.get("routed_b", 0.0)) * 1e9 * ctx
+             / (T16 * 1e12 * EFF_GEMM))
     attn = (2 * a["n_full"] * a["H"] * a["hd"] * ctx * ctx
             / (T16 * 1e12 * PREFILL_NOW[a["hd"]]))
-    unexplained = measured_ttft_s - gemm - attn
+    pred = routed + other + attn
+    unexplained = measured_ttft_s - pred
+    R = prefill_step * a["k"] / a["E"] if a.get("E") else 0
     return ([f"decode {dec:.1f} predicted vs {measured_decode_tps:.1f} measured "
              f"({100*(dec/measured_decode_tps-1):+.0f}%)",
-             f"TTFT   {gemm+attn:.1f}s predicted vs {measured_ttft_s:.1f}s measured "
-             f"({100*((gemm+attn)/measured_ttft_s-1):+.0f}%)",
-             f"       GEMM {gemm:.1f}s + attention {attn:.1f}s, "
+             f"TTFT   {pred:.1f}s predicted vs {measured_ttft_s:.1f}s measured "
+             f"({100*(pred/measured_ttft_s-1):+.0f}%)",
+             f"       routed experts {routed:.1f}s (chunk {prefill_step} -> "
+             f"{R:.0f} rows/expert, {100*e_moe:.0f}% of ceiling)",
+             f"       other GEMM {other:.1f}s + attention {attn:.1f}s, "
              f"UNEXPLAINED {unexplained:.1f}s"],
             max(0.0, unexplained) / measured_ttft_s)
 
 
-# Measured 2026-07-25, harness/sustained.py, telemetry/sustained.jsonl.
-MEASURED = {"Qwen3.6-35B (hd=256, hybrid)": dict(ctx=32768, ttft_s=70.2, decode_tps=37.1)}
+# Measured, harness/sustained.py, telemetry/sustained.jsonl. TTFT is the
+# WARM figure at prefill_step=512: the same config reads 70.2s cold, and
+# validating against the cold number credits 12s of kernel compilation to
+# the model's residual. Decode is the 400-token sustained run.
+MEASURED = {"Qwen3.6-35B (hd=256, hybrid)": dict(
+    ctx=32768, ttft_s=58.1, decode_tps=37.1, prefill_step=512)}
 
 REAL = {
     "Coder-30B (hd=128, full attn)": arch(48, 2048, 32, 4, 128, 128, 8, 768),
@@ -254,7 +304,8 @@ if __name__ == "__main__":
 
     print("\nvalidation against measured runs:")
     for name, m in MEASURED.items():
-        lines, frac = validate(REAL[name], m["ctx"], m["ttft_s"], m["decode_tps"])
+        lines, frac = validate(REAL[name], m["ctx"], m["ttft_s"],
+                               m["decode_tps"], m.get("prefill_step", 512))
         print(f"  {name}")
         for ln in lines:
             print(f"    {ln}")

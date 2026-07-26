@@ -83,6 +83,18 @@ codebase had already produced one non-monotonic result (hd=192 sitting 30
 points below both neighbours), which is reason enough to distrust two
 points anywhere.
 
+**Probe an op across the caller's parameter range, not at one
+representative shape.** An op's efficiency can depend on a value the
+caller chooses, which a fixed-shape probe holds constant and therefore
+cannot see. MLX's routed-expert matmul runs at **5% of ceiling at 4 rows
+per expert and 87% at 256** — a 16x swing — and rows per expert is not a
+property of the op at all. It is `prefill_step * top_k / num_experts`,
+set by the serving loop. Our audit probed prefill at chunk 2048 while the
+product ran 512, so the audit measured a regime the product never enters
+and 13 seconds of a 26-second unexplained residual hid in the difference.
+Before probing an op, ask which of its inputs the caller picks, and sweep
+those.
+
 **The fastest setting and the feasible setting are different questions.**
 Measure throughput where everything fits, then measure feasibility at the
 target. Chunk 1024 is 26% faster than 512 at 8k and drove the machine into
@@ -185,6 +197,19 @@ in twenty lines of the framework's source: the fused kernel is compiled
 for three head dimensions and everything else silently falls back. That
 cost days of hypothesising about state traffic, register pressure and
 recurrences. Free, no GPU, and it should come first.
+
+**When source reading yields a mechanism, confirm it with a control that
+varies only that mechanism's variable.** A throughput curve is consistent
+with many explanations — cache pressure, occupancy, dispatch cost and tile
+quantisation all bend a curve the same way. Source reading predicted that
+MLX re-runs a full K-loop per distinct expert inside a 64-row tile, so we
+timed the same run length in two tile phases: runs starting on a 64-row
+boundary measured **11.94 TF**, the identical runs shifted by 32 measured
+**6.85 TF**. Same arithmetic, same bytes, same run length; the only
+difference is whether a run straddles a tile boundary. Nothing but the
+proposed mechanism separates those two measurements, so nothing else can
+explain the gap. Build the control that only the hypothesis survives — the
+curve alone would have been suggestive and arguable.
 
 ## 4. Turning op measurements into decisions
 
@@ -314,3 +339,5 @@ Dropping the chunk to 512 saved 0.90 GiB and moved the edge from "fails at
 | 2026-07-26 | read the dispatch code before theorising about hardware | three anomalies, one cause, twenty lines of source, no GPU |
 | 2026-07-26 | reading source finds what exists, building finds what runs | patched the wrong kernel family; M5 uses the NA path, not the simdgroup one |
 | 2026-07-26 | check which silicon a path uses before assuming fusion wins | fused simdgroup kernel measured 0.37x against two NA matmuls |
+| 2026-07-26 | sweep the parameters the CALLER picks, not just the op's | routed-expert matmul swings 16x on rows-per-expert; audit probed a chunk size the product never uses |
+| 2026-07-26 | confirm a source-read mechanism with a control that isolates it | same run length, two tile phases: 11.94 TF vs 6.85 TF |
