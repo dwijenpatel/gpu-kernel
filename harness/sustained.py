@@ -1,0 +1,151 @@
+"""Sustained 32k generation: does the peak hold, and how fast is it?
+
+The edge ladder proved Qwen3.6-35B fits at 32k (peak 19.75 GiB against a
+20.50 GiB rail). It did not measure throughput: every rung generated one
+token, because a prompt built from one repeated sentence makes the model
+emit EOS immediately. So we know it fits and not what it costs.
+
+Two deliberate choices here.
+
+REAL CONTEXT, NOT REPEATED TEXT. The filler is this repo's own Python.
+A prompt of one sentence repeated 2000 times is degenerate for a
+Mixture-of-Experts model: identical tokens route to identical experts,
+so the router never spreads and the measurement understates both the
+memory and the time real traffic costs. Real source has a real token
+distribution and a realistic shape for a coding agent, which is the
+workload this project exists to serve.
+
+A QUESTION ABOUT THAT CONTEXT. Throughput needs hundreds of generated
+tokens to mean anything, and asking for code reliably produces them. More
+important, the question is about the source in the prompt, so the model
+must attend across all 32k tokens to answer it. A generic question after
+32k of Python would let it ignore the context entirely, which would
+measure prefill without measuring whether attention over that prefill
+does any work. If n_gen comes back small the rate below is noise.
+
+    uv run python -m harness.sustained
+    uv run python -m harness.sustained --ctx 16384 --gen 200
+"""
+
+import argparse
+import json
+import os
+import subprocess
+import time
+
+GIB = 1024 ** 3
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "telemetry", "sustained.jsonl")
+
+# A real question about the code that precedes it, not a generic one. Two
+# reasons. The model has to actually attend over the 32k tokens to answer, so
+# attention is exercised rather than skipped, which is the whole point of
+# testing at this context length. And asking for code guarantees a long answer,
+# which throughput needs. A generic "tell me about yourself" after 32k of
+# Python is incoherent and lets the model ignore the context entirely.
+QUESTION = ("\n\n---\n\nBased on the Python source above, answer three things.\n\n"
+            "1. How does the memory-budget preflight decide to refuse a run, and "
+            "what are the two distinct failure modes it guards against?\n\n"
+            "2. The shader-ALU throughput probe measured the wrong quantity for a "
+            "while. What was wrong with it, and how was it fixed?\n\n"
+            "3. Propose one concrete improvement to the audit harness and write "
+            "the Python code for it.")
+
+
+def real_context(tok, n_tokens):
+    """This repo's Python, truncated to an exact token count."""
+    src = []
+    for d in ("audit", "harness", "census", "evolve", "verifier", "docs"):
+        for root, _, fs in os.walk(os.path.join(ROOT, d)):
+            if ".venv" in root or "__pycache__" in root:
+                continue
+            for f in sorted(fs):
+                if f.endswith(".py"):
+                    src.append(open(os.path.join(root, f)).read())
+    ids = tok.encode("\n\n".join(src))
+    if len(ids) < n_tokens:
+        raise SystemExit(f"only {len(ids)} tokens of source, need {n_tokens}")
+    return tok.decode(ids[:n_tokens])
+
+
+def swap_mb():
+    sw = subprocess.run(["sysctl", "-n", "vm.swapusage"],
+                        capture_output=True, text=True).stdout
+    return float(sw.split("used =")[1].split("M")[0].strip()) if "used =" in sw else 0.0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", default=os.path.expanduser("~/models/qwen3.6-35b-mlx-4bit"))
+    ap.add_argument("--ctx", type=int, default=32768)
+    ap.add_argument("--gen", type=int, default=400)
+    ap.add_argument("--prefill-step", type=int, default=512)
+    ap.add_argument("--mem-limit-gib", type=float, default=20.50)
+    args = ap.parse_args()
+
+    import mlx.core as mx
+    from mlx_lm import load, stream_generate
+    from mlx_lm.sample_utils import make_sampler
+    from harness.gpulock import gpu_lock
+
+    with gpu_lock(tag="sustained"):
+        mx.set_memory_limit(int(args.mem_limit_gib * GIB))
+        sw0 = swap_mb()
+        print(f"[rails] memory_limit {args.mem_limit_gib:.2f} GiB  "
+              f"prefill_step {args.prefill_step}", flush=True)
+
+        mx.reset_peak_memory()
+        t0 = time.perf_counter()
+        model, tok = load(args.model)
+        load_peak = mx.get_peak_memory() / GIB
+        print(f"[load ] {time.perf_counter()-t0:.1f}s  peak {load_peak:.2f} GiB",
+              flush=True)
+
+        n_ctx = args.ctx - len(tok.encode(QUESTION)) - 8
+        prompt = real_context(tok, n_ctx) + QUESTION
+        n_prompt = len(tok.encode(prompt))
+        print(f"[promt] {n_prompt} tokens of real repo source + the question\n",
+              flush=True)
+
+        mx.reset_peak_memory()
+        t0 = time.perf_counter()
+        ttft = None
+        r = None
+        text = []
+        for r in stream_generate(model, tok, prompt, max_tokens=args.gen,
+                                 sampler=make_sampler(temp=0.0),
+                                 prefill_step_size=args.prefill_step):
+            if ttft is None:
+                ttft = time.perf_counter() - t0
+                print(f"[ttft ] {ttft:.1f}s", flush=True)
+            text.append(r.text)
+        wall = time.perf_counter() - t0
+        peak = mx.get_peak_memory() / GIB
+
+        print(f"\n{'prompt tokens':<22} {n_prompt}")
+        print(f"{'TTFT':<22} {ttft:.1f}s")
+        print(f"{'prefill':<22} {r.prompt_tps:.1f} tok/s")
+        print(f"{'decode (sustained)':<22} {r.generation_tps:.1f} tok/s")
+        print(f"{'tokens generated':<22} {r.generation_tokens}")
+        print(f"{'wall clock':<22} {wall:.1f}s")
+        print(f"{'peak memory':<22} {peak:.2f} GiB  "
+              f"({args.mem_limit_gib - peak:+.2f} vs rail)")
+        print(f"{'swap growth':<22} {swap_mb()-sw0:+.0f} MB")
+        if r.generation_tokens < args.gen // 4:
+            print("\n  WARNING: generation stopped early, so the decode rate is "
+                  "measured over too few tokens to trust.")
+        print(f"\n--- first 400 chars of output ---\n{''.join(text)[:400]}")
+
+        with open(OUT, "a") as f:
+            f.write(json.dumps(dict(
+                ts=time.strftime("%Y-%m-%dT%H:%M:%S"),
+                model=os.path.basename(args.model), ctx=args.ctx,
+                n_prompt=n_prompt, prefill_step=args.prefill_step,
+                ttft_s=ttft, prefill_tps=r.prompt_tps,
+                decode_tps=r.generation_tps, n_gen=r.generation_tokens,
+                wall_s=wall, peak_gib=peak, load_peak_gib=load_peak,
+                swap_growth_mb=swap_mb() - sw0)) + "\n")
+
+
+if __name__ == "__main__":
+    main()
