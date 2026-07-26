@@ -81,6 +81,20 @@ benchmarks said parity-to-better and end-to-end said **0.47x**.
 preallocates and writes one slot, an operation with entirely different
 cost. The probe was correct about something nobody runs.
 
+**Read the checkpoint, not the config.** A config tells you the fields its
+author thought to expose; the tensor shapes tell you what is there.
+Deriving a hybrid model's active parameters from config was wrong by
+**23%**, and it missed two things that config.json never mentions: 30
+gated-delta-net layers whose five projections were counted as zero, and a
+vision tower that is resident but never touched by text inference. Reading
+safetensors headers costs milliseconds and no GPU.
+
+**Bytes and parameters are not interchangeable.** Decode is bandwidth
+bound and wants bytes; prefill is compute bound and wants parameters. A
+4-bit tensor packs 8 parameters per uint32, so conflating them is a 1.8x
+error. This project made exactly that substitution while fixing a
+different bug.
+
 **Measure allocation; do not compute it.** `mx.get_peak_memory()` beats
 adding up file sizes. Our disk-size arithmetic was wrong by **1.7 GiB**
 once and by **0.83 GiB** in the other direction later.
@@ -141,6 +155,13 @@ well an op uses the machine while it runs, and nothing about how long it
 runs. The Iron Law supplies the missing step. On the best case we found,
 an op 30 points below its ceiling was worth **1.96x** while another was
 worth **1.04x**. Ranking targets by gap alone is a category error.
+
+**Make the model check itself, and fail loudly when it cannot.**
+`audit/value_model.py` now compares its own output against measured runs
+and refuses to offer time-to-first-token predictions for architectures
+where too much of the measured time is unaccounted for. A model that
+cannot say which of its outputs are trustworthy will be trusted for all
+of them.
 
 **Close the loop: op measurement, model, prediction, measurement.**
 `audit/predict_e2e.py` predicts end-to-end from the op map, and it agrees
@@ -240,3 +261,6 @@ Dropping the chunk to 512 saved 0.90 GiB and moved the edge from "fails at
 | 2026-07-25 | abort on swap growth, not free-percentage | a healthy run halted 1.27 GiB below the rail |
 | 2026-07-25 | enumerate what a model does not count | 30 of 40 layers modelled as free, TTFT 3x optimistic |
 | 2026-07-25 | prefer discriminating experiments to mechanism inspection | scaling test settled in 3 min what code reading could not |
+| 2026-07-26 | read the checkpoint, not the config | config-derived active params wrong by 23%; missed 30 layers and a vision tower |
+| 2026-07-26 | never substitute bytes for parameters | decode wants bytes, prefill wants params; 4-bit packs 8 per uint32 |
+| 2026-07-26 | models self-validate and refuse where they cannot | decode closed to 4%, prefill left 54% unexplained and said so |

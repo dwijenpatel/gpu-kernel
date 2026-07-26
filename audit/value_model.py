@@ -28,6 +28,7 @@ new hardware. Ceilings come from the device profile.
 """
 
 import csv
+import json
 import os
 
 from harness.device import profile as _profile
@@ -73,13 +74,107 @@ def _measured():
 SDPA_NOW, PREFILL_NOW = _measured()
 
 
-def arch(layers, d, H, KVH, hd, E, k, ff, full_frac=1.0, vocab=151936):
+def _cfg(path):
+    with open(os.path.join(path, "config.json")) as f:
+        c = json.load(f)
+    if isinstance(c.get("text_config"), dict):
+        m = dict(c)
+        m.update(c["text_config"])
+        return m
+    return c
+
+
+_DT = {"F32": 4, "F16": 2, "BF16": 2, "U32": 4, "I32": 4, "U8": 1, "I8": 1, "U16": 2}
+
+
+def active_bytes_measured(model_path, k=None, E=None):
+    """Per-token active weight bytes, READ from the model's tensor shapes.
+
+    Derived from config this was wrong by 23%, because a config tells you
+    the fields its author thought to expose and a checkpoint tells you what
+    is actually there. Two things were missed that way, both invisible in
+    config.json: 30 gated-delta-net layers whose five projections were
+    counted as zero, and a vision tower that is resident but never touched
+    by text inference.
+
+    Returns (active_bytes, active_params, {component: bytes}).
+
+    Both are needed and they are not interchangeable: decode is bandwidth
+    bound so it wants BYTES, prefill is compute bound so it wants PARAMS.
+    A 4-bit tensor stores 8 parameters per uint32, so conflating them is a
+    1.8x error in whichever direction you got it wrong.
+    """
+    import struct
+    tensors = {}
+    for f in sorted(os.listdir(model_path)):
+        if not f.endswith(".safetensors"):
+            continue
+        with open(os.path.join(model_path, f), "rb") as fh:
+            n = struct.unpack("<Q", fh.read(8))[0]
+            hdr = json.loads(fh.read(n))
+        for name, v in hdr.items():
+            if name == "__metadata__":
+                continue
+            sz = _DT[v["dtype"]]
+            numel = 1
+            for dim in v["shape"]:
+                sz *= dim
+                numel *= dim
+            # a 4-bit quantised weight packs 8 parameters into each uint32
+            nparam = numel * 8 if v["dtype"] == "U32" else numel
+            tensors[name] = (sz, nparam)
+
+    c = _cfg(model_path)
+    k = k or c.get("num_experts_per_tok") or 1
+    E = E or c.get("num_experts") or c.get("num_local_experts") or k
+    comp = {}
+
+    par = {}
+
+    def add(key, n, np_=0):
+        comp[key] = comp.get(key, 0) + n
+        par[key] = par.get(key, 0) + np_
+
+    for name, (sz, npar) in tensors.items():
+        if "vision_tower" in name:
+            add("vision (resident, never used by text)", sz, npar)
+        elif "switch_mlp" in name or "experts" in name:
+            add("routed experts", sz * k / E, npar * k / E)
+        elif "linear_attn" in name:
+            add("linear-attention layers", sz, npar)
+        elif "self_attn" in name:
+            add("full-attention layers", sz, npar)
+        elif "shared_expert" in name:
+            add("shared expert", sz, npar)
+        elif "lm_head" in name:
+            add("lm_head", sz, npar)
+        elif "embed_tokens" in name:
+            pass                       # a one-row gather, not a full read
+        else:
+            add("norms and gates", sz, npar)
+    active = sum(v for kk, v in comp.items() if not kk.startswith("vision"))
+    active_p = sum(v for kk, v in par.items() if not kk.startswith("vision"))
+    return active, active_p, comp
+
+
+def arch(layers, d, H, KVH, hd, E, k, ff, full_frac=1.0, vocab=151936,
+         linear_p_per_layer=0, measured=None):
+    """`linear_p_per_layer` is the parameter count of a non-attention
+    sequence-mixing layer (gated delta net, Mamba, sliding conv). Counting
+    those as zero made a hybrid's predicted time-to-first-token 3x
+    optimistic. Prefer `measured_active_gb` from active_bytes_measured()
+    whenever the checkpoint exists."""
     n_full = max(1, round(layers * full_frac))
     attn_p = n_full * (d * H * hd + 2 * d * KVH * hd + H * hd * d)
+    lin_p = (layers - n_full) * linear_p_per_layer
     moe_p = layers * k * 3 * d * ff
+    if measured is None:
+        active_p = (attn_p + lin_p + moe_p) / 1e9
+        wbytes = (attn_p + lin_p + moe_p + vocab * d) * BPP
+    else:
+        wbytes, active_p = measured[0], measured[1] / 1e9
     return dict(layers=layers, d=d, H=H, KVH=KVH, hd=hd, n_full=n_full,
-                k=k, ff=ff, weight_bytes=(attn_p + moe_p + vocab * d) * BPP,
-                active_b=(attn_p + moe_p) / 1e9)
+                k=k, ff=ff, weight_bytes=wbytes, active_b=active_p)
 
 
 def kv_bytes(a, ctx):
@@ -113,10 +208,35 @@ def speedup(a, ctx=32768, prompt=32768, gen=500, **kw):
             / turn_s(a, ctx, prompt, gen, True, **kw))
 
 
+def validate(a, ctx, measured_ttft_s, measured_decode_tps):
+    """Compare the model against a measured run. Nothing here is trustworthy
+    until this closes, and it closes on decode but NOT on prefill for hybrid
+    architectures. Returns (report_lines, prefill_unexplained_fraction)."""
+    kv = kv_bytes(a, ctx)
+    dec = 1.0 / (FIXED_NOW + a["weight_bytes"] / (BW * 1e9 * EFF_W)
+                 + kv / (BW * 1e9 * SDPA_NOW[a["hd"]]))
+    gemm = 2 * a["active_b"] * 1e9 * ctx / (T16 * 1e12 * EFF_GEMM)
+    attn = (2 * a["n_full"] * a["H"] * a["hd"] * ctx * ctx
+            / (T16 * 1e12 * PREFILL_NOW[a["hd"]]))
+    unexplained = measured_ttft_s - gemm - attn
+    return ([f"decode {dec:.1f} predicted vs {measured_decode_tps:.1f} measured "
+             f"({100*(dec/measured_decode_tps-1):+.0f}%)",
+             f"TTFT   {gemm+attn:.1f}s predicted vs {measured_ttft_s:.1f}s measured "
+             f"({100*((gemm+attn)/measured_ttft_s-1):+.0f}%)",
+             f"       GEMM {gemm:.1f}s + attention {attn:.1f}s, "
+             f"UNEXPLAINED {unexplained:.1f}s"],
+            max(0.0, unexplained) / measured_ttft_s)
+
+
+# Measured 2026-07-25, harness/sustained.py, telemetry/sustained.jsonl.
+MEASURED = {"Qwen3.6-35B (hd=256, hybrid)": dict(ctx=32768, ttft_s=70.2, decode_tps=37.1)}
+
 REAL = {
     "Coder-30B (hd=128, full attn)": arch(48, 2048, 32, 4, 128, 128, 8, 768),
-    "Qwen3.6-35B (hd=256, hybrid)": arch(40, 2048, 16, 2, 256, 256, 8, 512,
-                                         full_frac=0.25),
+    "Qwen3.6-35B (hd=256, hybrid)": arch(
+        40, 2048, 16, 2, 256, 256, 8, 512, full_frac=0.25,
+        measured=active_bytes_measured(
+            os.path.expanduser("~/models/qwen3.6-35b-mlx-4bit"))[:2]),
     "  ...de-hybridised": arch(40, 2048, 16, 2, 256, 256, 8, 512),
     "gpt-oss-20b-ish (hd=64)": arch(24, 2880, 64, 8, 64, 32, 4, 2880,
                                     full_frac=0.5),
@@ -131,6 +251,18 @@ if __name__ == "__main__":
     for name, a in REAL.items():
         print(f"{name:<32} {a['hd']:>4} {a['n_full']:>3}/{a['layers']:<3} "
               f"{a['active_b']:>6.2f} {speedup(a):>8.2f}x")
+
+    print("\nvalidation against measured runs:")
+    for name, m in MEASURED.items():
+        lines, frac = validate(REAL[name], m["ctx"], m["ttft_s"], m["decode_tps"])
+        print(f"  {name}")
+        for ln in lines:
+            print(f"    {ln}")
+        if frac > 0.15:
+            print(f"    !! {100*frac:.0f}% of prefill time is not modelled. TTFT "
+                  f"predictions for this architecture are NOT usable.")
+            print(f"    !! Attention is at most {100*(1-frac):.0f}% of its TTFT, so "
+                  f"fixing it is bounded well below what the model claims.")
 
     a = REAL["IDEAL beneficiary"]
     print("\nattribution on the ideal beneficiary (each fix ALONE):")
