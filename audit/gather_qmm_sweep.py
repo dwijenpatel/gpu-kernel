@@ -60,6 +60,7 @@ OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
 D, FF, E, TOPK = 2048, 512, 256, 8
 GROUP, BITS = 64, 4
 BM_NAX = 64                      # the block size the source uses on the NA path
+ROW_TOL = 0.05                   # between fp16 rounding (~5e-3) and a wrong row (~1)
 
 
 def _quant_expert_stack(out_dims, in_dims, rng):
@@ -129,6 +130,49 @@ def probe(rows_per_expert, strip, rounds, warmup_s, rng, shift=0, skew=False):
     return flops / per / 1e12, sig, per, n_rows
 
 
+def verify(rows_per_expert, rng, skew=False):
+    """Sorted-path output must match the unsorted path row-for-row.
+
+    This exists because the sweep only measures SPEED, and the thing being
+    changed is a tile size: a wrong BM produces plausible numbers fast.
+    `sorted_indices=False` dispatches an entirely different kernel
+    (`gather_qmm`, not `gather_qmm_rhs`), so it is an independent
+    reference rather than the same code checked against itself.
+
+    The tolerance is NOT a fudge factor, and it is not guessed. Bit
+    equality was tried first and FAILED ON STOCK MLX at every run length
+    (max abs 3.9e-3 to 5.9e-3): the two kernels accumulate over K in a
+    different order, so fp16 rounding differs legitimately. What the gate
+    must separate is rounding from corruption, and those live decades
+    apart. Outputs here are order 0.9 in magnitude, so a row assigned the
+    wrong expert, dropped, or written from the wrong tile lands O(1)
+    wrong, while honest disagreement sits at ~5e-3. ROW_TOL sits between
+    them, and the row count is reported rather than just the max, because
+    a tile-boundary bug corrupts specific rows and leaves the rest exact.
+    """
+    idx = _indices(rows_per_expert, skew=skew, rng=rng)
+    n_rows = int(idx.size)
+    w, s, *b = _quant_expert_stack(FF, D, rng)
+    b = b[0] if b else None
+    x = mx.array(rng.standard_normal((n_rows, 1, D), dtype=np.float32)
+                 ).astype(mx.float16)
+    mx.eval(w, s, x, idx)
+    kw = dict(rhs_indices=idx, transpose=True, group_size=GROUP, bits=BITS)
+    got = mx.gather_qmm(x, w, s, b, sorted_indices=True, **kw)
+    ref = mx.gather_qmm(x, w, s, b, sorted_indices=False, **kw)
+    mx.eval(got, ref)
+    g, r = np.array(got, copy=False), np.array(ref, copy=False)
+    if g.shape != r.shape:
+        return False, float("nan"), n_rows, -1
+    d = np.abs(g.astype(np.float32) - r.astype(np.float32))
+    err = float(d.max())
+    bad_rows = int((d.reshape(n_rows, -1).max(axis=1) > ROW_TOL).sum())
+    del w, s, x, idx, got, ref
+    if hasattr(mx, "clear_cache"):
+        mx.clear_cache()
+    return bad_rows == 0, err, n_rows, bad_rows
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--R", type=int, nargs="+",
@@ -142,6 +186,23 @@ def main():
 
     rows = []
     with gpu_lock(tag="gather_qmm_sweep"):
+        # Correctness first: a wrong tile size is fast and plausible.
+        print("correctness: sorted path vs unsorted path (a different kernel)")
+        bad, worst = 0, 0.0
+        for R in (4, 15, 16, 17, 31, 32, 33, 63, 64, 100):
+            for skew in (False, True):
+                ok, err, n, nbad = verify(R, rng, skew=skew)
+                worst = max(worst, err)
+                if not ok:
+                    bad += 1
+                    print(f"  FAIL R={R} skew={skew} rows={n} "
+                          f"corrupt_rows={nbad} max_abs={err:.3e}")
+        if bad:
+            raise SystemExit(f"{bad} correctness failures — not timing anything.")
+        print(f"  PASS: 0 corrupt rows over 10 run lengths x balanced/skewed; "
+              f"worst elementwise {worst:.1e} (fp16 accumulation order, "
+              f"stock MLX shows 3.9e-3 to 5.9e-3)\n")
+
         print(f"gather_qmm, E={E} K={D} N={FF} {BITS}-bit g{GROUP}, sorted, "
               f"ceiling {PEAK_T16} TFLOPS fp16")
         print(f"BM on the NA path is {BM_NAX}; predicted eff ~ R/(R+{BM_NAX-1})\n")

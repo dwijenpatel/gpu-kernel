@@ -212,9 +212,9 @@ clean parity. Count invocations and fail loudly on zero.
 
 ## 3. Knowing whether the measurement is real
 
-Seven ways a plausible number has described something that was not
-happening. The first six are measurement errors. The seventh is worse,
-because it leaves no trace.
+Eight ways a plausible number has described something that was not
+happening. The first six are measurement errors. The last two are worse,
+because they leave no trace.
 
 | # | failure | how it was caught |
 |---|---|---|
@@ -225,6 +225,7 @@ because it leaves no trace.
 | 5 | a confident root cause was never falsified | the next crash contradicted it |
 | 6 | the probe measured an operation nobody calls | reading the production code path |
 | 7 | **the model omitted a term** | **a scaling test contradicted its prediction** |
+| 8 | **the kernel computed nothing at all** | **its "corrupt" output was exactly zero** |
 
 On the seventh: a wrong number gets caught by a sanity check, but a
 missing term keeps a model self-consistent and its output plausible. Our
@@ -232,6 +233,18 @@ value model counted a hybrid's 10 attention layers and its experts and
 counted **nothing** for the other 30 layers. Predicted time-to-first-token
 came out **3x optimistic** and nothing anywhere read as an error.
 **Enumerate what a model does not count, not only what it does.**
+
+On the eighth: a tile configuration fed MLX's NAX matmul helper landed
+outside both of its `if constexpr` branches, so the multiply compiled
+away to a no-op and the kernel returned zeros — at full speed, with no
+assert and no error. Nothing crashed and the timing would have looked
+excellent. The correctness gate caught it because correctness runs
+before timing, and the diagnosis took one comparison: the "corruption"
+was exactly `|0 − ref|`, sitting at 4 sigma of the reference — which is
+precisely what all-zeros looks like after a subtraction. **When output
+is wrong, test the null output before debugging arithmetic**, and treat
+an `if constexpr` dispatch chain with no `else` as a silent no-op
+waiting for the config that misses every branch.
 
 Two habits that catch these cheaply:
 
@@ -467,3 +480,6 @@ config that crashed will now refuse for a different reason.
 | 2026-07-26 | never extrapolate a memory prediction past the measured range | same transient fits 3.41 copies at 8k and 1.93 at 32k |
 | 2026-07-26 | sweep a second axis before naming a transient | logits and score matrix are both linear in chunk and confounded at one context |
 | 2026-07-26 | re-check iogpu.wired_limit_mb after any reboot | it resets to default, dropping the cap 22.33 -> 19.07 GB |
+| 2026-07-26 | correctness-gate every kernel variant BEFORE timing it | a tile config compiled to a no-op and returned zeros at full speed |
+| 2026-07-26 | when output is corrupt, test the null output first | the "corruption" was exactly \|0 - ref\|; if-constexpr with no else no-ops silently |
+| 2026-07-26 | treat sub-1% in-process sigma as a floor, not the error bar | same binary, same config read 25.6% and 27.8% in different processes |
