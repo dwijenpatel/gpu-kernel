@@ -12,6 +12,24 @@ logged in `log.md`); start at `index.md`; project design at
 `project/design.md`. Anything meant for the public repo goes in
 `README.md` or code-adjacent docs (e.g. `evolve/*/README.md`).
 
+## `METHODOLOGY.md` is the project's primary asset
+
+**Read it at session start, alongside `next-steps.md`.** The kernels are
+shape-specific and will age out; the findings are one chip generation
+deep. The technique for getting a number worth betting on is what
+transfers, and it is the reason this repo is worth keeping.
+
+**When a measurement technique is found wrong, or a better one is found,
+update `METHODOLOGY.md` in the SAME commit as the finding**, and add a
+line to its revision log. Every rule there carries the incident that
+produced it and the size of the error it prevents. A rule contradicted by
+new evidence gets changed, not annotated. Do not leave a superseded rule
+standing because it was expensive to learn.
+
+Findings go in `log.md`. Open actions go in `next-steps.md`. Technique
+goes in `METHODOLOGY.md`. A finding that teaches a technique belongs in
+both.
+
 ## Task tracking: `next-steps.md` IS the task list
 
 **Read `next-steps.md` at session start.** It holds the project's open
@@ -36,13 +54,10 @@ why. `next-steps.md` is part of the private bundle: never commit it.
 ## Before starting any kernel campaign
 
 Score the **stock** path's % of roofline on the target shape first
-(`audit/op_sweep.py`, `audit/predict_e2e.py`). A campaign against an
-already-saturated op cannot produce an E2E win however long it runs —
-campaign #1 was launched against an op at 90–97% of roofline because
-the measurement that said otherwise was a single-call artifact.
-Roofline ceilings come from `harness/device.py` and the per-device
-profile in `telemetry/devices/`, never from hardcoded constants or
-Apple's spec sheet (which overstates bandwidth by 27% on this machine).
+(`audit/op_sweep.py`), then price it by share of time
+(`audit/value_model.py`). Efficiency is not value: the largest gap and
+the largest prize have already turned out to be different ops. Full rules
+and the incidents behind them: `METHODOLOGY.md` sections 1 and 4.
 
 ## Local LLM farm (offload coding tasks + collect baseline telemetry)
 

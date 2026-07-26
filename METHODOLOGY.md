@@ -1,0 +1,242 @@
+# Methodology
+
+How to measure Apple Silicon honestly, and how to tell whether a
+framework is close to what the hardware can do.
+
+This is the project's most durable output. The kernels are shape-specific
+and will age out; the findings are one chip generation deep. The technique
+for getting a number you can bet on transfers to any chip, any framework,
+and any op.
+
+**Every rule below is here because breaking it cost us something specific,
+and the cost is recorded with the rule.** A methodology document without
+the incidents is advice. With them it is evidence.
+
+## Updating this file
+
+When a measurement technique is found to be wrong, or a better one is
+found, **edit this file in the same commit as the finding.** Add a line
+to the revision log at the bottom. If a rule here is contradicted by new
+evidence, change the rule and say what changed it. Do not leave a
+superseded rule standing because it was expensive to learn.
+
+`CLAUDE.md` points every session here.
+
+---
+
+## 1. Before measuring anything: establish the ceilings
+
+Every "% of roofline" divides by a ceiling. Get it wrong and every
+downstream number is wrong in the same direction, invisibly.
+
+**Measure the ceiling; never take it from a spec sheet.** Apple publishes
+153 GB/s for the base M5. It sustains **120.5**. The spec overstates by
+27%, which would have inflated every gap on this project and pointed the
+whole effort at the wrong target.
+
+**Ceilings are per-device and belong in a file, not in source.** See
+`harness/device.py` and `telemetry/devices/<arch>-<cores>core.json`. A
+missing profile is a hard error rather than a default, because a borrowed
+ceiling silently rescales everything.
+
+**A ceiling depends on how you ask for it.** Our fp16 shader probe issued
+scalar `half` FMAs and read 4.3 TFLOPS. Re-issued with packed `half2` it
+reads **6.1**. The hardware did not change; the question did. Check that a
+ceiling probe uses the widest operand form the hardware supports, and keep
+both numbers, because the gap between them is itself a finding.
+
+**Ceilings are generation-specific.** M5 has per-core matrix units; M4 and
+earlier do not, which moves the compute ceiling roughly 4x. A "% of matrix
+ceiling" figure is meaningless on hardware without those units.
+
+**Cross-check against someone else's measurement when one exists.** Scaling
+published A19 per-core figures to this chip predicted 15.0 TFLOPS matrix
+and 6.4 shader; we measured 15.4 and 6.1. That check confirmed one number
+and caught the defect in the other. It was the first external check the
+project ever had, and it should have happened months earlier.
+
+## 2. How to measure an operation
+
+**Time it in a dependent chain, not in isolation.** Decode is a dependency
+chain: layer n+1 needs layer n. Independent calls overlap and the GPU
+hides latency that real serving pays. Single-call timing inflated measured
+headroom by **20 to 65 points**. One op read as "38 to 45% utilised" in
+isolation and **87 to 92%** chained, which is the difference between a
+large opportunity and none.
+
+**Rotate the buffers.** Re-reading the same weights lets cache serve what
+48 distinct layers would miss.
+
+**Report sigma per probe.** Below ~1% is trustworthy. A speedup smaller
+than the noise is not a speedup.
+
+**Reproduce the caller's memory layout.** Real serving passes strided
+views into over-allocated buffers; a harness naturally allocates fresh
+contiguous tensors. Ours demanded contiguous input, so the framework
+copied the whole KV cache on every call, every layer, every token. Kernel
+benchmarks said parity-to-better and end-to-end said **0.47x**.
+
+**Drive the production code path, not a lookalike.** A KV-cache probe used
+`mx.concatenate` and scored a reassuring 92% of bandwidth. The real cache
+preallocates and writes one slot, an operation with entirely different
+cost. The probe was correct about something nobody runs.
+
+**Measure allocation; do not compute it.** `mx.get_peak_memory()` beats
+adding up file sizes. Our disk-size arithmetic was wrong by **1.7 GiB**
+once and by **0.83 GiB** in the other direction later.
+
+**Prove the code under test actually ran.** An optimisation that silently
+fails to bind reports the same numbers as one that works and does nothing.
+A patch bound only one model family's namespace, so a full day of
+"optimised versus stock" comparisons were stock versus stock and read as
+clean parity. Count invocations and fail loudly on zero.
+
+## 3. Knowing whether the measurement is real
+
+Seven ways a plausible number has described something that was not
+happening. The first six are measurement errors. The seventh is worse,
+because it leaves no trace.
+
+| # | failure | how it was caught |
+|---|---|---|
+| 1 | isolation timing measured the wrong regime | re-measured as a dependent chain |
+| 2 | best-of-N selected noise, not a champion | independent re-verification in a fresh session |
+| 3 | the optimisation never ran | invocation counters |
+| 4 | benchmark memory layout was not production's | kernel and end-to-end disagreed by 2x |
+| 5 | a confident root cause was never falsified | the next crash contradicted it |
+| 6 | the probe measured an operation nobody calls | reading the production code path |
+| 7 | **the model omitted a term** | **a scaling test contradicted its prediction** |
+
+On the seventh: a wrong number gets caught by a sanity check, but a
+missing term keeps a model self-consistent and its output plausible. Our
+value model counted a hybrid's 10 attention layers and its experts and
+counted **nothing** for the other 30 layers. Predicted time-to-first-token
+came out **3x optimistic** and nothing anywhere read as an error.
+**Enumerate what a model does not count, not only what it does.**
+
+Two habits that catch these cheaply:
+
+**Cross-check two measurements that must agree.** Every failure above was
+caught by a disagreement, never by staring at one number. Kernel versus
+end-to-end. Predicted versus measured. Ours versus someone else's.
+
+**Prefer an experiment that discriminates between hypotheses over
+inspecting the mechanism of one.** When prefill came in 3x slow we chased
+two mechanisms by reading code and settled nothing. A scaling test settled
+it in three minutes: attention grows as P-squared and everything else
+grows linearly, so doubling the context tells you which you have. Measured
+1.94x then 1.63x, not 4x, and the question was answered without knowing
+which mechanism was responsible.
+
+## 4. Turning op measurements into decisions
+
+**Score the stock path before starting any optimisation.** A campaign
+against an already-saturated op cannot win however long it runs. Campaign
+#1 was launched against an op at 90 to 97% of roofline because the
+measurement that said otherwise was a single-call artifact.
+
+**Efficiency is not value. Multiply by share of time.** A
+percentage-of-roofline score has already divided time out: it says how
+well an op uses the machine while it runs, and nothing about how long it
+runs. The Iron Law supplies the missing step. On the best case we found,
+an op 30 points below its ceiling was worth **1.96x** while another was
+worth **1.04x**. Ranking targets by gap alone is a category error.
+
+**Close the loop: op measurement, model, prediction, measurement.**
+`audit/predict_e2e.py` predicts end-to-end from the op map, and it agrees
+with the measured result to 0.2%. Until that loop closes, a model is a
+hypothesis.
+
+**Validating one output of a model does not validate the others.** The
+same model was checked on decode to 0.2% and was 3x wrong on prefill,
+because only the decode half had ever been compared with anything.
+
+**Architecture decides whether a gap is worth anything.** The same 34%
+attention deficit is worth a large win on a model where every layer
+attends and nearly nothing on a hybrid where 10 of 40 do. Check the target
+architecture before pricing a fix.
+
+## 5. Running a search
+
+**Best-of-N selects the luckiest measurement.** At sub-millisecond kernel
+times the paired noise was ±3 to 5%, the same size as the gains being
+chased. A reported 1.0595x champion re-verified at ~1.007 and was **worse
+than the seed it started from**.
+
+**The defence is independent re-measurement**, in a separate session, with
+promotion gated on beating the incumbent by more than `max(2 sigma, 1%)`.
+
+**Judge on shapes the search never optimised against**, plus
+bit-determinism and an adversarial verifier that tries to catch cheating.
+
+**Fit to a shape distribution, not one shape.** Both our champions
+overfitted a single shape and needed post-hoc envelope guards. Worst-case
+fitness across a real shape set prevents that at the source.
+
+**Guard the envelope.** Serve only shapes measured faster; fall back
+otherwise. A kernel outside its measured envelope is a liability.
+
+**Log every candidate, including failures and safety rejections.** 252
+candidates logged. A search that records only its winners cannot show you
+a winner's curse.
+
+## 6. Not killing the machine
+
+Two kernel panics and one hard freeze, all self-inflicted.
+
+**Never submit unbounded GPU work.** A deliberately non-terminating kernel
+froze the machine for 40 minutes. Firmware lockup detection took minutes,
+SIGKILL did not reclaim the command buffer, and WindowServer was killed by
+its watchdog six minutes later. Screen evolved code statically before it
+compiles, and keep a dead-man switch that disables all GPU work after one
+timeout.
+
+**Serialise GPU work machine-wide.** One flock for every GPU-heavy
+entrypoint.
+
+**The framework's memory guard is off by default and softer than it
+looks.** MLX defaults `memory_limit` to 1.5x the working set, which on a
+24 GiB machine sits above both the wired limit and the point where macOS
+loses its non-pageable floor. Worse, it raises only when the limit is
+exceeded **and swap is exhausted**: with swap available it pages past the
+limit instead. A 64k run peaked 0.21 GiB above the rail and never raised.
+Set it explicitly, at or below the wired limit, and treat it as a
+guideline rather than a stop.
+
+**Free-percentage is not a distress signal.** It measures utilisation. A
+19 GiB model on a 24 GiB machine reads 7 to 10% free forever. It aborted a
+healthy run that was 1.27 GiB below the rail while swap growth was
+falling. Abort on **swap growth** and **proximity to the wired limit**,
+which are the mechanisms that actually bite.
+
+**Find the transient before blaming the obvious.** The memory that
+decided whether a 35B model fit at 32k was not the KV cache, which was
+0.62 GiB. It was the prefill chunk's logits: `chunk x vocab x 4 bytes`,
+which on a 248k vocabulary is **1.89 GiB** at the default 2048 chunk.
+Dropping the chunk to 512 saved 0.90 GiB and moved the edge from "fails at
+4k" to "32k fits".
+
+**Test the edge attended, on a ladder, with the abort thresholds armed**
+(`harness/edge_test.py`). Peak, pressure and swap recorded at every rung.
+
+---
+
+## Revision log
+
+| date | change | what forced it |
+|---|---|---|
+| 2026-07-22 | dependent-chain timing replaces single-call | headroom inflated 20 to 65 points |
+| 2026-07-23 | static screen + dead-man switch | full system freeze from an unbounded kernel |
+| 2026-07-24 | sigma-gated promotion, spaced re-verification | winner's curse produced a champion worse than its seed |
+| 2026-07-24 | machine-wide GPU lock | first IOGPU kernel panic |
+| 2026-07-24 | invocation counters and a hard assert | a day of stock-versus-stock read as parity |
+| 2026-07-24 | benchmarks must use the caller's memory layout | kernel said 1.0x, end-to-end said 0.47x |
+| 2026-07-24 | ceilings probed per device, never hardcoded | every %roofline was relative to one laptop |
+| 2026-07-24 | score stock %-of-roofline before campaigning | campaign #1 ran against a saturated op |
+| 2026-07-25 | Iron Law: efficiency times share of time | largest gap and largest prize were different ops |
+| 2026-07-25 | ceiling probes must use packed operands | shader ceiling read 4.3 instead of 6.1 |
+| 2026-07-25 | cross-check against external measurements | confirmed one ceiling, caught a defect in another |
+| 2026-07-25 | measure peak allocation, never compute it | disk arithmetic wrong by 1.7 GiB |
+| 2026-07-25 | abort on swap growth, not free-percentage | a healthy run halted 1.27 GiB below the rail |
+| 2026-07-25 | enumerate what a model does not count | 30 of 40 layers modelled as free, TTFT 3x optimistic |
+| 2026-07-25 | prefer discriminating experiments to mechanism inspection | scaling test settled in 3 min what code reading could not |
