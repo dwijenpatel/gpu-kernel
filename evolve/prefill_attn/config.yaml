@@ -1,4 +1,4 @@
-# prefill-attn campaign (#3) — Sonnet-5 xhigh mutator via run_campaign.py.
+# prefill-attn campaign (#3) — Opus-5 xhigh mutator via run_campaign.py.
 
 max_iterations: 200
 checkpoint_interval: 10
@@ -6,16 +6,16 @@ log_level: "INFO"
 random_seed: 42
 
 llm:
-  primary_model: "claude-sonnet-5"
+  primary_model: "claude-opus-5"
   primary_model_weight: 1.0
   temperature: 0.8
   top_p: 0.95
   max_tokens: 16384
-  timeout: 600
+  timeout: 2400     # measured: unconstrained Opus xhigh runs ~20 min/call
   retries: 3
   retry_delay: 5
   reasoning_effort: "xhigh"
-  max_budget_usd: 5.0
+  max_budget_usd: 12.0
 
 prompt:
   num_top_programs: 3

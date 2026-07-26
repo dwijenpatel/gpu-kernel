@@ -70,7 +70,11 @@ class HardenedClaudeLLM(ClaudeCodeLLM):
         # YAML configs carry explicit None for unset fields, which the
         # parent's getattr defaults do not catch
         if not self.max_budget_usd:
-            self.max_budget_usd = 5.0   # xhigh thinking calls run larger
+            # YAML llm.max_budget_usd does NOT flow through openevolve's
+            # model config (verified 2026-07-26: a $12 config value ran as
+            # $5). This fallback IS the effective cap; measured Opus xhigh
+            # calls cost $2.3-2.4, so $25 is headroom, not a rail.
+            self.max_budget_usd = 25.0
         self.effort = getattr(model_cfg, "reasoning_effort", None) or "xhigh"
         self.timeout = self.timeout or 240
         self.retries = self.retries if self.retries is not None else 3
