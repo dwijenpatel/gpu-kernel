@@ -177,6 +177,21 @@ NEW = [
 ]
 
 LESSONS = [
+ ("A kernel can compute nothing at all, at full speed, with no error",
+  "A tile configuration outside every if-constexpr branch of a Metal helper compiles the "
+  "matmul away entirely. The kernel launches, reads its inputs, and stores zeros.",
+  "The \u201ccorrupt\u201d output was exactly |0 \u2212 ref| at four sigma of the reference "
+  "\u2014 which is what all-zeros looks like after a subtraction. Gate correctness before "
+  "timing anything, and when output is wrong, test the null output before debugging "
+  "arithmetic."),
+ ("Dtype at an integration boundary is caller contract, exactly like memory layout",
+  "The model\u2019s checkpoint was bf16 end to end; the kernel was fp16. Its pointer casts "
+  "reinterpreted the bits, and a full end-to-end arm generated fluent-rate nonsense that "
+  "was timed as if it were the kernel.",
+  "The wrong-dtype arm read as a 2.1\u00d7 slowdown; it could as easily have read as a "
+  "speedup. With an output-quality gate (greedy decoding, prefix agreement between arms) "
+  "and a cast at the boundary, the same patch measured 1.13\u00d7 faster. An invocation "
+  "counter proves code ran; only a quality gate proves it computed the right thing."),
  ("Timing an operation in isolation measures the wrong regime",
   "Called on its own, an operation overlaps with nothing and the GPU hides its latency. "
   "Called the way generation runs, with each step consuming the last one's output, the "
@@ -260,7 +275,7 @@ def build():
     A(f"<title>Near-roofline LLM kernels on Apple M5: results</title><style>{CSS}</style>")
     A('<div class="wrap">')
     A('<div class="eyebrow">Apple M5 (base · 10 GPU cores · 24&nbsp;GB) · measurement '
-      'harness + evolutionary kernel search · 2026-07-19 → 07-24</div>')
+      'harness + evolutionary kernel search · 2026-07-19 → 07-27</div>')
     A("<h1>Where MLX leaves performance on the table</h1>")
     A('<div class="lede">')
     A('<p class="claim">On an NVIDIA GPU you can read the instruction-set manual and '
@@ -289,10 +304,10 @@ def build():
       'The headline is not a kernel. It is that <b>Apple\u2019s matrix-multiply kernels are '
       'already excellent and its attention kernels are not</b>. Reaching a number worth '
       'trusting was the hard part: three audit rounds, each overturning the one before it, '
-      'and seven ways a plausible number can describe something that is not happening '
+      'and eight ways a plausible number can describe something that is not happening '
       'does.</p>')
     A('</div>')
-    A(f'<div class="status mono">census · audit v1 / v2 / v3 · 2 campaigns · '
+    A(f'<div class="status mono">census · audit v1 / v2 / v3 · 3 campaigns · '
       f'{d["cand_total"]} candidates logged · generated {time.strftime("%Y-%m-%d %H:%M")}</div>')
 
     # ---------- the machine
@@ -329,7 +344,7 @@ def build():
       'survive a change of chip tier.</div></div></div>')
 
     # ---------- the op map
-    op = [("MoE FFN · gather_qmm", m2("moe_ffn_chain"), C["held"], "banked"),
+    op = [("MoE FFN · gather_qmm (decode)", m2("moe_ffn_chain"), C["held"], "banked*"),
           ("lm_head · GEMV", small.get("lm_head_gemv", (0, 101.6, 0))[1], C["held"], "saturated"),
           ("attn projections · quantized_matmul", m2("attn_proj_chain"), C["held"], "banked"),
           ("prefill attention · hd=64", pf.get("gptoss20b", {}).get("M2048_L32768", 86.5), C["held"], "healthy"),
@@ -517,8 +532,42 @@ def build_rest(d, P, A, small, floor, peak, t16):
 
 
 def build_tail(A, d):
+    # ---------- what re-measurement changed after publication
+    A('<div class="grid"><div class="panel"><h2>Addendum · what changed after '
+      'publication (07-25 → 07-27)</h2>')
+    A('<p><b>The MoE “banked” verdict above is regime-limited, and the correction is '
+      'the largest single revision to the map.</b> Those 90–97% readings are decode. At '
+      'prefill, the routed-expert kernel re-runs its entire inner loop once per distinct '
+      'expert inside a fixed 64-row tile, so useful arithmetic is ≈ min(1, R/64) where '
+      'R&nbsp;=&nbsp;chunk&nbsp;×&nbsp;top-k&nbsp;/&nbsp;experts — a <b>caller-side</b> '
+      'parameter. A 256-expert top-8 model prefilling 512-token chunks presents R=16 and '
+      'runs at <b>21%</b>. Measured 5%→87% across R, and the law predicts it to within '
+      '0.02 everywhere. The control that makes it causal: identical runs aligned to the '
+      'tile boundary vs shifted by half a tile — same arithmetic, same bytes — measure '
+      '11.94 vs 6.85 TF. Only tile phase differs. Fix (BM=32 dispatch keyed on R) '
+      'measured 1.3–1.45× at kernel level, 1.066× end-to-end, and is offered upstream '
+      'as <span class="mono">ml-explore/mlx#3925</span>.</p>')
+    A('<p><b>The hd=256 prefill pothole has since been fixed locally</b>: a fused '
+      'flash kernel on the Neural Accelerators, found by the evolutionary search seeded '
+      'from a hand-written kernel, runs at <b>80% of the ceiling</b> — 2.3× the fallback '
+      'this page measured at 34%. With it integrated (quality-gated against garbage '
+      'output) and the chunk size it unblocks, the 35B hybrid’s time-to-first-token at '
+      '32k went <b>70.2 s → 35.5 s</b> across the week, every factor a same-day paired '
+      'measurement. That story — what the search found, what it cost, what analysis '
+      'did versus what search did — is Part 2.</p>')
+    A('<p><b>The last unexplained seconds now have names.</b> The time-to-first-token '
+      'budget closes at 94%: the largest remaining term is the gated-delta-net '
+      'recurrence (4.05 s), a kernel that is <i>latency</i>-bound — 1024 sequential '
+      'dependent steps per thread, running at 3% of both the compute and bandwidth '
+      'ceilings simultaneously. No amount of tuning fixes a formulation; that one '
+      'needs the chunked delta-rule algorithm, and it is open.</p>')
+    A('<div class="callout small">The asterisk on “banked*” in the opportunity map is '
+      'this addendum. A verdict about an operation is a verdict about a <i>regime</i>; '
+      'the same kernel was saturated at decode and a pothole at prefill, and the probe '
+      'that would have caught it costs one parameter sweep.</div></div></div>')
+
     A('<div class="grid"><div class="panel"><h2>The challenge of producing reliable data '
-      '· six hazards and the lessons they left</h2><div class="les">')
+      '· eight hazards and the lessons they left</h2><div class="les">')
     for h, b, f in LESSONS:
         A(f'<div class="le"><div class="h">{h}</div><div class="b">{b}</div>'
           f'<div class="f">{f}</div></div>')
@@ -553,6 +602,7 @@ def build_tail(A, d):
     A('<footer>Apple M5 base · 10 GPU cores · 24 GB unified memory · MLX 0.32 / mlx-lm '
       '0.31.3 · macOS 26.5<br>'
       'Raw data: <span class="mono">telemetry/census.csv · audit2.csv · audit3.csv · '
+      'gather_qmm_sweep.csv · mask_control.csv · sustained.jsonl · '
       'evolve.jsonl · e2e_ab.jsonl · devices/</span><br>'
       'Reproduce: <span class="mono">uv run python -m census.run_night</span> · '
       '<span class="mono">-m audit.op_sweep</span> · '
