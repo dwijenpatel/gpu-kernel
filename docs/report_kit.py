@@ -60,7 +60,7 @@ winner|Pick the best of many noisy trials and you mostly select the luckiest noi
 MLX|Apple's open-source array and machine-learning framework, built around unified memory, with its own hand-written Metal GPU kernels. Mlx-lm is the language-model serving layer on top of it.
 Metal|Apple's GPU programming API and shading language. Roughly the equivalent of CUDA on NVIDIA hardware.
 unified memory|On Apple Silicon the CPU and GPU share one pool of physical RAM, so there are no copies between them. They also compete for the same bandwidth and the same capacity.
-wired|Memory that cannot be paged out to disk. GPU buffers are wired, and exceeding the budget forces eviction churn that panicked this machine's kernel twice in one day.
+wired|Memory that cannot be paged out to disk. GPU buffers are wired, and exceeding the budget forces eviction churn that panicked my machine's kernel twice in one day.
 strided|A window into a larger array whose elements are not laid out back-to-back. Demanding contiguous input forces a full copy, which is how a fast kernel turned into a 2x slowdown in real serving.
 quantiz|Storing weights with fewer bits plus scale factors. At 4 bits a 30-billion-parameter model fits in about 16 GB instead of 60, at some cost in accuracy.
 token|The unit a language model reads and writes. Roughly a word fragment.

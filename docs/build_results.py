@@ -165,7 +165,7 @@ NEW = [
   "attention is a minor term. Which architecture is in front of you decides whether "
   "this gap is worth anything."),
  ("The fixed per-token cost is dispatch, and it is measurable",
-  "A kernel launch costs 2.9 microseconds on this machine whatever the work inside it. "
+  "A kernel launch costs 2.9 microseconds on my machine whatever the work inside it. "
   "Seven small operations per layer, among them the norms, the rotary embedding and the "
   "router, account for 3.0 ms per token across 48 layers. That is 75% of all "
   "non-bandwidth time, spent by operations that move almost no data."),

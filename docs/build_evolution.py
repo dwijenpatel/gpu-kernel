@@ -156,7 +156,7 @@ def main():
         "produced FunSearch's combinatorics results and AlphaDev's sorting "
         "routines that shipped into LLVM's standard library.",
         "This project asks a smaller, sharper version of the question: does "
-        "that recipe work on <b>one laptop</b>, against <b>Apple's own "
+        "that recipe work on <b>my laptop</b>, against <b>Apple's own "
         "inference stack</b>, on silicon whose instruction set nobody outside "
         "Apple can read? <a href='results.html'>Part 1</a> built the "
         "prerequisite: a measured map of where MLX leaves performance on the "
@@ -304,14 +304,14 @@ def main():
                       "the machine rather than failing. Every fact in that "
                       "prompt was paid for by a measurement; the campaigns "
                       "that lacked one paid for it differently.")
-        with r.panel("The rails, because one bad kernel can kill this machine"):
+        with r.panel("The rails, because one bad kernel can kill my machine"):
             r.kv([("static screen", "no unbounded loops; rejected before the GPU"),
                   ("process isolation", "every eval in a SIGKILL-able subprocess"),
                   ("hang cap", "240 s, then the worker dies, not the machine"),
                   ("dead-man switch", "first hang disables ALL further GPU work"),
                   ("machine-wide lock", "one flock for every GPU entrypoint"),
                   ("telemetry", "every candidate logged, including the rejects")])
-            r.callout("These exist because this laptop was frozen once and "
+            r.callout("These exist because my laptop was frozen once and "
                       "kernel-panicked twice before they did. A search that can "
                       "emit arbitrary GPU code will eventually emit a kernel "
                       "that never terminates.", "warn")
@@ -637,7 +637,7 @@ def main():
     wf = [(l, v) for l, v in wf if v]
     with r.grid():
         with r.panel("What shipped · time-to-first-token · 32k context · "
-                     "Qwen3.6-35B on this laptop"):
+                     "Qwen3.6-35B on my laptop"):
             r.raw(hbars([(l, v, (C["dim"] if i < 2 else C["champ"]),
                           f"{v:.1f} s")
                          for i, (l, v) in enumerate(wf)],
@@ -660,7 +660,7 @@ def main():
         with r.panel("In closing · findings, lessons, and what comes next"):
             r.add("<p><b>Findings.</b> The AlphaEvolve recipe does transfer to "
                   "a single laptop and a proprietary stack: an evolved fused "
-                  "attention kernel runs at 80% of this machine's measured "
+                  "attention kernel runs at 80% of my machine's measured "
                   "compute ceiling where Apple's shipping path ran at 34%, and "
                   "it survived every gate built to kill it — ragged holdout "
                   "shapes, bit-determinism, fresh-process re-verification, and "
@@ -668,7 +668,7 @@ def main():
                   "a one-line tile fix found by reading MLX's dispatch source "
                   "and the chunk-size raise the kernel's own memory savings "
                   "unlocked, time-to-first-token on a 32k-context 35B model "
-                  "fell from 70.2 s to 35.5 s on this laptop. Both fixes are "
+                  "fell from 70.2 s to 35.5 s on my laptop. Both fixes are "
                   "offered upstream. The search's genuine inventions — the "
                   "kv-head-major dispatch order, the in-place score tile, the "
                   "output-validated runtime autotune — are things no prompt "
