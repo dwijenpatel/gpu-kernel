@@ -37,7 +37,7 @@ line.grid{stroke:var(--line);stroke-width:1}
 .barnote{fill:var(--dim);font:10px var(--mono)}
 .barlab{font:600 10px var(--mono)}
 .segl{fill:#14140f;font:700 11px var(--mono)}
-.ironlaw{font:13px/1.7 var(--mono);color:#f2ede2;background:rgba(92,200,255,.07);border-left:3px solid var(--champ);padding:12px 16px;margin:14px 0 0}
+.ironlaw{font:13px/1.7 var(--mono);color:#f2ede2;background:rgba(230,225,215,.06);border-left:3px solid var(--dim);padding:12px 16px;margin:14px 0 0}
 .ironlaw i{color:var(--dim);font-style:normal;font-size:12px;display:block;margin-top:7px}
 .endlab{font:600 11px var(--mono)}
 .legend{display:flex;gap:16px;font:11px var(--mono);color:var(--dim);margin-top:10px;flex-wrap:wrap}
@@ -52,7 +52,7 @@ th{font:600 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:
 .chip.ok{color:var(--held);border:1px solid var(--held)}
 .chip.bad{color:var(--bad);border:1px solid var(--bad)}
 .chip.warn{color:var(--amber);border:1px solid var(--amber)}
-.callout{border-left:3px solid var(--champ);padding:10px 14px;background:rgba(92,200,255,.05);margin-top:14px;font-size:13px}
+.callout{border-left:3px solid var(--dim);padding:10px 14px;background:rgba(230,225,215,.045);margin-top:14px;font-size:13px}
 .callout.warn{border-left-color:var(--amber);background:rgba(232,184,75,.05)}
 .callout.bad{border-left-color:var(--bad);background:rgba(242,112,95,.05)}
 .ctx p{margin:0 0 10px;max-width:64ch;font-size:14px}.ctx p:last-child{margin-bottom:0}
@@ -69,9 +69,9 @@ padding-left:10px}
 .nw .h{font:600 13px/1.4 var(--mono);color:var(--champ);margin-bottom:4px}
 .nw .b{font-size:13px;color:var(--text)}
 
-.t{border-bottom:1px dotted rgba(124,143,160,.75);cursor:help;transition:color .12s,border-color .12s}
+.t{border-bottom:1px dotted rgba(156,150,138,.8);cursor:help;transition:color .12s,border-color .12s}
 .t:hover,.t:focus-visible{color:#f2ede2;border-bottom-color:var(--champ);outline:none}
-text.t{border:none;text-decoration:underline dotted rgba(124,143,160,.55);text-underline-offset:3px}
+text.t{border:none;text-decoration:underline dotted rgba(156,150,138,.6);text-underline-offset:3px}
 text.t:hover{fill:#f2ede2}
 #tip{position:fixed;z-index:99;max-width:340px;background:#080C12;border:1px solid var(--champ);
 border-radius:4px;padding:11px 13px;font:13px/1.55 var(--sans);color:var(--text);
@@ -80,7 +80,7 @@ pointer-events:none;text-transform:none;letter-spacing:normal}
 #tip.on{opacity:1;visibility:visible}
 #tip b{font:600 12.5px var(--mono);color:var(--champ)}
 .hint{font:11.5px var(--mono);color:var(--dim);margin-top:10px}
-.hint span{border-bottom:1px dotted rgba(124,143,160,.75)}
+.hint span{border-bottom:1px dotted rgba(156,150,138,.8)}
 footer{display:block;margin-top:26px;color:var(--dim);font:11.5px var(--mono);line-height:1.7}
 </style>
 <div class="wrap">
@@ -92,7 +92,7 @@ footer{display:block;margin-top:26px;color:var(--dim);font:11.5px var(--mono);li
 <p class="claim">This work belongs to the second, and its claim is narrow. <b>To beat the software running on undocumented hardware you need two trustworthy measurements, not a specification.</b> An honest ceiling to divide by, and a fitness signal that survives being wrong. Given those, the chip stops being a black box to decode and becomes an <span class="t" tabindex="0" data-def="A system you cannot read the internals of, but can ask questions of by running experiments and observing results. The stance this project takes toward the GPU.">oracle</span> to query. Nothing here required knowing how the hardware works inside. Two of the numbers below could be checked against an independent measurement, and both agree: the matrix ceiling to 3%, the shader ceiling to 5%.</p>
 <p class="claim">What that bought is a map of where Apple’s own inference stack sits against its measured ceilings, and a working evolutionary kernel search. The headline is not a kernel. It is that <b>Apple’s matrix-multiply kernels are already excellent and its attention kernels are not</b>. Reaching a number worth trusting was the hard part: three audit rounds, each overturning the one before it, and eight ways a plausible number can describe something that is not happening does.</p>
 </div>
-<div class="status mono">census · audit v1 / v2 / v3 · 3 campaigns · 320 candidates logged · generated 2026-07-27 14:23</div>
+<div class="status mono">census · audit v1 / v2 / v3 · 3 campaigns · 320 candidates logged · generated 2026-07-27 14:27</div>
 <div class="grid g-low">
 <div class="panel ctx"><h2>Step one · measure the machine, not the spec sheet</h2>
 <p>Every "% of <span class="t" tabindex="0" data-def="The hard ceiling a piece of code can reach on given hardware: it either runs out of memory bandwidth or runs out of arithmetic. Scoring an operation as a % of its roofline says how much of the machine it is actually using. 90% means there is almost nothing left to win.">roofline</span>" here divides by a number we measured. Apple publishes 153 GB/s for this chip. It sustains 120.5, so <b>the spec overstates by 27%</b>. Taking the published figure on trust would have inflated every gap on this page and aimed the project at the wrong target.</p>

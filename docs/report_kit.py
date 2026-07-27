@@ -410,7 +410,7 @@ line.grid{stroke:var(--line);stroke-width:1}
 .barnote{fill:var(--dim);font:10px var(--mono)}
 .barlab{font:600 10px var(--mono)}
 .segl{fill:#14140f;font:700 11px var(--mono)}
-.ironlaw{font:13px/1.7 var(--mono);color:#f2ede2;background:rgba(92,200,255,.07);border-left:3px solid var(--champ);padding:12px 16px;margin:14px 0 0}
+.ironlaw{font:13px/1.7 var(--mono);color:#f2ede2;background:rgba(230,225,215,.06);border-left:3px solid var(--dim);padding:12px 16px;margin:14px 0 0}
 .ironlaw i{color:var(--dim);font-style:normal;font-size:12px;display:block;margin-top:7px}
 .endlab{font:600 11px var(--mono)}
 .legend{display:flex;gap:16px;font:11px var(--mono);color:var(--dim);margin-top:10px;flex-wrap:wrap}
@@ -425,7 +425,7 @@ th{font:600 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:
 .chip.ok{color:var(--held);border:1px solid var(--held)}
 .chip.bad{color:var(--bad);border:1px solid var(--bad)}
 .chip.warn{color:var(--amber);border:1px solid var(--amber)}
-.callout{border-left:3px solid var(--champ);padding:10px 14px;background:rgba(92,200,255,.05);margin-top:14px;font-size:13px}
+.callout{border-left:3px solid var(--dim);padding:10px 14px;background:rgba(230,225,215,.045);margin-top:14px;font-size:13px}
 .callout.warn{border-left-color:var(--amber);background:rgba(232,184,75,.05)}
 .callout.bad{border-left-color:var(--bad);background:rgba(242,112,95,.05)}
 .ctx p{margin:0 0 10px;max-width:64ch;font-size:14px}.ctx p:last-child{margin-bottom:0}
@@ -442,9 +442,9 @@ padding-left:10px}
 .nw .h{font:600 13px/1.4 var(--mono);color:var(--champ);margin-bottom:4px}
 .nw .b{font-size:13px;color:var(--text)}
 
-.t{border-bottom:1px dotted rgba(124,143,160,.75);cursor:help;transition:color .12s,border-color .12s}
+.t{border-bottom:1px dotted rgba(156,150,138,.8);cursor:help;transition:color .12s,border-color .12s}
 .t:hover,.t:focus-visible{color:#f2ede2;border-bottom-color:var(--champ);outline:none}
-text.t{border:none;text-decoration:underline dotted rgba(124,143,160,.55);text-underline-offset:3px}
+text.t{border:none;text-decoration:underline dotted rgba(156,150,138,.6);text-underline-offset:3px}
 text.t:hover{fill:#f2ede2}
 #tip{position:fixed;z-index:99;max-width:340px;background:#080C12;border:1px solid var(--champ);
 border-radius:4px;padding:11px 13px;font:13px/1.55 var(--sans);color:var(--text);
@@ -453,7 +453,7 @@ pointer-events:none;text-transform:none;letter-spacing:normal}
 #tip.on{opacity:1;visibility:visible}
 #tip b{font:600 12.5px var(--mono);color:var(--champ)}
 .hint{font:11.5px var(--mono);color:var(--dim);margin-top:10px}
-.hint span{border-bottom:1px dotted rgba(124,143,160,.75)}
+.hint span{border-bottom:1px dotted rgba(156,150,138,.8)}
 footer{display:block;margin-top:26px;color:var(--dim);font:11.5px var(--mono);line-height:1.7}
 """
 
