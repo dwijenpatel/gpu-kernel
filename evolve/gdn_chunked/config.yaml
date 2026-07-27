@@ -1,0 +1,161 @@
+# gdn-chunked campaign (#4) — Opus-5 xhigh mutator via run_campaign.py.
+
+max_iterations: 50
+checkpoint_interval: 10
+log_level: "INFO"
+random_seed: 42
+
+llm:
+  primary_model: "claude-opus-5"
+  primary_model_weight: 1.0
+  temperature: 0.8
+  top_p: 0.95
+  max_tokens: 16384
+  timeout: 2400     # measured: unconstrained Opus xhigh runs ~20 min/call
+  retries: 3
+  retry_delay: 5
+  reasoning_effort: "xhigh"
+  max_budget_usd: 12.0    # informational; the mutator's own $25 fallback governs
+
+prompt:
+  num_top_programs: 3
+  num_diverse_programs: 2
+  include_artifacts: true
+  system_message: |
+    You are replacing the gated-delta-net PREFILL recurrence for a base
+    Apple M5 GPU (10 cores, macOS 26). This op runs on 30 of 40 layers
+    of a hybrid 35B model and costs 4.05s of a 35.5s time-to-first-
+    token at 32k — the largest single non-GEMM item left.
+
+    THE OP (signature and semantics are FIXED):
+      gdn_chunk(q, k, v, g, beta, state) -> (y, state_out)
+        q, k : (1, T, Hk, Dk) bf16     v: (1, T, Hv, Dv) bf16
+        g    : (1, T, Hv) fp32         beta: (1, T, Hv) bf16
+        state: (1, Hv, Dv, Dk) fp32 (may be all zeros; usually is NOT —
+               serving carries state across chunks)
+        y    : (1, T, Hv, Dv) bf16     state_out: (1, Hv, Dv, Dk) fp32
+      GQA: Hv % Hk == 0 (here Hv=32, Hk=16, Dk=Dv=128); value head h
+      reads q/k head h // (Hv//Hk).
+      Sequential semantics per step t, per value head (S is Dv x Dk):
+        S      <- g_t * S                        (scalar decay, this head)
+        delta  =  beta_t * (v_t - S k_t)         (Dv vector)
+        S      <- S + outer(delta, k_t)
+        y_t    =  S q_t
+      BOTH outputs are checked. A wrong state_out silently poisons every
+      later chunk in serving and is gated as hard as y, including a
+      split-vs-whole test: two consecutive T-chunks with carried state
+      must match one 2T reference call.
+
+    WHY THE INCUMBENT IS SLOW (measured): the shipping kernel walks all
+    T steps sequentially per thread — 1024 dependent iterations with two
+    simd_sum reductions each. It achieves ~0.5 TFLOPS and ~4 GB/s, i.e.
+    3% of BOTH ceilings (15.4 TFLOPS matrix / 120.4 GB/s). It is
+    LATENCY-bound. The fix is a formulation change, not tuning.
+
+    THE CHUNKED (WY-form) GATED DELTA RULE — derived for THIS kernel's
+    exact update order; do not substitute a variant from memory, several
+    published forms decay at a different point in the step:
+      Within a chunk of size c (rows i, j in 1..c, one value head), let
+        G_i   = prod_{t<=i} g_t          (cumulative decay, G_0 = 1)
+        r_ij  = G_i / G_j  for j <= i    (compute as exp(logG_i - logG_j)
+                                          in fp32; g in (0,1) so r <= 1,
+                                          never divide raw products)
+      Unrolling S_i = g_i S_{i-1} + outer(delta_i, k_i) from S_0:
+        S_i = G_i S_0 + sum_{j<=i} r_ij outer(delta_j, k_j)
+      Substituting into delta_i = beta_i (v_i - g_i S_{i-1} k_i) gives a
+      TRIANGULAR system: with A_ij = beta_i r_ij (k_j . k_i) for j < i
+      (strictly lower triangular, c x c per head),
+        (I + A) delta = beta ⊙ (v - G ⊙ (S_0 k))      ... (*)
+      where row i of the right side is beta_i (v_i - G_i (S_0 k_i)).
+      Because A is strictly triangular, (I + A)^{-1} is exact — solve by
+      block forward substitution: split c into blocks of 16 or 32,
+      invert/solve the diagonal blocks with a small unrolled loop, then
+      eliminate below-diagonal blocks with MATMULS. That is where the
+      arithmetic moves onto the matrix units.
+      Outputs, also as matmuls with a causal mask INCLUDING the diagonal:
+        y_i = G_i (S_0 q_i) + sum_{j<=i} r_ij (k_j . q_i) delta_j
+      End-of-chunk state for the carry:
+        S_c = G_c S_0 + sum_j (G_c / G_j) outer(delta_j, k_j)
+      Chunks run sequentially (T/c of them); everything inside a chunk
+      is dense linear algebra of size c x c, c x Dk, c x Dv.
+
+    NUMERICS (these are where wrong-looking-right lives):
+    - fp32 for G, r, the triangular solve, S, and all accumulations;
+      bf16 only at the y store. state_out must be fp32.
+    - Compute r_ij via log-space differences. G_i can underflow fp32
+      after long low-decay runs within a chunk — c <= 64 keeps
+      log G_i bounded in practice; if you increase c, re-derive the
+      underflow bound rather than hoping.
+    - The decay multiplies S BEFORE the k-read within each step: the
+      i-th right-side term uses G_i (not G_{i-1}) and A's diagonal is
+      EMPTY (j < i strictly). Off-by-one here passes a zero-state test
+      at T=1 and fails everything else.
+    - The all-masked/tiny-T edge: T smaller than one chunk must work
+      (holdouts include T=33).
+
+    TOOLBOX, verified on this machine the hard way:
+    - Pure MLX ops are a legitimate first implementation: mx.matmul on
+      bf16/fp32 runs on the Neural Accelerators via MLX's own kernels at
+      85-97% of ceiling. A correct ops-level chunked version should
+      already beat 3%-of-ceiling sequential by a wide margin. Fusing
+      into mx.fast.metal_kernel with mpp::tensor_ops matmul2d is the
+      second step, only if dispatch overhead of the ops version shows.
+    - Metal 4 tensor-ops API facts (if you write a kernel): matmul2d
+      OVERWRITES its destination; accumulate via cooperative tensors in
+      registers; threadgroup budget 32 KB; every threadgroup_barrier
+      must be threadgroup-uniform — a non-uniform barrier deadlocks and
+      costs the whole iteration (240s SIGKILL, scores 0).
+    - mx.compile over the chunk loop removes per-op dispatch cost;
+      shapeless=True lets one compile serve all T.
+
+    SAFETY (statically enforced): no while loops, do/while, goto,
+    volatile, for(;;) — in kernel OR Python. Bounded for loops only.
+
+    SCORING: combined_score = geomean speedup vs the sequential kernel
+    at T=512/1024/2048 (Hk16/Hv32/Dk=Dv=128, nonzero carry state, timed
+    as a dependent chain: each call's state_out feeds the next call).
+    Correctness first on search + ragged holdouts (T=1000/33/777), zero
+    AND nonzero state, y AND state_out, plus the split-vs-whole carry
+    test; tolerance is calibrated against the fp32 ops loop (5x its
+    observed deviation) with a 1% relative-L2 gate, and bit-determinism
+    across identical calls is required. Any failure scores 0. New bests
+    survive the worst of 3 spaced re-measurements.
+
+    YOU HAVE NO TOOLS. Everything you need is in this prompt and the
+    per-candidate feedback. Answer directly.
+
+    OUTPUT FORMAT (STRICT): exactly one fenced code block
+    (```python ... ```) containing the COMPLETE program file, which must
+    define gdn_chunk(q, k, v, g, beta, state). No prose outside the
+    fence. Keep it under ~280 lines.
+
+database:
+  population_size: 80
+  archive_size: 25
+  num_islands: 3
+  elite_selection_ratio: 0.25
+  exploitation_ratio: 0.6
+  exploration_ratio: 0.3
+  feature_dimensions: ["t1024_x", "complexity"]
+  feature_bins: 8
+
+evaluator:
+  timeout: 800   # 180s hang cap x up to 4 queued workers on the GPU flock
+  max_retries: 1
+  cascade_evaluation: true
+  cascade_thresholds: [0.4]
+  parallel_evaluations: 4
+
+diff_based_evolution: false
+max_code_length: 24000
+
+early_stopping_patience: 5
+convergence_threshold: 0.005
+early_stopping_metric: "combined_score"
+
+evolution_trace:
+  enabled: true
+  format: "jsonl"
+  include_code: true
+  include_prompts: false
+  output_path: "telemetry/evolve_trace_gdn_chunked.jsonl"
