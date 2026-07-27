@@ -25,6 +25,9 @@ def main():
     ap.add_argument("--iterations", type=int, default=200)
     ap.add_argument("--checkpoint", default=None)
     ap.add_argument("--config", default=os.path.join(_DIR, "config.yaml"))
+    ap.add_argument("--seed", default=os.path.join(_DIR, "initial_program.py"),
+                    help="starting program; a prior campaign's champion or a "
+                         "hand-improved seed skips paying to rediscover it")
     args = ap.parse_args()
 
     config = Config.from_yaml(args.config)
@@ -34,7 +37,7 @@ def main():
         m.init_client = claude_mutator.init_client
 
     evolve = OpenEvolve(
-        initial_program_path=os.path.join(_DIR, "initial_program.py"),
+        initial_program_path=args.seed,
         evaluation_file=os.path.join(_DIR, "evaluator.py"),
         config=config,
         output_dir=os.path.join(_DIR, "openevolve_output"),

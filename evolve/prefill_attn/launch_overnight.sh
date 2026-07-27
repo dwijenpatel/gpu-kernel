@@ -25,6 +25,7 @@ export CAMPAIGN_ITERATIONS="${CAMPAIGN_ITERATIONS:-50}"
 # 1) start the campaign now (log stream the watchdog also appends to)
 nohup uv run python evolve/prefill_attn/run_campaign.py \
       --iterations "$CAMPAIGN_ITERATIONS" \
+      --seed "${CAMPAIGN_SEED:-evolve/prefill_attn/seeds/opus_cold_1p47.py}" \
       > /tmp/evolve_night_prefill.log 2>&1 &
 camp_pid=$!
 echo "campaign pid $camp_pid"
