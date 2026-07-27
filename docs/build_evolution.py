@@ -578,13 +578,6 @@ def main():
                        f"output tokens per call over {son2['n']} calls · Opus "
                        f"(c3): median {op3['wall_med']:.1f} min and "
                        f"{op3['tok_med']:.0f}k over {op3['n']} calls")
-            r.callout("One sharp edge. On a harder operation (a sequential "
-                      "recurrence, not covered on this page) the bigger model "
-                      "at maximum reasoning effort ran its thinking straight "
-                      "into the hard 128k output-token ceiling on three of four "
-                      "attempts — ~27 minutes each, returning nothing. Thinking "
-                      "depth scales with task difficulty; the ceiling does not. "
-                      "The fix was dropping one effort tier.", "warn")
 
     # ---------------- after the run
     with r.grid():
