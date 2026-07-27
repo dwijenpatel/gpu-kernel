@@ -7,7 +7,7 @@
 #
 #   zsh evolve/prefill_attn/launch_overnight.sh
 #
-# Overridable: CAMPAIGN_MAX_USD (default 150), CAMPAIGN_ITERATIONS (250).
+# Overridable: CAMPAIGN_MAX_USD (default 150), CAMPAIGN_ITERATIONS (50).
 
 set -u
 cd "$(dirname "$0")/../.." || exit 1
@@ -20,7 +20,7 @@ rm -f telemetry/.prefill_attn_best telemetry/.prefill_attn_llm_spend \
 sleep 2
 
 export CAMPAIGN_MAX_USD="${CAMPAIGN_MAX_USD:-150}"
-export CAMPAIGN_ITERATIONS="${CAMPAIGN_ITERATIONS:-250}"
+export CAMPAIGN_ITERATIONS="${CAMPAIGN_ITERATIONS:-50}"
 
 # 1) start the campaign now (log stream the watchdog also appends to)
 nohup uv run python evolve/prefill_attn/run_campaign.py \

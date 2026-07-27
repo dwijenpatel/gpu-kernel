@@ -1,6 +1,6 @@
 # prefill-attn campaign (#3) — Opus-5 xhigh mutator via run_campaign.py.
 
-max_iterations: 200
+max_iterations: 50
 checkpoint_interval: 10
 log_level: "INFO"
 random_seed: 42
@@ -159,8 +159,8 @@ evaluator:
 diff_based_evolution: false
 max_code_length: 24000
 
-early_stopping_patience: 30
-convergence_threshold: 0.001
+early_stopping_patience: 5
+convergence_threshold: 0.005
 early_stopping_metric: "combined_score"
 
 evolution_trace:
