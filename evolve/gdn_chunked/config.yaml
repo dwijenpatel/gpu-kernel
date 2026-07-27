@@ -14,7 +14,7 @@ llm:
   timeout: 2400     # measured: unconstrained Opus xhigh runs ~20 min/call
   retries: 3
   retry_delay: 5
-  reasoning_effort: "xhigh"
+  reasoning_effort: "high"    # xhigh hits the 128k output ceiling on 3/4 attempts at THIS op
   max_budget_usd: 12.0    # informational; the mutator's own $25 fallback governs
 
 prompt:
