@@ -40,6 +40,8 @@ GLOSS = {
     "split-K": "Partition a long reduction across independent workers, then merge partial results in a small second pass. Buys parallelism on the dimension that is otherwise sequential.",
     "cold shot": "Asking the mutator for an improvement with no iteration history — one prompt, one answer. A baseline for what search adds over a single strong guess.",
     "MAP-Elites": "A population structure that keeps the best candidate per region of a feature space (here: efficiency x code complexity), preserving diverse approaches instead of one lineage.",
+    "cascade evaluation": "Score candidates in stages: a cheap correctness smoke first, the expensive full evaluation only for survivors. Most mutations die in the cheap stage, which is what makes hundreds of candidates affordable.",
+    "islands": "Sub-populations that evolve mostly in isolation with occasional migration between them. Prevents one early good idea from taking over the whole gene pool before alternatives are explored.",
     "cooperative tensor": "A Metal 4 register-resident tile shared across a simdgroup. It survives across matmul calls, which is what lets an accumulator live entirely off threadgroup memory.",
 }
 
@@ -137,32 +139,148 @@ def main():
         eyebrow="Apple M5 (base · 10 GPU cores · 24 GB) · LLM-driven evolutionary "
                 "kernel search · Part 2 of the measurement project · "
                 "2026-07-21 → 07-27",
-        headline="The search is a power tool with no judgment",
+        headline="Evolving GPU kernels against a measured map",
         gloss=GLOSS)
 
     # ---------------- lede
     r.lede(
-        "An evolutionary search driven by a large language model wrote a GPU "
-        "attention kernel that beats Apple's shipping implementation by "
-        "<b>2.3&times;</b> on the shape that matters, reaching 80% of the "
-        "hardware's measured ceiling on an operation Apple's stack ran at 34%. "
-        "That is the headline, and it is the least useful thing this page has "
-        "to say.",
-        "The useful thing is the pattern across three campaigns. The same loop "
-        "— same population mechanics, same mutator family, same safety rails — "
+        "In 2025, DeepMind's AlphaEvolve made a specific recipe famous: wrap a "
+        "large language model in an evolutionary loop — propose a code change, "
+        "score it with an automated evaluator, keep what wins, mutate what was "
+        "kept — and point it at problems where a better program is worth real "
+        "money. The reported results ran from a new 4×4 complex matrix "
+        "multiplication algorithm (48 multiplications, the first improvement "
+        "on Strassen's 49 in that setting since 1969) to a ~0.7% recovery of "
+        "Google's fleet compute and a 23% faster matmul kernel inside "
+        "Gemini's own training stack. The same recipe, in different clothes, "
+        "produced FunSearch's combinatorics results and AlphaDev's sorting "
+        "routines that shipped into LLVM's standard library.",
+        "This project asks a smaller, sharper version of the question: does "
+        "that recipe work on <b>one laptop</b>, against <b>Apple's own "
+        "inference stack</b>, on silicon whose instruction set nobody outside "
+        "Apple can read? <a href='results.html'>Part 1</a> built the "
+        "prerequisite: a measured map of where MLX leaves performance on the "
+        "table — which operations, at which shapes, against ceilings this "
+        "machine actually sustains rather than the ones on the spec sheet. "
+        "This page is what happened when an evolutionary search was pointed "
+        "at that map, three times.",
+        "The short version: the recipe works, and it is <b>a power tool with "
+        "no judgment</b>. An evolved attention kernel now beats Apple's "
+        "shipping implementation by <b>2.3&times;</b>, reaching 80% of the "
+        "hardware ceiling on an operation the stock stack ran at 34%. But the "
+        "same loop — same mechanics, same mutator family, same safety rails — "
         "returned <b>0.96&times;</b> when its fitness function sat on a noise "
-        "floor, a kernel worth <b>1.04&times; end-to-end</b> when it was pointed "
-        "at the wrong operation, and a shipped, verified win only after the "
-        "measurement work of Part&nbsp;1 told it exactly where to dig and how to "
-        "keep score. <b>The search executes a diagnosis. It does not produce "
-        "one.</b>",
-        "Everything below is mined from the per-candidate logs: every score, "
-        "every failure, and the parent-to-child code diff behind every jump "
-        "worth naming.")
+        "floor, and a kernel worth only <b>1.04&times; end-to-end</b> when it "
+        "was pointed at the wrong operation. The search executes a diagnosis; "
+        "it does not produce one. Everything below is mined from the "
+        "per-candidate logs: every score, every failure, and the "
+        "parent-to-child code diff behind every jump worth naming.")
     r.status(f"3 campaigns · {total_cands} candidates logged incl. every failure "
              f"and safety rejection · {len(c1) + len(c2) + len(c3)} with full "
              f"code in the evolution traces · generated "
              f"{time.strftime('%Y-%m-%d %H:%M')}")
+
+    # ---------------- where the idea comes from
+    with r.grid("g-low"):
+        with r.panel("The lineage · four systems, one recipe"):
+            r.blocks([
+                ("AlphaTensor (DeepMind, 2022)",
+                 "Reinforcement learning over tensor decompositions found "
+                 "faster matrix-multiplication algorithms — but only for "
+                 "problems small and formal enough to encode as a game."),
+                ("AlphaDev (2023)",
+                 "The same machinery aimed at assembly found branchless "
+                 "sorting routines that shipped into LLVM's libc++ — real "
+                 "code, but a search space of a few dozen instructions."),
+                ("FunSearch (2023)",
+                 "The pivotal move: replace the game encoding with a large "
+                 "language model proposing whole programs, and keep only an "
+                 "automated evaluator as the arbiter. New results in "
+                 "combinatorics from evolving Python functions."),
+                ("AlphaEvolve (2025)",
+                 "The mature form. LLM mutations over full codebases, "
+                 "population management, automated scoring at scale. Reported: "
+                 "a 48-multiplication 4×4 complex matmul (Strassen's 49 stood "
+                 "since 1969), ~0.7% of Google's fleet compute recovered, a "
+                 "23% faster matmul kernel in Gemini's own training stack."),
+            ], cls="nw")
+        with r.panel("Why kernels are the perfect prey"):
+            r.add("<p>Everything this recipe needs, GPU kernels have. "
+                  "<b>An objective, automatic score</b>: kernels are timed, not "
+                  "judged. <b>A cheap, reliable correctness oracle</b>: compare "
+                  "against a reference implementation on shapes the candidate "
+                  "has never seen. <b>A search space too gnarly for "
+                  "gradient methods and too large for humans to sweep</b>: tile "
+                  "sizes, memory layouts, thread mappings, and algorithmic "
+                  "restructurings interact in ways nobody can predict on "
+                  "undocumented silicon — which is exactly the regime where "
+                  "trying ten thousand things beats reasoning about one.</p>")
+            r.callout("The catch, and the theme of this page: the recipe "
+                      "outsources <i>proposing</i> and <i>scoring</i>, but not "
+                      "<i>choosing what to optimise</i> or <i>deciding whether "
+                      "a score can be trusted</i>. Those stayed human problems "
+                      "here, and every failure below traces to one of them.")
+
+    # ---------------- how the algorithm works, in general
+    with r.grid():
+        with r.panel("How the loop works · evolution with an LLM where random "
+                     "mutation used to be"):
+            r.add("<p>Classical genetic programming mutates programs blindly — "
+                  "flip a node in a syntax tree, hope. The modern recipe "
+                  "replaces blind mutation with a language model that has read "
+                  "every GPU programming guide ever written: it receives a "
+                  "parent program, the parent's <i>measured</i> scores per test "
+                  "shape, the error text of recent failures, and a system "
+                  "prompt carrying the project's hardware facts — then proposes "
+                  "a complete rewritten program. Selection stays classical: an "
+                  "archive keeps winners, parents are drawn from the archive, "
+                  "and losers are discarded but logged.</p>"
+                  "<p>Two structures keep the population from collapsing onto "
+                  "its first good idea. <b>MAP-Elites</b> keeps the best "
+                  "candidate <i>per region of a feature space</i> — here, "
+                  "efficiency × code complexity — so a slow-but-novel approach "
+                  "survives next to the current champion instead of being "
+                  "culled by it. <b>Islands</b> evolve three sub-populations "
+                  "with occasional migration, so lineages can develop "
+                  "differently before competing. And because most mutations "
+                  "are simply broken, <b>cascade evaluation</b> kills them "
+                  "cheaply: a small correctness smoke first, the expensive "
+                  "full measurement only for survivors.</p>")
+            r.callout("The under-appreciated channel is the <b>failure text</b>. "
+                      "A candidate that dies returns its compiler error, its "
+                      "mismatch against the reference, or its safety rejection "
+                      "— verbatim — to the mutator's next prompt. Half of what "
+                      "looks like insight in the ascent charts below is the "
+                      "loop reading its own autopsies.")
+
+    # ---------------- why openevolve
+    with r.grid("g-low"):
+        with r.panel("Why OpenEvolve underneath"):
+            r.add("<p>The controller here is <span class='mono'>OpenEvolve</span>, "
+                  "an open-source implementation of the AlphaEvolve recipe: the "
+                  "MAP-Elites database, islands, cascade evaluation, "
+                  "checkpoint/resume, and the artifact channel that feeds "
+                  "failure text back to the mutator. Three properties made it "
+                  "the right base. It is <b>model-agnostic</b> — the mutator is "
+                  "whatever command you give it, which here means the same "
+                  "flat-rate CLI the rest of the project runs on, swapped "
+                  "between model tiers with one config line. It is "
+                  "<b>inspectable</b> — when a run stopped early or scored "
+                  "oddly, the answer was in readable Python, twice found by "
+                  "reading it. And it <b>checkpoints</b>, which matters on a "
+                  "machine that this project has crashed.</p>")
+        with r.panel("What had to be built around it"):
+            r.kv([("the evaluators", "every gate in them is a scar from Part 1"),
+                  ("the safety rails", "screens, subprocess isolation, dead-man"),
+                  ("champion defense", "worst-of-3 spaced re-measurement"),
+                  ("the prompt pack", "the measured map, compressed for the mutator"),
+                  ("the seeds", "hand-written kernels that already beat stock"),
+                  ("post-run verification", "fresh-process gates, E2E quality gates")])
+            r.callout("The division of labour is honest: OpenEvolve supplies "
+                      "the evolution; everything that made the evolution "
+                      "<i>trustworthy</i> had to be supplied. The controller "
+                      "will happily evolve against a broken fitness function — "
+                      "campaign #1 proved it.")
 
     # ---------------- the loop
     with r.grid("g-low"):
@@ -454,6 +572,53 @@ def main():
                       "(<span class='mono'>ml-explore/mlx #3924, #3925</span>); "
                       "until then they ship here as a patch layer over stock "
                       "mlx-lm.")
+
+    # ---------------- closing summary
+    with r.grid():
+        with r.panel("In closing · findings, lessons, and what comes next"):
+            r.add("<p><b>Findings.</b> The AlphaEvolve recipe does transfer to "
+                  "a single laptop and a proprietary stack: an evolved fused "
+                  "attention kernel runs at 80% of this machine's measured "
+                  "compute ceiling where Apple's shipping path ran at 34%, and "
+                  "it survived every gate built to kill it — ragged holdout "
+                  "shapes, bit-determinism, fresh-process re-verification, and "
+                  "an end-to-end A/B with output-quality checks. Combined with "
+                  "a one-line tile fix found by reading MLX's dispatch source "
+                  "and the chunk-size raise the kernel's own memory savings "
+                  "unlocked, time-to-first-token on a 32k-context 35B model "
+                  "fell from 70.2 s to 35.5 s on this laptop. Both fixes are "
+                  "offered upstream. The search's genuine inventions — the "
+                  "kv-head-major dispatch order, the in-place score tile, the "
+                  "output-validated runtime autotune — are things no prompt "
+                  "asked for.</p>"
+                  "<p><b>Lessons.</b> Three campaigns, three grades of the same "
+                  "loop, and the grade tracked the measurement discipline, not "
+                  "the mutation engine. A search with a noisy fitness invents "
+                  "staircases out of nothing (campaign #1, re-verified at "
+                  "0.96×). A search pointed at the op with the biggest "
+                  "efficiency gap rather than the biggest share of time "
+                  "optimises the wrong thing beautifully (campaign #2, a real "
+                  "1.23× kernel worth 1.04× end-to-end). And even a winning "
+                  "campaign's champion is only a claim until it passes gates "
+                  "the search never saw — the bf16 incident, where a perfectly "
+                  "bound integration computed fluent garbage at speed, is the "
+                  "cleanest argument this project can offer that <i>invocation "
+                  "is not correctness and speed is not truth</i>. The evaluator "
+                  "is the product; the kernels are the receipts.</p>"
+                  "<p><b>Next.</b> The map still shows open ground. The "
+                  "gated-delta-net recurrence — now the largest single term in "
+                  "the residual at 4 s of prefill — defeats the ops-level "
+                  "formulation entirely and needs a hand-written fused kernel "
+                  "before any campaign can tune it; the project's own rule "
+                  "(no search until a seed beats the incumbent) is currently "
+                  "blocking its own next campaign, which is the rule working. "
+                  "Beyond that: fusing the launch-bound small ops that cost "
+                  "75% of decode's fixed overhead, validating portability on "
+                  "other Apple Silicon tiers, and shepherding the two upstream "
+                  "contributions. The technique transfers; the kernels are "
+                  "shape-specific and will age out. That asymmetry — durable "
+                  "method, perishable artifacts — is the reason Part 1 and "
+                  "this page lead with method.</p>")
 
     r.footer([
         "Apple M5 base · 10 GPU cores · 24 GB unified memory · MLX 0.32 / "
