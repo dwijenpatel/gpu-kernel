@@ -99,7 +99,7 @@ TEL = os.path.join(ROOT, "telemetry")
 OUT = os.path.join(ROOT, "docs", "results.html")
 
 
-C = dict(champ="#5CC8FF", held="#4ADE9C", amber="#E8B84B", bad="#F2705F",
+C = dict(champ="#f2ede2", held="#4ADE9C", amber="#E8B84B", bad="#F2705F",
          purple="#B48CFF", seed="#55677A", dim="#9c968a", line="#33322b")
 
 
@@ -374,7 +374,7 @@ def stackbar(rows, width=1100, rowh=76):
 
 CSS = """
 :root{--ink:#14140f;--panel:#1c1b15;--line:#33322b;--text:#e6e1d7;--dim:#9c968a;
---held:#4ADE9C;--champ:#5CC8FF;--amber:#E8B84B;--bad:#F2705F;--purple:#B48CFF;
+--held:#4ADE9C;--champ:#f2ede2;--amber:#E8B84B;--bad:#F2705F;--purple:#B48CFF;
 --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
 --sans:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box}
@@ -439,19 +439,19 @@ th{font:600 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:
 padding-left:10px}
 .nw{border-top:1px solid var(--line);padding:12px 0}
 .nw:first-of-type{border-top:none;padding-top:0}
-.nw .h{font:600 13px/1.4 var(--mono);color:var(--champ);margin-bottom:4px}
+.nw .h{font:600 13px/1.4 var(--mono);color:var(--amber);margin-bottom:4px}
 .nw .b{font-size:13px;color:var(--text)}
 
 .t{border-bottom:1px dotted rgba(156,150,138,.8);cursor:help;transition:color .12s,border-color .12s}
-.t:hover,.t:focus-visible{color:#f2ede2;border-bottom-color:var(--champ);outline:none}
+.t:hover,.t:focus-visible{color:#f2ede2;border-bottom-color:var(--amber);outline:none}
 text.t{border:none;text-decoration:underline dotted rgba(156,150,138,.6);text-underline-offset:3px}
 text.t:hover{fill:#f2ede2}
-#tip{position:fixed;z-index:99;max-width:340px;background:#080C12;border:1px solid var(--champ);
+#tip{position:fixed;z-index:99;max-width:340px;background:#0f0e0a;border:1px solid var(--dim);
 border-radius:4px;padding:11px 13px;font:13px/1.55 var(--sans);color:var(--text);
 box-shadow:0 10px 30px rgba(0,0,0,.75);opacity:0;visibility:hidden;transition:opacity .12s;
 pointer-events:none;text-transform:none;letter-spacing:normal}
 #tip.on{opacity:1;visibility:visible}
-#tip b{font:600 12.5px var(--mono);color:var(--champ)}
+#tip b{font:600 12.5px var(--mono);color:var(--amber)}
 .hint{font:11.5px var(--mono);color:var(--dim);margin-top:10px}
 .hint span{border-bottom:1px dotted rgba(156,150,138,.8)}
 footer{display:block;margin-top:26px;color:var(--dim);font:11.5px var(--mono);line-height:1.7}
