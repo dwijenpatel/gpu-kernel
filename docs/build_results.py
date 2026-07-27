@@ -180,8 +180,8 @@ LESSONS = [
  ("A kernel can compute nothing at all, at full speed, with no error",
   "A tile configuration outside every if-constexpr branch of a Metal helper compiles the "
   "matmul away entirely. The kernel launches, reads its inputs, and stores zeros.",
-  "The \u201ccorrupt\u201d output was exactly |0 \u2212 ref| at four sigma of the reference "
-  "\u2014 which is what all-zeros looks like after a subtraction. Gate correctness before "
+  "The \u201ccorrupt\u201d output was exactly |0 \u2212 ref| at four sigma of the reference, "
+  "which is what all-zeros looks like after a subtraction. Gate correctness before "
   "timing anything, and when output is wrong, test the null output before debugging "
   "arithmetic."),
  ("Dtype at an integration boundary is caller contract, exactly like memory layout",
@@ -382,7 +382,7 @@ def build():
       '<i>slower in absolute time</i> than hd=256 (311µs vs 190µs at L=4k) while moving '
       '25% fewer bytes. Reproducible at σ=0.17%. <b>Confirmed by reading MLX’s dispatch '
       'source after publication</b>: the fused kernels are compiled for a short list of '
-      'head dimensions and everything else silently falls back — hd=192 has no fused '
+      'head dimensions and everything else silently falls back: hd=192 has no fused '
       'path at all. hd=192 ships in real Gemma and DeepSeek configs.</div></div>')
     pk = ["M512_L4096", "M512_L32768", "M2048_L4096", "M2048_L32768"]
     A('<div class="panel"><h2>Prefill attention · % of fp16 NA ceiling · never audited '
@@ -540,25 +540,25 @@ def build_tail(A, d):
       'the largest single revision to the map.</b> Those 90–97% readings are decode. At '
       'prefill, the routed-expert kernel re-runs its entire inner loop once per distinct '
       'expert inside a fixed 64-row tile, so useful arithmetic is ≈ min(1, R/64) where '
-      'R&nbsp;=&nbsp;chunk&nbsp;×&nbsp;top-k&nbsp;/&nbsp;experts — a <b>caller-side</b> '
+      'R&nbsp;=&nbsp;chunk&nbsp;×&nbsp;top-k&nbsp;/&nbsp;experts, a <b>caller-side</b> '
       'parameter. A 256-expert top-8 model prefilling 512-token chunks presents R=16 and '
       'runs at <b>21%</b>. Measured 5%→87% across R, and the law predicts it to within '
       '0.02 everywhere. The control that makes it causal: identical runs aligned to the '
-      'tile boundary vs shifted by half a tile — same arithmetic, same bytes — measure '
+      'tile boundary vs shifted by half a tile, same arithmetic and same bytes, measure '
       '11.94 vs 6.85 TF. Only tile phase differs. Fix (BM=32 dispatch keyed on R) '
       'measured 1.3–1.45× at kernel level, 1.066× end-to-end, and is offered upstream '
       'as <a href="https://github.com/ml-explore/mlx/issues/3925" rel="noopener" class="mono">ml-explore/mlx#3925</a>.</p>')
     A('<p><b>The hd=256 prefill pothole has since been fixed locally</b>: a fused '
       'flash kernel on the Neural Accelerators, found by the evolutionary search seeded '
-      'from a hand-written kernel, runs at <b>80% of the ceiling</b> — 2.3× the fallback '
+      'from a hand-written kernel, runs at <b>80% of the ceiling</b>: 2.3× the fallback '
       'this page measured at 34%. With it integrated (quality-gated against garbage '
       'output) and the chunk size it unblocks, the 35B hybrid’s time-to-first-token at '
       '32k went <b>70.2 s → 35.5 s</b> across the week, every factor a same-day paired '
-      'measurement. That story — what the search found, what it cost, what analysis '
-      'did versus what search did — is Part 2.</p>')
+      'measurement. That story is Part 2: what the search found, what it cost, and '
+      'what analysis did versus what the search did.</p>')
     A('<p><b>The last unexplained seconds now have names.</b> The time-to-first-token '
       'budget closes at 94%: the largest remaining term is the gated-delta-net '
-      'recurrence (4.05 s), a kernel that is <i>latency</i>-bound — 1024 sequential '
+      'recurrence (4.05 s), a kernel that is <i>latency</i>-bound: 1024 sequential '
       'dependent steps per thread, running at 3% of both the compute and bandwidth '
       'ceilings simultaneously. No amount of tuning fixes a formulation; that one '
       'needs the chunked delta-rule algorithm, and it is open.</p>')

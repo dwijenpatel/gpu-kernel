@@ -27,9 +27,9 @@ OUT = os.path.join(ROOT, "docs", "evolution.html")
 from report_kit import Report, C, ascent, hbars  # noqa: E402
 
 GLOSS = {
-    "evolutionary search": "Keep a population of candidate programs; repeatedly pick one, ask a mutator to improve it, score the result, and keep what wins. No gradient, no proof — just selection pressure applied to code.",
+    "evolutionary search": "Keep a population of candidate programs; repeatedly pick one, ask a mutator to improve it, score the result, and keep what wins. No gradient and no proof: selection pressure applied to code.",
     "mutator": "The component that proposes the next candidate. Here it is a large language model given the current program, its measured scores, and a system prompt carrying everything the project has learned about the hardware.",
-    "seed": "The program the search starts from. The project's rule: no campaign launches until a hand-written seed already beats the shipping implementation — the search tunes winners, it does not find them.",
+    "seed": "The program the search starts from. The project's rule: no campaign launches until a hand-written seed already beats the shipping implementation. The search tunes winners; it does not find them.",
     "fitness function": "The score a candidate is bred for. Everything the search cannot see in the fitness, it will happily sacrifice; everything wrong in the fitness, it will faithfully optimise.",
     "winner's curse": "Run enough noisy measurements and the best score is the luckiest one, not the best program. The defence is independent re-measurement with promotion gated above the noise.",
     "holdout": "A test shape the search never sees, checked only at scoring time. A candidate that special-cases the visible shapes fails the ragged ones.",
@@ -38,7 +38,7 @@ GLOSS = {
     "register spill": "When a kernel needs more registers than the hardware has, values overflow to memory and every access becomes a load. Throughput typically halves or worse.",
     "threadgroup memory": "Fast on-chip scratch shared by one threadgroup, 32 KB per group here. Tile sizes are bought with it; occupancy is what the spending costs.",
     "split-K": "Partition a long reduction across independent workers, then merge partial results in a small second pass. Buys parallelism on the dimension that is otherwise sequential.",
-    "cold shot": "Asking the mutator for an improvement with no iteration history — one prompt, one answer. A baseline for what search adds over a single strong guess.",
+    "cold shot": "Asking the mutator for an improvement with no iteration history: one prompt, one answer. A baseline for what search adds over a single strong guess.",
     "MAP-Elites": "A population structure that keeps the best candidate per region of a feature space (here: efficiency x code complexity), preserving diverse approaches instead of one lineage.",
     "cascade evaluation": "Score candidates in stages: a cheap correctness smoke first, the expensive full evaluation only for survivors. Most mutations die in the cheap stage, which is what makes hundreds of candidates affordable.",
     "islands": "Sub-populations that evolve mostly in isolation with occasional migration between them. Prevents one early good idea from taking over the whole gene pool before alternatives are explored.",
@@ -145,10 +145,10 @@ def main():
     # ---------------- lede
     r.lede(
         "In 2025, DeepMind's AlphaEvolve made a specific recipe famous: wrap a "
-        "large language model in an evolutionary loop — propose a code change, "
-        "score it with an automated evaluator, keep what wins, mutate what was "
-        "kept — and point it at problems where a better program is worth real "
-        "money. The reported results ran from a new 4×4 complex matrix "
+        "large language model in an evolutionary loop and point it at problems "
+        "where a better program is worth real money. The loop is simple: "
+        "propose a code change, score it with an automated evaluator, keep "
+        "what wins, mutate what was kept. The reported results ran from a new 4×4 complex matrix "
         "multiplication algorithm (48 multiplications, the first improvement "
         "on Strassen's 49 in that setting since 1969) to a ~0.7% recovery of "
         "Google's fleet compute and a 23% faster matmul kernel inside "
@@ -160,7 +160,7 @@ def main():
         "inference stack</b>, on silicon whose instruction set nobody outside "
         "Apple can read? <a href='results.html'>Part 1</a> built the "
         "prerequisite: a measured map of where MLX leaves performance on the "
-        "table — which operations, at which shapes, against ceilings my "
+        "table: which operations, at which shapes, against ceilings my "
         "machine actually sustains rather than the ones on the spec sheet. "
         "This page is what happened when an evolutionary search was pointed "
         "at that map, three times.",
@@ -168,8 +168,8 @@ def main():
         "no judgment</b>. An evolved attention kernel now beats Apple's "
         "shipping implementation by <b>2.3&times;</b>, reaching 80% of the "
         "hardware ceiling on an operation the stock stack ran at 34%. But the "
-        "same loop — same mechanics, same mutator family, same safety rails — "
-        "returned <b>0.96&times;</b> when its fitness function sat on a noise "
+        "same loop, with the same mechanics, the same mutator family, and the "
+        "same safety rails, returned <b>0.96&times;</b> when its fitness function sat on a noise "
         "floor, and a kernel worth only <b>1.04&times; end-to-end</b> when it "
         "was pointed at the wrong operation. The search executes a diagnosis; "
         "it does not produce one. Everything below is mined from the "
@@ -186,11 +186,11 @@ def main():
             r.blocks([
                 ("AlphaTensor (DeepMind, 2022)",
                  "Reinforcement learning over tensor decompositions found "
-                 "faster matrix-multiplication algorithms — but only for "
+                 "faster matrix-multiplication algorithms, but only for "
                  "problems small and formal enough to encode as a game."),
                 ("AlphaDev (2023)",
                  "The same machinery aimed at assembly found branchless "
-                 "sorting routines that shipped into LLVM's libc++ — real "
+                 "sorting routines that shipped into LLVM's libc++: real "
                  "code, but a search space of a few dozen instructions."),
                 ("FunSearch (2023)",
                  "The pivotal move: replace the game encoding with a large "
@@ -213,7 +213,7 @@ def main():
                   "gradient methods and too large for humans to sweep</b>: tile "
                   "sizes, memory layouts, thread mappings, and algorithmic "
                   "restructurings interact in ways nobody can predict on "
-                  "undocumented silicon — which is exactly the regime where "
+                  "undocumented silicon. That is exactly the regime where "
                   "trying ten thousand things beats reasoning about one.</p>")
             r.callout("The catch, and the theme of this page: the recipe "
                       "outsources <i>proposing</i> and <i>scoring</i>, but not "
@@ -225,20 +225,20 @@ def main():
     with r.grid():
         with r.panel("How the loop works · evolution with an LLM where random "
                      "mutation used to be"):
-            r.add("<p>Classical genetic programming mutates programs blindly — "
-                  "flip a node in a syntax tree, hope. The modern recipe "
+            r.add("<p>Classical genetic programming mutates programs blindly: "
+                  "flip a node in a syntax tree and hope. The modern recipe "
                   "replaces blind mutation with a language model that has read "
                   "every GPU programming guide ever written: it receives a "
                   "parent program, the parent's <i>measured</i> scores per test "
                   "shape, the error text of recent failures, and a system "
-                  "prompt carrying the project's hardware facts — then proposes "
+                  "prompt carrying the project's hardware facts, then proposes "
                   "a complete rewritten program. Selection stays classical: an "
                   "archive keeps winners, parents are drawn from the archive, "
                   "and losers are discarded but logged.</p>"
                   "<p>Two structures keep the population from collapsing onto "
                   "its first good idea. <b>MAP-Elites</b> keeps the best "
-                  "candidate <i>per region of a feature space</i> — here, "
-                  "efficiency × code complexity — so a slow-but-novel approach "
+                  "candidate <i>per region of a feature space</i> (here, "
+                  "efficiency × code complexity), so a slow-but-novel approach "
                   "survives next to the current champion instead of being "
                   "culled by it. <b>Islands</b> evolve three sub-populations "
                   "with occasional migration, so lineages can develop "
@@ -249,7 +249,7 @@ def main():
             r.callout("The under-appreciated channel is the <b>failure text</b>. "
                       "A candidate that dies returns its compiler error, its "
                       "mismatch against the reference, or its safety rejection "
-                      "— verbatim — to the mutator's next prompt. Half of what "
+                      ", verbatim, to the mutator's next prompt. Half of what "
                       "looks like insight in the ascent charts below is the "
                       "loop reading its own autopsies.")
 
@@ -261,11 +261,11 @@ def main():
                   "MAP-Elites database, islands, cascade evaluation, "
                   "checkpoint/resume, and the artifact channel that feeds "
                   "failure text back to the mutator. Three properties made it "
-                  "the right base. It is <b>model-agnostic</b> — the mutator is "
+                  "the right base. It is <b>model-agnostic</b>: the mutator is "
                   "whatever command you give it, which here means the same "
                   "flat-rate CLI the rest of the project runs on, swapped "
                   "between model tiers with one config line. It is "
-                  "<b>inspectable</b> — when a run stopped early or scored "
+                  "<b>inspectable</b>: when a run stopped early or scored "
                   "oddly, the answer was in readable Python, twice found by "
                   "reading it. And it <b>checkpoints</b>, which matters on a "
                   "machine that this project has crashed.</p>")
@@ -279,8 +279,8 @@ def main():
             r.callout("The division of labour is honest: OpenEvolve supplies "
                       "the evolution; everything that made the evolution "
                       "<i>trustworthy</i> had to be supplied. The controller "
-                      "will happily evolve against a broken fitness function — "
-                      "campaign #1 proved it.")
+                      "will happily evolve against a broken fitness function. "
+                      "Campaign #1 proved it.")
 
     # ---------------- the loop
     with r.grid("g-low"):
@@ -290,8 +290,8 @@ def main():
                   "archive, hand the mutator the program, its measured scores "
                   "per shape, and the failure text of anything that just died; "
                   "get back a complete rewritten program; score it. Correctness "
-                  "runs first — an fp32 reference, ragged holdout shapes, both "
-                  "mask modes, bit-determinism across calls — and a candidate "
+                  "runs first: an fp32 reference, ragged holdout shapes, both "
+                  "mask modes, and bit-determinism across calls. A candidate "
                   "that fails any of it scores zero with the reason fed back to "
                   "the mutator. Speed is measured paired against the shipping "
                   "kernel, and anything beating the best-so-far faces the "
@@ -322,8 +322,8 @@ def main():
             r.add("<p>The first target was chosen the intuitive way, which is "
                   "the cautionary part: the mixture-of-experts feed-forward "
                   "block moves the most bytes per decoded token, and the "
-                  "project's first audit — single-call timing, the only kind "
-                  "that existed yet — showed it well short of the bandwidth "
+                  "project's first audit (single-call timing, the only kind "
+                  "that existed yet) showed it well short of the bandwidth "
                   "roofline. Big op, apparent headroom, obvious campaign. Both "
                   "premises were wrong: the headroom was an artifact of timing "
                   "operations in isolation, and the op was actually running at "
@@ -333,7 +333,7 @@ def main():
                   ("mutator", "claude-sonnet-5, xhigh reasoning"),
                   ("population", "80 · 3 islands · MAP-Elites archive"),
                   ("fitness", "speedup vs stock, single-call timing (v1-era)"),
-                  ("promotion", "best score wins — no noise gate yet"),
+                  ("promotion", "best score wins; no noise gate yet"),
                   ("safety screen", "no unbounded loops, no barriers")])
     with r.grid():
         with r.panel("Campaign #1 · MoE FFN · the staircase that was not there"):
@@ -347,16 +347,16 @@ def main():
             r.callout(f"Six “new bests,” 0.995 to {best1:.3f}, every step 0.5–1% "
                       "on a fitness whose paired noise ran ±3–5%. The staircase "
                       "climbs, the code churns, and none of it is real: the "
-                      "champion re-measured at <b>0.96&times;</b> — worse than "
+                      "champion re-measured at <b>0.96&times;</b>, worse than "
                       "its seed. This is the winner's curse drawn from its own "
                       "telemetry.", "bad")
 
     with r.grid("g-low"):
         with r.panel("What #1 taught, and why #2 targeted decode attention"):
             r.add("<p>Campaign #1 forced the two reforms every later run "
-                  "stands on. <b>Timing moved to dependent chains</b> — each "
+                  "stands on. <b>Timing moved to dependent chains</b>: each "
                   "sample a strip of 64 chained calls, the way generation "
-                  "actually executes — which collapsed the phantom headroom "
+                  "actually executes. That collapsed the phantom headroom "
                   "and re-drew the whole opportunity map. And <b>promotion "
                   "grew a noise gate</b>: a would-be champion must beat the "
                   "incumbent by more than max(2σ, 1%), then survive three "
@@ -384,13 +384,13 @@ def main():
                  "a small second dispatch merges partitions."),
                 (40, 1.065, "iter 40 · deletions win",
                  "Removed hand-written half2 vectorised loads and a "
-                 "shuffle-butterfly reduction — both carried in from earlier "
-                 "candidates, both measured losses. Plain scalar loads and an "
+                 "shuffle-butterfly reduction, both carried in from earlier "
+                 "candidates and both measured losses. Plain scalar loads and an "
                  "L-adaptive partition count. The compiler schedules simple "
                  "code better than manual cleverness."),
                 (79, 1.117, "iter 79 · register budget",
                  "At hd=256, all 8 query heads in one simdgroup needs 128 "
-                 "accumulator floats per lane — spill, collapse. Heads split "
+                 "accumulator floats per lane: spill, then collapse. Heads split "
                  "across simdgroups under an explicit per-lane register cap."),
                 (86, 1.125, "iter 86 · hybrid dispatch",
                  "Kernel variant picked per head-width at call time: a "
@@ -405,13 +405,13 @@ def main():
             r.callout("Half the ascent is <b>subtraction</b>: the jump at 40 "
                       "deleted failed cleverness on the recorded reasoning "
                       "that it had measured as a loss. The jumps at 79 and 86 "
-                      "found the real structure — an explicit register budget, "
+                      "found the real structure: an explicit register budget, "
                       "then per-shape dispatch.")
 
     with r.grid("g-low"):
         with r.panel("What #2 taught, and why #3 targeted prefill attention"):
-            r.add("<p>Campaign #2 produced a genuine kernel — 1.23×, "
-                  "re-verified — and the project's most expensive pricing "
+            r.add("<p>Campaign #2 produced a genuine kernel, 1.23× re-verified, "
+                  "and the project's most expensive pricing "
                   "lesson: end-to-end it was worth <b>1.04×</b>, because "
                   "decode attention's roofline gap was large but its share of "
                   "time was not. The value model built in response multiplies "
@@ -422,7 +422,7 @@ def main():
                   "landed before launch: a control experiment separating the "
                   "kernel deficit from the mask path, and a hand-written seed "
                   "proving a fused Neural-Accelerator kernel could beat the "
-                  "fallback at all — 1.31×, after a first attempt on the "
+                  "fallback at all: 1.31×, after a first attempt on the "
                   "wrong silicon lost at 0.37×.</p>")
         with r.panel("Configuration · campaign #3"):
             r.kv([("target op", "prefill attention hd=256, causal, 3 shapes"),
@@ -454,7 +454,7 @@ def main():
                  "parked score tiles in registers collapsed to 40% of peak "
                  "from register spill. The survivor re-reads scores from "
                  "threadgroup memory and wraps risky layouts in "
-                 "output-validated runtime selection — the autotune is born "
+                 "output-validated runtime selection. The autotune is born "
                  "as a defence mechanism."),
                 (15, 2.110, "iter 15 · kv-head-major",
                  "Dispatch grid reordered so the query-head replicas of one "
@@ -468,7 +468,7 @@ def main():
                      note=f"{n3} candidates logged incl. {f3} zero-scored; "
                           "champion re-verified twice in fresh processes")
             r.callout("Fifteen iterations, four mechanisms, every one an "
-                      "occupancy trade — the search discovered "
+                      "occupancy trade. The search discovered "
                       "occupancy-versus-memory as <i>the</i> axis of this "
                       "kernel and then built machinery to navigate it per "
                       "shape.")
@@ -488,8 +488,8 @@ def main():
                  "the measurement and discarded the idea."),
                 ("A register budget, made explicit (c2, iterations 79–86)",
                  "At hd=256, putting all 8 query heads of a KV group in one "
-                 "simdgroup needs 128 accumulator floats per lane — register "
-                 "spill, collapse to 0.24×. The fix splits heads across "
+                 "simdgroup needs 128 accumulator floats per lane: register "
+                 "spill and a collapse to 0.24×. The fix splits heads across "
                  "simdgroups under an explicit per-lane register cap, then "
                  "picks the kernel variant per head-width.",
                  "This is the shipped champion's structure, and the register "
@@ -502,7 +502,7 @@ def main():
                  "The single largest jump in any campaign: 1.51 → 1.88."),
                 ("A regression kept as a lesson (c3, iteration 10)",
                  "A fast-looking variant parked score tiles in registers and "
-                 "halved throughput — spill again, this time diagnosed in the "
+                 "halved throughput: spill again, this time diagnosed in the "
                  "candidate's own docstring. The successor re-read scores from "
                  "threadgroup memory, restored the fp32 layout as the proven "
                  "default, and wrapped the risky layouts in output-validated "
@@ -521,7 +521,7 @@ def main():
     with r.grid("g-low"):
         with r.panel("What analysis provided · in the prompt, before any search"):
             r.kv([("the target itself",
-                   "hd=256 prefill at 34% of ceiling — from the op audit"),
+                   "hd=256 prefill at 34% of ceiling, from the op audit"),
                   ("the silicon constraint",
                    "matmuls must run on the Neural Accelerators"),
                   ("the 0.37× trap",
@@ -560,9 +560,9 @@ def main():
                      "score (seed = 1.312)"],
                     [[h["tag"].replace("_", " "), f"{h['wall_s'] / 60:.0f}",
                       f"{(h.get('out_tokens') or 0) / 1000:.0f}k",
-                      f"<b>{h.get('combined') if h.get('combined') is not None else '—'}</b>"]
+                      f"<b>{h.get('combined') if h.get('combined') is not None else 'n/a'}</b>"]
                      for h in h2h])
-            r.callout("Both Opus cold shots beat the seed substantially — and "
+            r.callout("Both Opus cold shots beat the seed substantially, and "
                       "beat the best result Sonnet reached <i>with three rounds "
                       "of measured feedback</i> (1.392). Both also fixed a "
                       "deficit that carried no score reward at all. Under a "
@@ -573,7 +573,7 @@ def main():
                       "finished in 80 minutes and 15 iterations; the decode "
                       "campaign a day earlier took 129.")
             if son2 and op3:
-                r.note(f"across full campaigns — Sonnet (c2): median "
+                r.note(f"full-campaign medians: Sonnet (c2) "
                        f"{son2['wall_med']:.1f} min and {son2['tok_med']:.0f}k "
                        f"output tokens per call over {son2['n']} calls · Opus "
                        f"(c3): median {op3['wall_med']:.1f} min and "
@@ -601,8 +601,8 @@ def main():
                  "The first integrated A/B ran a full arm on garbage: the "
                  "model's activations are bf16, the kernel was fp16, and its "
                  "pointer casts reinterpreted the bits. 640 verified "
-                 "invocations, fluent-rate nonsense output, timed as if real — "
-                 "it read as a 2.1× slowdown and could as easily have read as "
+                 "invocations, fluent-rate nonsense output, timed as if real. "
+                 "It read as a 2.1× slowdown and could as easily have read as "
                  "a win.",
                  "The gate: greedy decoding on identical prompts, prefix "
                  "agreement between arms. With it, and a cast at the boundary, "
@@ -618,12 +618,12 @@ def main():
                   if stock_e and pf_e else "")),
                 ("5 · Look for what the win unlocks",
                  "The champion never materialises the fallback's score matrix, "
-                 "so its memory peak is lower — which un-blocked the larger "
+                 "so its memory peak is lower, which un-blocked the larger "
                  "prefill chunk a previous session had proven fatal, which in "
                  "turn tripled the routed-expert kernel's efficiency at its "
                  "real workload.",
                  "A kernel-level score cannot see system-level wins. Only the "
-                 "end-to-end test surfaces them — and here the side effect was "
+                 "end-to-end test surfaces them, and here the side effect was "
                  "worth more than the kernel."),
             ], cls="le", two_col=True)
 
@@ -648,7 +648,7 @@ def main():
                    "cross-day comparisons drift by up to 11%.")
             r.callout(f"<b>{wf[0][1]:.1f} s → {wf[-1][1]:.1f} s.</b> The "
                       "evolved kernel's own step is the 1.13×, but its side "
-                      "effect — freeing the memory that pinned the chunk size — "
+                      "effect, freeing the memory that pinned the chunk size, "
                       "bought the largest single step on the chart. The kernel "
                       "and the tile fix are both offered upstream "
                       "(<a href='https://github.com/ml-explore/mlx/pull/3924' rel='noopener' class='mono'>mlx#3924</a>, <a href='https://github.com/ml-explore/mlx/issues/3925' rel='noopener' class='mono'>mlx#3925</a>); "
@@ -662,16 +662,16 @@ def main():
                   "a single laptop and a proprietary stack: an evolved fused "
                   "attention kernel runs at 80% of my machine's measured "
                   "compute ceiling where Apple's shipping path ran at 34%, and "
-                  "it survived every gate built to kill it — ragged holdout "
+                  "it survived every gate built to kill it: ragged holdout "
                   "shapes, bit-determinism, fresh-process re-verification, and "
                   "an end-to-end A/B with output-quality checks. Combined with "
                   "a one-line tile fix found by reading MLX's dispatch source "
                   "and the chunk-size raise the kernel's own memory savings "
                   "unlocked, time-to-first-token on a 32k-context 35B model "
                   "fell from 70.2 s to 35.5 s on my laptop. Both fixes are "
-                  "offered upstream. The search's genuine inventions — the "
+                  "offered upstream. The search's genuine inventions (the "
                   "kv-head-major dispatch order, the in-place score tile, the "
-                  "output-validated runtime autotune — are things no prompt "
+                  "output-validated runtime autotune) are things no prompt "
                   "asked for.</p>"
                   "<p><b>Lessons.</b> Three campaigns, three grades of the same "
                   "loop, and the grade tracked the measurement discipline, not "
@@ -682,7 +682,7 @@ def main():
                   "optimises the wrong thing beautifully (campaign #2, a real "
                   "1.23× kernel worth 1.04× end-to-end). And even a winning "
                   "campaign's champion is only a claim until it passes gates "
-                  "the search never saw — the bf16 incident, where a perfectly "
+                  "the search never saw. The bf16 incident, where a perfectly "
                   "bound integration computed fluent garbage at speed, is the "
                   "cleanest argument this project can offer that <i>invocation "
                   "is not correctness and speed is not truth</i>. The evaluator "
@@ -691,36 +691,36 @@ def main():
                   "into two different problems. <b>Sustained generation is "
                   "nearly done</b>: the decode step already runs at 91% of "
                   "my machine's measured memory bandwidth, so no kernel "
-                  "rewrite can buy more than single digits — the one real "
+                  "rewrite can buy more than single digits. The one real "
                   "lever left is fusing the dozens of launch-bound micro-ops "
                   "(norms, rotary, routing) whose cost is being separate "
                   "kernels at all, worth perhaps 7%. <b>Time-to-first-token "
                   "still has real ground</b>: of the 35.5 s, the matrix "
                   "multiplies are saturated and attention now sits at 80% of "
-                  "ceiling, but the gated-delta-net recurrence — the "
-                  "linear-attention layers' state update — runs at 3% of "
+                  "ceiling, but the gated-delta-net recurrence, the "
+                  "linear-attention layers' state update, runs at 3% of "
                   "<i>both</i> ceilings at once, because its shipping kernel "
                   "is a long chain of sequential dependent steps: a "
                   "formulation problem, not a tuning problem. The chunked "
                   "delta-rule algorithm from the linear-attention literature "
                   "is the known fix, and early attempts confirmed it must be "
-                  "a hand-written fused kernel — every ops-level expression "
+                  "a hand-written fused kernel: every ops-level expression "
                   "loses to the incumbent before any search could tune it. "
                   "That kernel is the next seed, worth ~3 s; a small fused "
                   "output-norm is worth ~1.5 s more; together they point at "
-                  "roughly 30 s — and hybrid architectures like this one are "
+                  "roughly 30 s. Hybrid architectures like this one are "
                   "the direction the field is moving, so the kernel outlives "
                   "the model that motivated it. Beyond my desk: shepherding "
-                  "the two upstream contributions — <a "
+                  "the two upstream contributions: <a "
                   "href='https://github.com/ml-explore/mlx/pull/3924' "
                   "rel='noopener'>mlx#3924</a>, a static_assert closing the "
                   "silent no-op that returns zeros at full speed, and <a "
                   "href='https://github.com/ml-explore/mlx/issues/3925' "
                   "rel='noopener'>mlx#3925</a>, the routed-expert tile fix "
-                  "with its measurements — and validating portability on "
+                  "with its measurements. Also on the list: validating portability on "
                   "other Apple Silicon tiers. The technique transfers; "
                   "the kernels are shape-specific and will age out. That "
-                  "asymmetry — durable method, perishable artifacts — is the "
+                  "asymmetry is the "
                   "reason Part 1 and this page lead with method.</p>")
 
     r.footer([
@@ -732,8 +732,8 @@ def main():
         "Raw data: <span class='mono'>telemetry/evolve.jsonl · "
         "evolve_trace_{moe_ffn,sdpa,prefill_attn}.jsonl · evolve_llm.jsonl · "
         "h2h_mutator.json · e2e_ab.jsonl · sustained.jsonl</span>",
-        "Reproduce: <span class='mono'>python docs/build_evolution.py</span> — "
-        "every figure regenerates from those files; the one exception (c1's "
+        "Reproduce: <span class='mono'>python docs/build_evolution.py</span>. "
+        "Every figure regenerates from those files; the one exception (c1's "
         "re-verification ✕) is labelled where it appears."])
     print(r.write(OUT))
 
