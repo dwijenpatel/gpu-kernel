@@ -94,12 +94,21 @@ prompt:
       (holdouts include T=33).
 
     TOOLBOX, verified on this machine the hard way:
-    - Pure MLX ops are a legitimate first implementation: mx.matmul on
-      bf16/fp32 runs on the Neural Accelerators via MLX's own kernels at
-      85-97% of ceiling. A correct ops-level chunked version should
-      already beat 3%-of-ceiling sequential by a wide margin. Fusing
-      into mx.fast.metal_kernel with mpp::tensor_ops matmul2d is the
-      second step, only if dispatch overhead of the ops version shows.
+    - Pure MLX ops are a legitimate first implementation but MEASURE
+      differently than you might assume (all measured on this machine):
+      mx.matmul at these sizes reaches ~7.3 TFLOPS in bf16 and ~5.0 in
+      fp32 (not the 15.4 peak — that needs large fp16/bf16 GEMMs), and
+      BATCHED matmuls over many small (64x64-ish) problems run far
+      below even that. A known-correct ops-level version of this exact
+      algorithm measured 0.33x BECAUSE of this: its triangular solve
+      was a Python block-loop of ~24 tiny dispatches costing 6.7 of
+      15.9 ms. Structure for FEW, LARGE dispatches: full-width Neumann
+      inversion via repeated squaring beats blockwise forward
+      substitution at ops level; merging batch dims into GEMM rows
+      beats 5-D batched matmuls; mx.compile the chunk pipeline. The
+      likely winning endgame is a fused mx.fast.metal_kernel with
+      mpp::tensor_ops matmul2d doing solve+maps+outputs per chunk in
+      one dispatch.
     - Metal 4 tensor-ops API facts (if you write a kernel): matmul2d
       OVERWRITES its destination; accumulate via cooperative tensors in
       registers; threadgroup budget 32 KB; every threadgroup_barrier
