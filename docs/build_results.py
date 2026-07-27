@@ -380,9 +380,10 @@ def build():
     A('<div class="callout warn small"><b>hd=192 is not interpolation.</b> It runs at '
       '33% at both context lengths while its neighbours reach 63–84%, and it is '
       '<i>slower in absolute time</i> than hd=256 (311µs vs 190µs at L=4k) while moving '
-      '25% fewer bytes. Reproducible at σ=0.17%. Almost certainly a missing entry in '
-      'MLX’s specialised head-dim dispatch table. hd=192 ships in real Gemma and DeepSeek '
-      'configs.</div></div>')
+      '25% fewer bytes. Reproducible at σ=0.17%. <b>Confirmed by reading MLX’s dispatch '
+      'source after publication</b>: the fused kernels are compiled for a short list of '
+      'head dimensions and everything else silently falls back — hd=192 has no fused '
+      'path at all. hd=192 ships in real Gemma and DeepSeek configs.</div></div>')
     pk = ["M512_L4096", "M512_L32768", "M2048_L4096", "M2048_L32768"]
     A('<div class="panel"><h2>Prefill attention · % of fp16 NA ceiling · never audited '
       'before v3</h2>')
