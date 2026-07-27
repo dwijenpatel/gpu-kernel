@@ -9,7 +9,7 @@ Regenerate after any new audit or campaign:
 Charts follow the project's house palette (shared with the
 evolve-db-estimator page). Categorical hues were checked with the
 dataviz validator: CVD separation, normal-vision floor, chroma and
-contrast all pass against the #121A24 surface; the "lightness band"
+contrast all pass against the #1c1b15 surface; the "lightness band"
 check fails only because this palette is deliberately bright against a
 near-black surface. Every series is direct-labelled regardless, so
 identity never rests on colour alone.

@@ -100,7 +100,7 @@ OUT = os.path.join(ROOT, "docs", "results.html")
 
 
 C = dict(champ="#5CC8FF", held="#4ADE9C", amber="#E8B84B", bad="#F2705F",
-         purple="#B48CFF", seed="#55677A", dim="#7C8FA0", line="#22303F")
+         purple="#B48CFF", seed="#55677A", dim="#9c968a", line="#33322b")
 
 
 # --------------------------------------------------------------- terminology
@@ -293,7 +293,7 @@ def linechart(series, xs, width=540, height=300, ymax=100, xlab="", ylab=""):
                  f'stroke-width="2"/>')
         for i, v in enumerate(ys):
             p.append(f'<circle cx="{sx(i):.1f}" cy="{sy(v):.1f}" r="4" fill="{col}" '
-                     f'stroke="#121A24" stroke-width="2"><title>{esc(name)} '
+                     f'stroke="#1c1b15" stroke-width="2"><title>{esc(name)} '
                      f'{esc(xs[i])}: {v:.1f}%</title></circle>')
         p.append(f'<text x="{width-r+8}" y="{sy(ys[-1])+4:.1f}" class="endlab" '
                  f'fill="{col}">{esc(name)}</text>')
@@ -353,7 +353,7 @@ def stackbar(rows, width=1100, rowh=76):
         clsp = "rowlab t" if dp else "rowlab"
         exp_ = f' tabindex="0" data-def="{dp}"' if dp else ""
         p.append(f'<text x="{x0}" y="{y-6}" class="{clsp}"{exp_}>{esc(phase)}</text>')
-        p.append(f'<text x="{x1+12}" y="{y+21}" class="vlabm" fill="#EAF2F9">{esc(total)}</text>')
+        p.append(f'<text x="{x1+12}" y="{y+21}" class="vlabm" fill="#f2ede2">{esc(total)}</text>')
         cx = x0
         for lab, v, col in segs:
             w = (x1 - x0) * v / tot
@@ -373,7 +373,7 @@ def stackbar(rows, width=1100, rowh=76):
 
 
 CSS = """
-:root{--ink:#0B1017;--panel:#121A24;--line:#22303F;--text:#C9D6E2;--dim:#7C8FA0;
+:root{--ink:#14140f;--panel:#1c1b15;--line:#33322b;--text:#e6e1d7;--dim:#9c968a;
 --held:#4ADE9C;--champ:#5CC8FF;--amber:#E8B84B;--bad:#F2705F;--purple:#B48CFF;
 --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
 --sans:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
@@ -381,7 +381,7 @@ CSS = """
 body{margin:0;background:var(--ink);color:var(--text);font:15px/1.55 var(--sans)}
 .wrap{max-width:1160px;margin:0 auto;padding:34px 22px 80px}
 .eyebrow{font:600 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
-h1{font:700 30px/1.15 var(--mono);letter-spacing:-.02em;margin:12px 0 0;color:#EAF2F9;text-wrap:balance}
+h1{font:700 30px/1.15 var(--mono);letter-spacing:-.02em;margin:12px 0 0;color:#f2ede2;text-wrap:balance}
 /* Full-bleed lede in two columns. CSS multi-column rather than a grid: with three
    paragraphs a 2-up grid leaves a ragged hole in the second row, whereas multicol
    reflows the text and balances the two column heights automatically. */
@@ -409,14 +409,14 @@ line.grid{stroke:var(--line);stroke-width:1}
 .vlabm{font:700 11px var(--mono)}
 .barnote{fill:var(--dim);font:10px var(--mono)}
 .barlab{font:600 10px var(--mono)}
-.segl{fill:#0B1017;font:700 11px var(--mono)}
-.ironlaw{font:13px/1.7 var(--mono);color:#EAF2F9;background:rgba(92,200,255,.07);border-left:3px solid var(--champ);padding:12px 16px;margin:14px 0 0}
+.segl{fill:#14140f;font:700 11px var(--mono)}
+.ironlaw{font:13px/1.7 var(--mono);color:#f2ede2;background:rgba(92,200,255,.07);border-left:3px solid var(--champ);padding:12px 16px;margin:14px 0 0}
 .ironlaw i{color:var(--dim);font-style:normal;font-size:12px;display:block;margin-top:7px}
 .endlab{font:600 11px var(--mono)}
 .legend{display:flex;gap:16px;font:11px var(--mono);color:var(--dim);margin-top:10px;flex-wrap:wrap}
 .sw{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px;border-radius:2px}
 .kv{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:7px 0;font-size:13px}
-.kv span{color:var(--dim)}.kv b{font:600 13px var(--mono);color:#EAF2F9}
+.kv span{color:var(--dim)}.kv b{font:600 13px var(--mono);color:#f2ede2}
 table{width:100%;border-collapse:collapse;font-size:13px}
 td,th{padding:8px 8px 8px 0;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}
 th{font:600 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
@@ -429,7 +429,7 @@ th{font:600 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:
 .callout.warn{border-left-color:var(--amber);background:rgba(232,184,75,.05)}
 .callout.bad{border-left-color:var(--bad);background:rgba(242,112,95,.05)}
 .ctx p{margin:0 0 10px;max-width:64ch;font-size:14px}.ctx p:last-child{margin-bottom:0}
-.ctx b{color:#EAF2F9}
+.ctx b{color:#f2ede2}
 .les{display:grid;grid-template-columns:1fr 1fr;gap:0 26px}
 @media(max-width:900px){.les{grid-template-columns:1fr}}
 .le{border-top:1px solid var(--line);padding:13px 0}
@@ -443,9 +443,9 @@ padding-left:10px}
 .nw .b{font-size:13px;color:var(--text)}
 
 .t{border-bottom:1px dotted rgba(124,143,160,.75);cursor:help;transition:color .12s,border-color .12s}
-.t:hover,.t:focus-visible{color:#EAF2F9;border-bottom-color:var(--champ);outline:none}
+.t:hover,.t:focus-visible{color:#f2ede2;border-bottom-color:var(--champ);outline:none}
 text.t{border:none;text-decoration:underline dotted rgba(124,143,160,.55);text-underline-offset:3px}
-text.t:hover{fill:#EAF2F9}
+text.t:hover{fill:#f2ede2}
 #tip{position:fixed;z-index:99;max-width:340px;background:#080C12;border:1px solid var(--champ);
 border-radius:4px;padding:11px 13px;font:13px/1.55 var(--sans);color:var(--text);
 box-shadow:0 10px 30px rgba(0,0,0,.75);opacity:0;visibility:hidden;transition:opacity .12s;
@@ -660,7 +660,7 @@ def series(lines, width=1100, height=320, ylab="", xlab="", ymin=None,
         p.append(f'<polyline points="{d}" fill="none" stroke="{col}" stroke-width="2"/>')
         lx, ly = pts[-1]
         p.append(f'<circle cx="{sx(lx):.1f}" cy="{sy(ly):.1f}" r="4" fill="{col}" '
-                 f'stroke="#121A24" stroke-width="2"/>')
+                 f'stroke="#1c1b15" stroke-width="2"/>')
         p.append(f'<text x="{sx(lx)+9:.1f}" y="{sy(ly)+4:.1f}" class="endlab" '
                  f'fill="{col}">{esc(name)}</text>')
     p.append(f'<text x="{l}" y="{height-6}" class="tick">{esc(xlab)}</text>')
@@ -699,7 +699,7 @@ def dots(points, width=1100, height=320, ylab="", xlab="", ref=None,
                      f'fill="{C["dim"]}">{esc(ref_label)}</text>')
     for x, y, col, title in points:
         p.append(f'<circle cx="{sx(x):.1f}" cy="{sy(y):.1f}" r="3.6" fill="{col}" '
-                 f'fill-opacity=".8" stroke="#121A24" stroke-width="1">'
+                 f'fill-opacity=".8" stroke="#1c1b15" stroke-width="1">'
                  f"<title>{esc(title)}</title></circle>")
     p.append(f'<text x="{l}" y="{height-6}" class="tick">{esc(xlab)}</text>')
     p.append("</svg>")
@@ -743,7 +743,7 @@ def ascent(cands, bests, events, width=1100, height=340, ymax=None,
         col = C["bad"] if y <= 0.001 else C["dim"]
         yy = max(y, 0.0)
         p.append(f'<circle cx="{sx(x):.1f}" cy="{sy(yy):.1f}" r="3.2" fill="{col}" '
-                 f'fill-opacity=".65" stroke="#121A24" stroke-width="1">'
+                 f'fill-opacity=".65" stroke="#1c1b15" stroke-width="1">'
                  f'<title>iteration {x}: {y:.4f}</title></circle>')
     if bests:
         pts, py = [], None
@@ -764,7 +764,7 @@ def ascent(cands, bests, events, width=1100, height=340, ymax=None,
         p.append(f'<circle cx="{sx(x):.1f}" cy="{sy(y):.1f}" r="10" '
                  f'fill="{C["champ"]}" fill-opacity=".16"/>')
         p.append(f'<circle cx="{sx(x):.1f}" cy="{sy(y):.1f}" r="5.5" '
-                 f'fill="{C["champ"]}" stroke="#121A24" stroke-width="2" '
+                 f'fill="{C["champ"]}" stroke="#1c1b15" stroke-width="2" '
                  f'style="cursor:pointer" tabindex="0" '
                  f'data-term="{esc(lab)}" data-def="{esc(definition)}"/>')
     for x, y, col, lab in (extra_pts or []):
