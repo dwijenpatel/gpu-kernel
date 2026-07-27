@@ -651,7 +651,7 @@ def main():
                       "effect — freeing the memory that pinned the chunk size — "
                       "bought the largest single step on the chart. The kernel "
                       "and the tile fix are both offered upstream "
-                      "(<span class='mono'>ml-explore/mlx #3924, #3925</span>); "
+                      "(<a href='https://github.com/ml-explore/mlx/pull/3924' rel='noopener' class='mono'>mlx#3924</a>, <a href='https://github.com/ml-explore/mlx/issues/3925' rel='noopener' class='mono'>mlx#3925</a>); "
                       "until then they ship here as a patch layer over stock "
                       "mlx-lm.")
 
@@ -711,8 +711,14 @@ def main():
                   "roughly 30 s — and hybrid architectures like this one are "
                   "the direction the field is moving, so the kernel outlives "
                   "the model that motivated it. Beyond my desk: shepherding "
-                  "the two upstream contributions and validating portability "
-                  "on other Apple Silicon tiers. The technique transfers; "
+                  "the two upstream contributions — <a "
+                  "href='https://github.com/ml-explore/mlx/pull/3924' "
+                  "rel='noopener'>mlx#3924</a>, a static_assert closing the "
+                  "silent no-op that returns zeros at full speed, and <a "
+                  "href='https://github.com/ml-explore/mlx/issues/3925' "
+                  "rel='noopener'>mlx#3925</a>, the routed-expert tile fix "
+                  "with its measurements — and validating portability on "
+                  "other Apple Silicon tiers. The technique transfers; "
                   "the kernels are shape-specific and will age out. That "
                   "asymmetry — durable method, perishable artifacts — is the "
                   "reason Part 1 and this page lead with method.</p>")

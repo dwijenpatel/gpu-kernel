@@ -547,7 +547,7 @@ def build_tail(A, d):
       'tile boundary vs shifted by half a tile — same arithmetic, same bytes — measure '
       '11.94 vs 6.85 TF. Only tile phase differs. Fix (BM=32 dispatch keyed on R) '
       'measured 1.3–1.45× at kernel level, 1.066× end-to-end, and is offered upstream '
-      'as <span class="mono">ml-explore/mlx#3925</span>.</p>')
+      'as <a href="https://github.com/ml-explore/mlx/issues/3925" rel="noopener" class="mono">ml-explore/mlx#3925</a>.</p>')
     A('<p><b>The hd=256 prefill pothole has since been fixed locally</b>: a fused '
       'flash kernel on the Neural Accelerators, found by the evolutionary search seeded '
       'from a hand-written kernel, runs at <b>80% of the ceiling</b> — 2.3× the fallback '
