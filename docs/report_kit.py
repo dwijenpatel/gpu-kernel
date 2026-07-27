@@ -704,3 +704,69 @@ def dots(points, width=1100, height=320, ylab="", xlab="", ref=None,
     p.append(f'<text x="{l}" y="{height-6}" class="tick">{esc(xlab)}</text>')
     p.append("</svg>")
     return "".join(p)
+
+
+def ascent(cands, bests, events, width=1100, height=340, ymax=None,
+           xlab="iteration", ref=1.0, ref_label="parity with the library",
+           extra_pts=None):
+    """A campaign in one picture: every candidate as a dot, the running best
+    as a staircase, and named jump events flagged where they happened.
+
+    cands:  [(iteration, score)] every evaluated candidate, failures at 0
+    bests:  [(iteration, running_best)] staircase vertices
+    events: [(iteration, score, label)] annotated jumps
+    extra_pts: [(x, y, colour, label)] e.g. a re-verification that failed
+    """
+    l, r, t, b = 52, 30, 20, 42
+    xs = [x for x, _ in cands] or [0, 1]
+    ys = [y for _, y in cands] + [ref] + [y for _, y in bests]
+    x0, x1 = min(xs), max(xs)
+    y0, y1 = 0.0, (ymax if ymax is not None else max(ys) * 1.12)
+    sx = lambda v: l + (width - l - r) * (v - x0) / max(x1 - x0, 1e-9)  # noqa: E731
+    sy = lambda v: height - b - (height - b - t) * (v - y0) / max(y1 - y0, 1e-9)  # noqa: E731
+    p = [f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="campaign ascent">']
+    for i in range(5):
+        g = y0 + (y1 - y0) * i / 4
+        p.append(f'<line x1="{l}" y1="{sy(g):.1f}" x2="{width-r}" y2="{sy(g):.1f}" '
+                 f'class="grid"/><text x="{l-8}" y="{sy(g)+4:.1f}" class="tick" '
+                 f'text-anchor="end">{g:.2f}</text>')
+    for i in range(5):
+        v = x0 + (x1 - x0) * i / 4
+        p.append(f'<text x="{sx(v):.1f}" y="{height-b+18}" class="tick" '
+                 f'text-anchor="middle">{v:.0f}</text>')
+    p.append(f'<line x1="{l}" y1="{sy(ref):.1f}" x2="{width-r}" y2="{sy(ref):.1f}" '
+             f'stroke="{C["dim"]}" stroke-width="1.4" stroke-dasharray="3 5" opacity=".7"/>')
+    if ref_label:
+        p.append(f'<text x="{width-r-4}" y="{sy(ref)-6:.1f}" class="endlab" '
+                 f'text-anchor="end" fill="{C["dim"]}">{esc(ref_label)}</text>')
+    for x, y in cands:
+        col = C["bad"] if y <= 0.001 else C["dim"]
+        yy = max(y, 0.0)
+        p.append(f'<circle cx="{sx(x):.1f}" cy="{sy(yy):.1f}" r="3.2" fill="{col}" '
+                 f'fill-opacity=".65" stroke="#121A24" stroke-width="1">'
+                 f'<title>iteration {x}: {y:.4f}</title></circle>')
+    if bests:
+        pts, py = [], None
+        for x, y in bests:
+            if py is not None:
+                pts.append(f"{sx(x):.1f},{sy(py):.1f}")
+            pts.append(f"{sx(x):.1f},{sy(y):.1f}")
+            py = y
+        pts.append(f"{sx(x1):.1f},{sy(py):.1f}")
+        p.append(f'<polyline points="{" ".join(pts)}" fill="none" '
+                 f'stroke="{C["champ"]}" stroke-width="2.4"/>')
+    for i, (x, y, lab) in enumerate(events or []):
+        above = (i % 2 == 0)
+        ly = sy(y) - 14 if above else sy(y) + 22
+        p.append(f'<circle cx="{sx(x):.1f}" cy="{sy(y):.1f}" r="5" fill="{C["champ"]}" '
+                 f'stroke="#121A24" stroke-width="2"/>')
+        p.append(f'<text x="{sx(x):.1f}" y="{ly:.1f}" class="endlab" '
+                 f'text-anchor="middle" fill="{C["champ"]}">{esc(lab)}</text>')
+    for x, y, col, lab in (extra_pts or []):
+        p.append(f'<text x="{sx(x):.1f}" y="{sy(y)+5:.1f}" text-anchor="middle" '
+                 f'font-size="15" font-weight="700" fill="{col}">✕</text>')
+        p.append(f'<text x="{sx(x):.1f}" y="{sy(y)+22:.1f}" class="endlab" '
+                 f'text-anchor="middle" fill="{col}">{esc(lab)}</text>')
+    p.append(f'<text x="{l}" y="{height-6}" class="tick">{esc(xlab)}</text>')
+    p.append("</svg>")
+    return "".join(p)
