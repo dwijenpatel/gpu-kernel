@@ -316,56 +316,28 @@ def main():
                       "emit arbitrary GPU code will eventually emit a kernel "
                       "that never terminates.", "warn")
 
-    # ---------------- ascent charts
-    with r.grid():
-        with r.panel("Campaign #2 · decode attention · 129 iterations, "
-                     "the long grind"):
-            r.raw(ascent(c2, s2, [
-                (2, 1.024, "seed rebuilt"),
-                (40, 1.065, "deletions win"),
-                (79, 1.117, "register budget"),
-                (86, 1.125, "hybrid dispatch")], ymax=1.45))
-            r.legend([(C["dim"], "candidate"), (C["bad"], "failed = 0"),
-                      (C["champ"], "running best / named jump")],
-                     note="in-run scores; the shipped champion re-verified at "
-                          "1.23× geomean, 3× fresh")
-            r.callout("Half the ascent is <b>subtraction</b>. The jump at 40 "
-                      "removed hand-written vectorised loads and a "
-                      "shuffle-butterfly reduction — both had measured as losses "
-                      "— on the recorded reasoning that the compiler schedules "
-                      "plain scalar loads better than manual cleverness does. "
-                      "The jumps at 79 and 86 found the real structure: an "
-                      "explicit register budget deciding how many query heads "
-                      "share a simdgroup, then a dispatch that picks the kernel "
-                      "variant per head-width.")
-    with r.grid():
-        with r.panel(f"Campaign #3 · prefill attention · 15 iterations to "
-                     f"{best3:.2f}×"):
-            r.raw(ascent(c3, s3, [
-                (1, 1.511, "8 simdgroups"),
-                (4, 1.879, "8.4 KB tile"),
-                (10, 2.083, "spill retreat"),
-                (15, 2.110, "kv-head-major")], ymax=2.45))
-            r.legend([(C["dim"], "candidate"),
-                      (C["champ"], "running best / named jump")],
-                     note=f"{n3} candidates logged incl. {f3} zero-scored; "
-                          "champion re-verified twice in fresh processes")
-            r.callout("Fifteen iterations, four mechanisms, every one an "
-                      "occupancy trade. Iteration 1 halved per-thread register "
-                      "load by doubling simdgroups. Iteration 4 collapsed the "
-                      "score buffers from 24.9 to 8.4 KB so three threadgroups "
-                      "could be resident where one had been — the candidate's "
-                      "own docstring carries the diagnosis: <i>“only ONE "
-                      "threadgroup resident per core.”</i> Iteration 10 is a "
-                      "recovery: a variant that parked scores in registers "
-                      "collapsed to 40% of peak from register spill, and the "
-                      "survivor kept the lesson AND built runtime machinery to "
-                      "choose layouts per shape. Iteration 15 reordered the "
-                      "dispatch grid so resident threadgroups share one K/V "
-                      "stream across GQA query heads.")
+    # ---------------- the campaigns, in the order they were run
+    with r.grid("g-low"):
+        with r.panel("Campaign #1 · why MoE FFN, and how it was configured"):
+            r.add("<p>The first target was chosen the intuitive way, which is "
+                  "the cautionary part: the mixture-of-experts feed-forward "
+                  "block moves the most bytes per decoded token, and the "
+                  "project's first audit — single-call timing, the only kind "
+                  "that existed yet — showed it well short of the bandwidth "
+                  "roofline. Big op, apparent headroom, obvious campaign. Both "
+                  "premises were wrong: the headroom was an artifact of timing "
+                  "operations in isolation, and the op was actually running at "
+                  "90–97% of its ceiling.</p>")
+        with r.panel("Configuration · campaign #1"):
+            r.kv([("target op", "gather_qmm MoE FFN, decode shapes"),
+                  ("mutator", "claude-sonnet-5, xhigh reasoning"),
+                  ("population", "80 · 3 islands · MAP-Elites archive"),
+                  ("fitness", "speedup vs stock, single-call timing (v1-era)"),
+                  ("promotion", "best score wins — no noise gate yet"),
+                  ("safety screen", "no unbounded loops, no barriers")])
     with r.grid():
         with r.panel("Campaign #1 · MoE FFN · the staircase that was not there"):
-            r.raw(ascent(c1, s1, [], ymax=1.45,
+            r.raw(ascent(c1, s1, [], ymax=1.45, height=470,
                          extra_pts=[(len(c1) + 6, 0.96, C["bad"],
                                      "re-verified: 0.96")]))
             r.legend([(C["dim"], "candidate"), (C["champ"], "running best"),
@@ -377,12 +349,129 @@ def main():
                       "climbs, the code churns, and none of it is real: the "
                       "champion re-measured at <b>0.96&times;</b> — worse than "
                       "its seed. This is the winner's curse drawn from its own "
-                      "telemetry, and it is why every later campaign gates "
-                      "promotion on beating the incumbent by more than "
-                      "max(2σ,&nbsp;1%) and re-measures champions in fresh "
-                      "sessions. It is also the campaign that ran before the "
-                      "operation was audited: the target was already at 90–97% "
-                      "of its roofline, so there was nothing to win.", "bad")
+                      "telemetry.", "bad")
+
+    with r.grid("g-low"):
+        with r.panel("What #1 taught, and why #2 targeted decode attention"):
+            r.add("<p>Campaign #1 forced the two reforms every later run "
+                  "stands on. <b>Timing moved to dependent chains</b> — each "
+                  "sample a strip of 64 chained calls, the way generation "
+                  "actually executes — which collapsed the phantom headroom "
+                  "and re-drew the whole opportunity map. And <b>promotion "
+                  "grew a noise gate</b>: a would-be champion must beat the "
+                  "incumbent by more than max(2σ, 1%), then survive three "
+                  "spaced re-measurements with the <i>worst</i> run as its "
+                  "score. On the re-drawn map, one gap survived: decode "
+                  "attention, at 49–71% of its bandwidth roofline across "
+                  "product shapes while everything else sat above 85%. That "
+                  "is where campaign #2 went.</p>")
+        with r.panel("Configuration · campaign #2"):
+            r.kv([("target op", "sdpa decode, 3 product shapes (hd 64/256)"),
+                  ("mutator", "claude-sonnet-5, xhigh reasoning"),
+                  ("population", "80 · 3 islands · cascade evaluation"),
+                  ("fitness", "geomean chained-strip speedup vs mx.fast.sdpa"),
+                  ("promotion", "max(2σ, 1%) gate + worst-of-3 defense"),
+                  ("holdouts", "odd lengths, hidden from the search"),
+                  ("run", "129 iterations, early-stopped on plateau")])
+    with r.grid():
+        with r.panel("Campaign #2 · decode attention · 129 iterations, "
+                     "the long grind"):
+            r.raw(ascent(c2, s2, [
+                (2, 1.024, "iter 2 · seed rebuilt",
+                 "The seed's split-K flash-decode restructured into a clean "
+                 "two-dispatch form: one simdgroup per (KV head, L-partition) "
+                 "streams keys/values once for all query heads sharing them; "
+                 "a small second dispatch merges partitions."),
+                (40, 1.065, "iter 40 · deletions win",
+                 "Removed hand-written half2 vectorised loads and a "
+                 "shuffle-butterfly reduction — both carried in from earlier "
+                 "candidates, both measured losses. Plain scalar loads and an "
+                 "L-adaptive partition count. The compiler schedules simple "
+                 "code better than manual cleverness."),
+                (79, 1.117, "iter 79 · register budget",
+                 "At hd=256, all 8 query heads in one simdgroup needs 128 "
+                 "accumulator floats per lane — spill, collapse. Heads split "
+                 "across simdgroups under an explicit per-lane register cap."),
+                (86, 1.125, "iter 86 · hybrid dispatch",
+                 "Kernel variant picked per head-width at call time: a "
+                 "specialised single-simdgroup kernel for hd=64, the "
+                 "register-budgeted multi-simdgroup kernel for hd=128/256.")],
+                ymax=1.45, height=470))
+            r.legend([(C["dim"], "candidate"), (C["bad"], "failed = 0"),
+                      (C["champ"], "running best · hover the markers for what "
+                                   "each jump changed")],
+                     note="in-run scores; the shipped champion re-verified at "
+                          "1.23× geomean, 3× fresh")
+            r.callout("Half the ascent is <b>subtraction</b>: the jump at 40 "
+                      "deleted failed cleverness on the recorded reasoning "
+                      "that it had measured as a loss. The jumps at 79 and 86 "
+                      "found the real structure — an explicit register budget, "
+                      "then per-shape dispatch.")
+
+    with r.grid("g-low"):
+        with r.panel("What #2 taught, and why #3 targeted prefill attention"):
+            r.add("<p>Campaign #2 produced a genuine kernel — 1.23×, "
+                  "re-verified — and the project's most expensive pricing "
+                  "lesson: end-to-end it was worth <b>1.04×</b>, because "
+                  "decode attention's roofline gap was large but its share of "
+                  "time was not. The value model built in response multiplies "
+                  "efficiency-gap by time-share, and it pointed somewhere "
+                  "else entirely: prefill attention at head-dim 256, running "
+                  "at 34% of the compute ceiling on the operation that "
+                  "dominates time-to-first-token. Two more prerequisites "
+                  "landed before launch: a control experiment separating the "
+                  "kernel deficit from the mask path, and a hand-written seed "
+                  "proving a fused Neural-Accelerator kernel could beat the "
+                  "fallback at all — 1.31×, after a first attempt on the "
+                  "wrong silicon lost at 0.37×.</p>")
+        with r.panel("Configuration · campaign #3"):
+            r.kv([("target op", "prefill attention hd=256, causal, 3 shapes"),
+                  ("mutator", "claude-opus-5, xhigh reasoning"),
+                  ("seed", "best Opus cold shot (1.47×) over the hand seed"),
+                  ("fitness", "geomean causal speedup vs the MLX fallback"),
+                  ("correctness", "fp32 reference · ragged holdouts · hd=192 "
+                                  "· both mask modes · bit-determinism"),
+                  ("promotion", "max(2σ, 1%) gate + worst-of-3 defense"),
+                  ("stopping", "50 iterations max · patience 5 · Δ 0.005"),
+                  ("safety", "barriers allowed, threadgroup-uniform only"),
+                  ("run", "early-stopped at ~15 iterations, 80 minutes")])
+    with r.grid():
+        with r.panel(f"Campaign #3 · prefill attention · 15 iterations to "
+                     f"{best3:.2f}×"):
+            r.raw(ascent(c3, s3, [
+                (1, 1.511, "iter 1 · 8 simdgroups",
+                 "Doubling simdgroups per threadgroup halves each thread's "
+                 "share of the register-resident accumulator, roughly "
+                 "doubling resident threads per core; exp2 with the softmax "
+                 "scale pre-folded."),
+                (4, 1.879, "iter 4 · 8.4 KB tile",
+                 "One shared in-place fp16 score/probability buffer replaces "
+                 "separate fp32+fp16 buffers: 24.9 → 8.4 KB of threadgroup "
+                 "memory, moving residency from one threadgroup per core to "
+                 "three. The largest single jump in any campaign."),
+                (10, 2.083, "iter 10 · spill retreat",
+                 "Recovery from a self-inflicted regression: a variant that "
+                 "parked score tiles in registers collapsed to 40% of peak "
+                 "from register spill. The survivor re-reads scores from "
+                 "threadgroup memory and wraps risky layouts in "
+                 "output-validated runtime selection — the autotune is born "
+                 "as a defence mechanism."),
+                (15, 2.110, "iter 15 · kv-head-major",
+                 "Dispatch grid reordered so the query-head replicas of one "
+                 "KV group run adjacently and share a single K/V stream "
+                 "through the cache. Fixed the one shape (GQA-8) the campaign "
+                 "had never beaten.")],
+                ymax=2.45, height=470))
+            r.legend([(C["dim"], "candidate"),
+                      (C["champ"], "running best · hover the markers for what "
+                                   "each jump changed")],
+                     note=f"{n3} candidates logged incl. {f3} zero-scored; "
+                          "champion re-verified twice in fresh processes")
+            r.callout("Fifteen iterations, four mechanisms, every one an "
+                      "occupancy trade — the search discovered "
+                      "occupancy-versus-memory as <i>the</i> axis of this "
+                      "kernel and then built machinery to navigate it per "
+                      "shape.")
 
     # ---------------- what the jumps were made of
     with r.grid():

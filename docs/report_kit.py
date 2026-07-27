@@ -755,13 +755,18 @@ def ascent(cands, bests, events, width=1100, height=340, ymax=None,
         pts.append(f"{sx(x1):.1f},{sy(py):.1f}")
         p.append(f'<polyline points="{" ".join(pts)}" fill="none" '
                  f'stroke="{C["champ"]}" stroke-width="2.4"/>')
-    for i, (x, y, lab) in enumerate(events or []):
-        above = (i % 2 == 0)
-        ly = sy(y) - 14 if above else sy(y) + 22
-        p.append(f'<circle cx="{sx(x):.1f}" cy="{sy(y):.1f}" r="5" fill="{C["champ"]}" '
-                 f'stroke="#121A24" stroke-width="2"/>')
-        p.append(f'<text x="{sx(x):.1f}" y="{ly:.1f}" class="endlab" '
-                 f'text-anchor="middle" fill="{C["champ"]}">{esc(lab)}</text>')
+    for ev in (events or []):
+        x, y, lab = ev[0], ev[1], ev[2]
+        definition = ev[3] if len(ev) > 3 else lab
+        # No on-chart text: jump markers carry their explanation in the same
+        # hover-definition machinery the prose uses. Larger hit target + halo
+        # so they read as interactive.
+        p.append(f'<circle cx="{sx(x):.1f}" cy="{sy(y):.1f}" r="10" '
+                 f'fill="{C["champ"]}" fill-opacity=".16"/>')
+        p.append(f'<circle cx="{sx(x):.1f}" cy="{sy(y):.1f}" r="5.5" '
+                 f'fill="{C["champ"]}" stroke="#121A24" stroke-width="2" '
+                 f'style="cursor:pointer" tabindex="0" '
+                 f'data-term="{esc(lab)}" data-def="{esc(definition)}"/>')
     for x, y, col, lab in (extra_pts or []):
         p.append(f'<text x="{sx(x):.1f}" y="{sy(y)+5:.1f}" text-anchor="middle" '
                  f'font-size="15" font-weight="700" fill="{col}">✕</text>')
