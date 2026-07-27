@@ -204,6 +204,19 @@ different bug.
 adding up file sizes. Our disk-size arithmetic was wrong by **1.7 GiB**
 once and by **0.83 GiB** in the other direction later.
 
+**Prove the code under test actually ran — and that it computed the
+right thing.** Invocation and correctness are separate gates and both
+are cheap; skipping the second voided a measurement here. An end-to-end
+A/B asserted 640 hook invocations and reported the patched arm 2.1x
+SLOWER; the arm was real but was computing garbage — the kernel is fp16
+and the model's activations are bf16, so `(device half*)` reinterpreted
+the bits. Nothing crashed, generation produced 400 fluent-rate tokens of
+nonsense nobody read, and the timing was attributed to the kernel. With
+a quality gate (temp=0 prefix agreement between arms) the same patch
+measured 1.13x FASTER. Dtype at an integration boundary is part of the
+caller's contract, exactly like memory layout — and a wrong-dtype arm
+can just as easily read as a speedup as a slowdown.
+
 **Prove the code under test actually ran.** An optimisation that silently
 fails to bind reports the same numbers as one that works and does nothing.
 A patch bound only one model family's namespace, so a full day of
@@ -483,3 +496,5 @@ config that crashed will now refuse for a different reason.
 | 2026-07-26 | correctness-gate every kernel variant BEFORE timing it | a tile config compiled to a no-op and returned zeros at full speed |
 | 2026-07-26 | when output is corrupt, test the null output first | the "corruption" was exactly \|0 - ref\|; if-constexpr with no else no-ops silently |
 | 2026-07-26 | treat sub-1% in-process sigma as a floor, not the error bar | same binary, same config read 25.6% and 27.8% in different processes |
+| 2026-07-26 | E2E A/Bs gate output quality, not just invocation | a bf16->half reinterpretation ran a whole arm on garbage and read as a 2.1x slowdown; with the gate and a cast it is a 1.13x win |
+| 2026-07-26 | dtype at an integration boundary is caller contract, like layout | checkpoint is bf16; the kernel is half; nothing warned |

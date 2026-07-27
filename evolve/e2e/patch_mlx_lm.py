@@ -37,16 +37,19 @@ def _load_mod(path, name):
 
 _fused = _load_mod(os.path.join(_EVOLVE, "moe_ffn", "seeds", "fused_b.py"),
                    "fused_b")
+_champ_prefill = _load_mod(os.path.join(_EVOLVE, "prefill_attn", "seeds",
+                                        "champion_c3.py"), "champ_prefill")
 _champ = _load_mod(os.path.join(_EVOLVE, "sdpa_decode", "seeds",
                                 "champion_c2_strided.py"), "champion_c2_strided")
 
 _orig = {}
-CALLS = {"moe": 0, "sdpa": 0}
+CALLS = {"moe": 0, "sdpa": 0, "prefill": 0}
 
 
 def reset_counts():
     CALLS["moe"] = 0
     CALLS["sdpa"] = 0
+    CALLS["prefill"] = 0
 
 
 def _moe_call(self, x):
@@ -113,19 +116,45 @@ def _moe_call_plain(self, x):
     return y.astype(x.dtype)
 
 
+_ENABLED = {"decode": True, "prefill": True}
+
+
 def _sdpa(queries, keys, values, cache, scale, mask, sinks=None):
-    if (sinks is None and not hasattr(cache, "bits")
-            and queries.ndim == 4 and queries.shape[0] == 1
-            and queries.shape[2] == 1 and queries.dtype in (mx.float16, mx.bfloat16)
-            and isinstance(keys, mx.array) and keys.dtype == queries.dtype
-            and (mask is None or (isinstance(mask, str) and mask == "causal"))):
+    # Shared guard: our kernels handle exactly this envelope; everything
+    # else falls back to the library. Serving must never be a gamble.
+    ok = (sinks is None and not hasattr(cache, "bits")
+          and queries.ndim == 4 and queries.shape[0] == 1
+          and queries.dtype in (mx.float16, mx.bfloat16)
+          and isinstance(keys, mx.array) and keys.dtype == queries.dtype
+          and (mask is None or (isinstance(mask, str) and mask == "causal")))
+    if ok and queries.shape[2] == 1 and _ENABLED["decode"]:
         CALLS["sdpa"] += 1
         return _champ.sdpa_decode(queries, keys, values, float(scale))
+    # Prefill: the campaign-#3 champion. hd==256 only — that is where it
+    # is measured 1.85-2.33x; hd 64/128 have healthy library kernels.
+    # ensure_row_contiguous=True in the champion means MLX copies the
+    # strided KV-cache view per call (~67 MB/layer at 32k) — measured
+    # acceptable, and the honest fix is stride support, not padding.
+    if (ok and _ENABLED["prefill"] and queries.shape[2] > 1
+            and queries.shape[3] == 256):
+        CALLS["prefill"] += 1
+        # The champion kernel is fp16 (`device half*` casts). Feeding it
+        # bf16 reinterprets the bit patterns and produces GARBAGE — the
+        # 2026-07-26 A/B ran a whole arm that way because the guard
+        # accepted bf16 and nothing checked output quality. Cast at the
+        # boundary; the k/v casts are ~0.4s across a full 32k prefill.
+        if queries.dtype == mx.bfloat16:
+            out = _champ_prefill.attention(
+                queries.astype(mx.float16), keys.astype(mx.float16),
+                values.astype(mx.float16), float(scale), mask == "causal")
+            return out.astype(mx.bfloat16)
+        return _champ_prefill.attention(queries, keys, values, float(scale),
+                                        mask == "causal")
     return _orig["sdpa"](queries, keys, values, cache, scale, mask,
                          sinks=sinks)
 
 
-def apply(moe=True, sdpa=True):
+def apply(moe=True, sdpa=True, prefill=True, decode=True):
     """Patch every mlx-lm module family we support.
 
     Each family imports scaled_dot_product_attention into its OWN
@@ -135,6 +164,8 @@ def apply(moe=True, sdpa=True):
     """
     import mlx_lm.models.qwen3_next as q3n
     import mlx_lm.models.qwen3_moe as q3m
+    _ENABLED["decode"] = decode
+    _ENABLED["prefill"] = prefill
     if moe:
         if "moe_call" not in _orig:
             _orig["moe_call"] = q3n.Qwen3NextSparseMoeBlock.__call__
