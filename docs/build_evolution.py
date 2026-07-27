@@ -160,7 +160,7 @@ def main():
         "inference stack</b>, on silicon whose instruction set nobody outside "
         "Apple can read? <a href='results.html'>Part 1</a> built the "
         "prerequisite: a measured map of where MLX leaves performance on the "
-        "table — which operations, at which shapes, against ceilings this "
+        "table — which operations, at which shapes, against ceilings my "
         "machine actually sustains rather than the ones on the spec sheet. "
         "This page is what happened when an evolutionary search was pointed "
         "at that map, three times.",

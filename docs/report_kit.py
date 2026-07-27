@@ -580,7 +580,7 @@ class Report:
         self.add("<footer>" + "<br>".join(lines) + "</footer>")
         if hint:
             self.raw('<div class="hint">Dotted terms carry definitions. Hover, '
-                     'tap, or tab to them. <span>Like this.</span></div>')
+                     'tap, or tab to them. ' + 'them. <span tabindex="0" data-term="Like this" data-def="Exactly like this. Every dotted term on the page opens a short plain-language definition; they exist so the prose can stay technical without locking anyone out.">Like this.</span></div>')
         return self
 
     # -- output -------------------------------------------------------------
