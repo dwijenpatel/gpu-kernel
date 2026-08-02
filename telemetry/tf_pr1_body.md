@@ -16,15 +16,10 @@ same expert bytes stream from disk ~24 times: 205 GB of reads for a model
 whose experts fit in ~13 GB. Prefill time is almost entirely that I/O (the
 disk sits saturated for the whole phase).
 
-Read volume is proportional to the number of chunks, so the cheapest fix is
-fewer, larger chunks. With a chunk that covers the whole prompt, every layer's
-experts are read once: one sweep of the file, which is the same I/O floor a
-full loop inversion (layer-major prefill: for each layer, read experts once,
-run ALL tokens through) would reach. Inverting the loops is the general fix -
-it holds the floor at any prompt length and any product context ceiling - but
-it is a much larger restructuring of `RealForwardRunner`; this PR takes the
-~30-line step that captures the same benefit for prompts up to 4,096 tokens,
-today's product ceiling.
+Read volume is proportional to the number of chunks, so the fix is fewer,
+larger chunks. With a chunk that covers the whole prompt, every layer's
+experts are read once per prefill: one sweep of the file, the I/O floor.
+Prompts up to 4,096 tokens cover today's product context ceiling.
 
 Measured chunk-size sweep (Qwen3.6-35B-A3B from PR #29, 2,940-token prompt,
 prefill phase only), showing the 1/chunks law down to its floor:
@@ -101,9 +96,7 @@ seed; the bounded-memory model path is preserved (experts still stream via
 ## Limitations
 
 - Prompts longer than 4,096 tokens still pay the multi-chunk re-read above
-  the cap. The general fix is layer-major (loop-inverted) prefill, which
-  holds the one-sweep floor at any length; I'd like to propose that as a
-  follow-up once this lands.
+  the cap.
 - `auto` resolves from the tokenized prompt length at request time; the Mac
   app keeps the default (CLI-only control, as documented).
 
