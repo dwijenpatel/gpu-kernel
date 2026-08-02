@@ -1,0 +1,14 @@
+
+[phases over 512 tokens, decode 16254 ms]
+  cb1 encode+commit: 260.7 ms
+  expert io await:   2390.2 ms
+  cb2 encode+commit: 146.3 ms
+  unaccounted (GPU waits): 13457.1 ms
+  gpu cb1 (attn+norms+router): 4689.3 ms
+  gpu cb2 (expert FFN):        3111.2 ms
+  gpu head (norm+logits):      1168.4 ms
+  gpu cb1/attn linear (GDN):   3031.6 ms
+  gpu cb1/attn full:           982.7 ms
+  gpu cb1/tail (norms+router): 675.0 ms
+
+[stop=maxTokens prefill=62tok/7.74s new=512tok decode=16.25s tok/s=31.499]
