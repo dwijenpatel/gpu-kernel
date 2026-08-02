@@ -326,6 +326,20 @@ Steady-state numbers are comparable only to steady-state numbers, and
 the cold-machine curve is a separate experiment (and on small-RAM
 machines, a different result).
 
+**Price the platform's synchronization primitives before designing
+around them, and distrust "obvious" bypasses.** A Metal
+commit+waitUntilCompleted round trip costs ~207 us on M5 regardless of
+kernel size (15 us empty, ~38 us amortized when 8 are pipelined) —
+measured with a 40-line standalone binary before touching the runtime,
+which turned a vague 9 ms/token "scheduling gap" into 40 x 207 us of
+named, bounded cost in one sitting. The obvious bypass (GPU fence
+store + CPU spin-poll) measured SLOWER (26.8 -> 22.8 tok/s,
+bit-identical output): GPU shared-memory atomic stores only become
+CPU-visible around command-buffer completion on this platform, so the
+spin buys nothing and the burned core starves the I/O executor. When a
+sync cost is irreducible from user space, the design answer is to
+overlap useful work into the wait, not to fight the wait.
+
 ## 4. Turning op measurements into decisions
 
 **Score the stock path before starting any optimisation.** A campaign
@@ -516,3 +530,4 @@ config that crashed will now refuse for a different reason.
 | 2026-07-26 | E2E A/Bs gate output quality, not just invocation | a bf16->half reinterpretation ran a whole arm on garbage and read as a 2.1x slowdown; with the gate and a cast it is a 1.13x win |
 | 2026-07-26 | dtype at an integration boundary is caller contract, like layout | checkpoint is bf16; the kernel is half; nothing warned |
 | 2026-08-01 | re-measure the first sweep point last on streaming workloads | slots sweep first point read 15.7 tok/s, identical config later read 23.0; page-cache warming + a concurrent test suite dwarfed the effect under study |
+| 2026-08-01 | price sync primitives standalone first; test bypasses A/B before adopting | 207 us/waitUntilCompleted explained the whole 9 ms/token gap; the fence-spin "fix" was bit-identical and 15% slower |
