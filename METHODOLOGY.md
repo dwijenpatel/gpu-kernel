@@ -340,6 +340,17 @@ spin buys nothing and the burned core starves the I/O executor. When a
 sync cost is irreducible from user space, the design answer is to
 overlap useful work into the wait, not to fight the wait.
 
+**On a bandwidth-saturated unified-memory chip, overlapping I/O into
+GPU-busy time moves cost, it does not remove it.** An expert
+prefetcher hit its own metric exactly as designed (I/O await -55%,
+prediction recall 81.9%, outputs bit-identical) and made end-to-end
+decode 10% SLOWER: the copies it hid from the idle window re-emerged
+as memory-controller contention inside the busy window, plus the
+predictor's own GPU cost. Overlap only pays when the overlapped
+resource is genuinely idle - disk-latency-bound phases with an idle
+GPU, not memcpy-bound phases on a saturated bus. Score any overlap
+optimization on end-to-end time, never on the bucket it targets.
+
 ## 4. Turning op measurements into decisions
 
 **Score the stock path before starting any optimisation.** A campaign
@@ -531,3 +542,4 @@ config that crashed will now refuse for a different reason.
 | 2026-07-26 | dtype at an integration boundary is caller contract, like layout | checkpoint is bf16; the kernel is half; nothing warned |
 | 2026-08-01 | re-measure the first sweep point last on streaming workloads | slots sweep first point read 15.7 tok/s, identical config later read 23.0; page-cache warming + a concurrent test suite dwarfed the effect under study |
 | 2026-08-01 | price sync primitives standalone first; test bypasses A/B before adopting | 207 us/waitUntilCompleted explained the whole 9 ms/token gap; the fence-spin "fix" was bit-identical and 15% slower |
+| 2026-08-01 | score overlap optimizations end-to-end, not on the target bucket | prefetch cut I/O await 55% and slowed decode 10%; saturated unified-memory bus re-collects the bytes |
