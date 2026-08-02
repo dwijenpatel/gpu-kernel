@@ -1,0 +1,19 @@
+error: prefill routed tile depth 1 with 8 experts/tile needs 16 slots, has 8
+        1.47 real         1.26 user         0.23 sys
+           304824320  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               23124  page reclaims
+                  54  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   9  voluntary context switches
+                 208  involuntary context switches
+         23308591295  instructions retired
+          6711414148  cycles elapsed
+           585728984  peak memory footprint

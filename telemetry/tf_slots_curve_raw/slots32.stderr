@@ -1,0 +1,26 @@
+
+[phases over 512 tokens, decode 24083 ms]
+  cb1 encode+commit: 278.5 ms
+  expert io await:   9510.8 ms
+  cb2 encode+commit: 170.0 ms
+  unaccounted (GPU waits): 14124.0 ms
+
+[stop=maxTokens prefill=2940tok/17.63s new=512tok decode=24.08s tok/s=21.260]
+       43.43 real         8.99 user        20.77 sys
+          2347646976  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              327705  page reclaims
+                 979  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+               17310  voluntary context switches
+              376669  involuntary context switches
+        142007342497  instructions retired
+        115651025167  cycles elapsed
+          3204207368  peak memory footprint

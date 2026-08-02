@@ -1,0 +1,12 @@
+**Technical Assessment: TurboFieldfare Runtime Architecture**
+
+TurboFieldfare is a specialized inference engine for Apple Silicon that enables the execution of the Gemma 4 26B-A4B model on hardware with severely constrained memory, specifically targeting 8 GB RAM devices. The system achieves this by decoupling weight storage from active memory usage through a hybrid resident/streamed architecture.
+
+**Resource Constraints and Data Partitioning**
+The primary constraint is a strict ~2 GB RAM budget. To operate within this limit, the runtime partitions model weights into two distinct categories. The "resident" set, comprising approximately 1.35 GB of shared experts and the FP16 Key-Value (KV) cache, remains in physical memory at all times. Conversely, the routed experts, which constitute the bulk of the model’s parameters, are stored on the SSD in a custom `.gturbo` format. These streamed weights are fetched on-demand during inference, allowing the total model footprint (~14.3 GB) to exceed available RAM without causing out-of-memory crashes.
+
+**Prefill vs. Decode Dynamics**
+The runtime handles the prefill (prompt processing) and decode (text generation) phases with different optimization strategies to balance latency and throughput. During prefill, the system employs "chunked prefill," processing prompts in blocks of up to 128 tokens. This allows a single fetched expert to serve multiple token rows, amortizing the cost of SSD I/O. In contrast, the decode phase operates token-by-token. Here, the CPU determines the required expert IDs, checks an in-memory Least Frequently Used (LFU) cache for hits, and issues parallel `pread` calls for cache misses. Metal kernels compute the shared expert branch concurrently with these I/O operations to hide latency, combining results only after all necessary routed weights are retrieved.
+
+**Benchmark Interpretation Limitations**
+Benchmark numbers, such as the 5.1–6.3 tok/s on M2 or 32–36 tok/s on M5, are highly variable and context-dependent. They are not performance ceilings but reference points influenced by prompt length, generation length, page-cache state, and background system activity. Crucially, these metrics assume a cold or warm SSD cache state; results will degrade significantly if the system is under heavy memory pressure or if other memory-intensive applications are running. The benchmarks also do not account for network latency during the initial model installation, which is a one-time cost but distinct from inference performance.

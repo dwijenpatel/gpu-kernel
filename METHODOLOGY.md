@@ -309,6 +309,23 @@ proposed mechanism separates those two measurements, so nothing else can
 explain the gap. Build the control that only the hypothesis survives — the
 curve alone would have been suggestive and arguable.
 
+**A sequential parameter sweep on a streaming workload is confounded by
+monotonic page-cache warming.** Sweeping expert-cache slots 16 -> 128 in
+one sequence produced a curve where the first point read 15.7 tok/s and
+a later re-measurement of the identical configuration read 23.0 —
+a 46% error, larger than the entire effect being measured. Two causes,
+both position-dependent: a concurrent process early in the sequence
+(their own protocol's pgrep check exists for this; running the test
+suite during a measurement violates it just as much as another model
+does), and the OS page cache warming monotonically across the sweep, so
+later configurations always look better on a machine whose RAM can hold
+a useful fraction of the streamed file. Before comparing points from a
+sweep, re-measure the FIRST configuration LAST: if it no longer
+reproduces, the sequence measured cache state, not the parameter.
+Steady-state numbers are comparable only to steady-state numbers, and
+the cold-machine curve is a separate experiment (and on small-RAM
+machines, a different result).
+
 ## 4. Turning op measurements into decisions
 
 **Score the stock path before starting any optimisation.** A campaign
@@ -498,3 +515,4 @@ config that crashed will now refuse for a different reason.
 | 2026-07-26 | treat sub-1% in-process sigma as a floor, not the error bar | same binary, same config read 25.6% and 27.8% in different processes |
 | 2026-07-26 | E2E A/Bs gate output quality, not just invocation | a bf16->half reinterpretation ran a whole arm on garbage and read as a 2.1x slowdown; with the gate and a cast it is a 1.13x win |
 | 2026-07-26 | dtype at an integration boundary is caller contract, like layout | checkpoint is bf16; the kernel is half; nothing warned |
+| 2026-08-01 | re-measure the first sweep point last on streaming workloads | slots sweep first point read 15.7 tok/s, identical config later read 23.0; page-cache warming + a concurrent test suite dwarfed the effect under study |
