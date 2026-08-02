@@ -12,28 +12,30 @@ Chunked prefill runs two nested loops: for each 128-token chunk, for each of
 the 30 layers, read that layer's routed experts and run the chunk through.
 The expert reads in the inner loop are the cost. A 3,015-token prompt is 24
 chunks, and each chunk touches most of the expert pool per layer, so the
-same expert bytes stream from disk ~24 times: 205 GB of reads for a model
-whose experts fit in ~13 GB. Prefill time is almost entirely that I/O (the
-disk sits saturated for the whole phase).
+same expert bytes stream from disk ~24 times: 182 GB of prefill reads for a
+model whose packed experts total ~12 GB. Prefill time is almost entirely
+that I/O (the disk sits saturated for the whole phase).
 
 Read volume is proportional to the number of chunks, so the fix is fewer,
 larger chunks. With a chunk that covers the whole prompt, every layer's
 experts are read once per prefill: one sweep of the file, the I/O floor.
 Prompts up to 4,096 tokens cover today's product context ceiling.
 
-Measured chunk-size sweep (Qwen3.6-35B-A3B from PR #29, 2,940-token prompt,
-prefill phase only), showing the 1/chunks law down to its floor:
+Measured chunk-size sweep (Gemma 4 26B-A4B, this branch, long-synthesis
+prompt with `--max-new 8` so the numbers are prefill-dominated; disk-active
+seconds from 1 Hz `iostat`):
 
-| chunk | prefill disk reads | prefill time |
+| chunk | prefill disk reads | disk-active time |
 |---|---|---|
-| 128 (current) | 228 GB | 63.9 s |
-| 512 | 80 GB | 30.9 s |
-| 1024 | 45 GB | 24.0 s |
-| 2048 | 31 GB | 20.3 s |
-| 4096 | 18 GB | 17.6 s |
+| 128 (current) | 182 GB | 55 s |
+| 512 | 60 GB | 33 s |
+| 1024 | 32 GB | 28 s |
+| 2048 | 22 GB | 26 s |
+| 4096 | 14 GB | 26 s |
 
-18 GB is the install size: one sweep, the floor. 4096 is where the curve
-flattens, hence the new cap.
+14 GB is roughly the install size (13 GB): one sweep, the floor for chunked
+prefill. The time curve flattens once the phase stops being I/O-bound, and
+4,096 covers the product context ceiling, hence the new cap.
 
 ## What changed
 
