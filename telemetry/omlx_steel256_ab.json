@@ -1,0 +1,13 @@
+{
+  "date": "2026-08-01",
+  "question": "does omlx's steel@256 instantiation reprice campaign #3's champion on M5?",
+  "harness": "evolve/prefill_attn/eval_core.py (paired blocks vs mx.fast.sdpa, mlx 0.32.0, M5 10-core)",
+  "arms": {
+    "champion_c3": {"combined": 2.1344, "na_tf_pct": 80.54,
+      "speedups": {"qwen_32k": 2.3564, "qwen_8k": 1.8642, "gqa8_16k": 2.2137}},
+    "omlx_steel256": {"combined": 0.4569, "na_tf_pct": 17.04,
+      "speedups": {"qwen_32k": 0.4939, "qwen_8k": 0.4095, "gqa8_16k": 0.4716},
+      "notes": "causal-only kernel (unmasked raises); built from omlx qwen35_prefill csrc against our venv mlx; defaults q_block=32 k_block=8"}
+  },
+  "verdict": "On M5 the steel@256 instantiation is 2.2x SLOWER than stock mx.fast.sdpa (which dispatches the NAX two-matmul fallback) and 4.7x slower than our champion. Same mechanism as METHODOLOGY's 0.37x fused-ALU incident: steel attention runs on general-purpose ALUs (6.1 TF ceiling), the M5 fallback runs on NAX (15.4 TF). Their fix presumably wins on pre-NAX chips where the fallback is genuinely slow; on M5 it is a regression. Campaign #3's champion is not repriced down; it is revalidated as the only fast hd=256 prefill path measured on M5, and omlx itself is a potential beneficiary."
+}
