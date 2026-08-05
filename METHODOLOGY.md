@@ -386,6 +386,23 @@ attention deficit is worth a large win on a model where every layer
 attends and nearly nothing on a hybrid where 10 of 40 do. Check the target
 architecture before pricing a fix.
 
+**A plan that reuses a kernel outside its tuned regime prices the kernel,
+not the plan. Microbench it at the target shape first.** The speculative
+decoding M2' target (47 ms/round) assumed the runtime's "batched" QMM
+matmuls read weights once for a 9-row batch. Measured at t=9 they cost
+about t GEMVs (forcing QMM over the per-row policy moved a 183.6 ms round
+to 180.5; a QMM-based batched head ran at ~8x its weights-once floor) -
+which the kernel's own dispatch policy had been encoding all along as a
+t>=32 crossover. A ten-minute microbench at t=9 would have corrected the
+target before the build; instead a day of correct orchestration measured
+3.8x off target. A tuning threshold in dispatch code is a measurement
+someone already did: read it as data, then re-verify it at your shape.
+Corollary of the missing-term rule (section 3, #7) at plan time: also
+enumerate what the plan assumes each borrowed kernel amortizes - MoE
+expert reads scale with VERIFIED tokens under speculative decoding, so a
+"batched forward ~ 1.3x one token" model omitted a term that is 2.5x at
+33.9 percent acceptance.
+
 ## 5. Running a search
 
 **Do not start one until a hand-written kernel already beats the
@@ -543,3 +560,4 @@ config that crashed will now refuse for a different reason.
 | 2026-08-01 | re-measure the first sweep point last on streaming workloads | slots sweep first point read 15.7 tok/s, identical config later read 23.0; page-cache warming + a concurrent test suite dwarfed the effect under study |
 | 2026-08-01 | price sync primitives standalone first; test bypasses A/B before adopting | 207 us/waitUntilCompleted explained the whole 9 ms/token gap; the fence-spin "fix" was bit-identical and 15% slower |
 | 2026-08-01 | score overlap optimizations end-to-end, not on the target bucket | prefetch cut I/O await 55% and slowed decode 10%; saturated unified-memory bus re-collects the bytes |
+| 2026-08-05 | microbench a borrowed kernel at the target shape before pricing a plan on it | "batched" QMM cost ~t GEMVs at t=9; M2' round measured 3.8x its target, predicted by the kernel's own t>=32 dispatch crossover |
