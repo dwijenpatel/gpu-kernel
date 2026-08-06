@@ -381,6 +381,18 @@ hypothesis.
 same model was checked on decode to 0.2% and was 3x wrong on prefill,
 because only the decode half had ever been compared with anything.
 
+**A phase counter falling is not the same as time being saved. Score the
+end-to-end number, and check whether the wait you are attacking was ever
+idle.** Expert prefetch cut measured I/O await 56%, from 15.95 to 7.01 ms
+per token, and made decode 11.2% SLOWER. The await had never been idle
+time: the runtime already commits GPU work before issuing the fetch, so the
+counter measured wall time spent in a wait that was overlapped by
+construction, not reclaimable stall. Reclaiming 8.9 ms of it cost 14.1 ms
+elsewhere. Twice now this optimisation has been killed by the end-to-end
+number after its target counter improved, first at a large cache where the
+bus was saturated, then at a small cache where the idle was assumed real.
+Before optimising a wait, prove the machine is doing nothing during it.
+
 **Architecture decides whether a gap is worth anything.** The same 34%
 attention deficit is worth a large win on a model where every layer
 attends and nearly nothing on a hybrid where 10 of 40 do. Check the target
@@ -561,3 +573,4 @@ config that crashed will now refuse for a different reason.
 | 2026-08-01 | price sync primitives standalone first; test bypasses A/B before adopting | 207 us/waitUntilCompleted explained the whole 9 ms/token gap; the fence-spin "fix" was bit-identical and 15% slower |
 | 2026-08-01 | score overlap optimizations end-to-end, not on the target bucket | prefetch cut I/O await 55% and slowed decode 10%; saturated unified-memory bus re-collects the bytes |
 | 2026-08-05 | microbench a borrowed kernel at the target shape before pricing a plan on it | "batched" QMM cost ~t GEMVs at t=9; M2' round measured 3.8x its target, predicted by the kernel's own t>=32 dispatch crossover |
+| 2026-08-06 | a phase counter falling is not time saved; prove the wait was idle before optimising it | prefetch cut I/O await 56% and cost 11.2% throughput at small cache, after the same result at large cache |
