@@ -596,3 +596,5 @@ config that crashed will now refuse for a different reason.
 | 2026-08-06 | a phase counter falling is not time saved; prove the wait was idle before optimising it | prefetch cut I/O await 56% and cost 11.2% throughput at small cache, after the same result at large cache |
 | 2026-08-06 | exercise a fallback directly; a fast path that absorbs every request hides a broken one | the prompt cache's structural path had never executed, read 96% hit, and went to 0 the moment the fast path stopped applying |
 | 2026-08-06 | assert which guard rejected, do not recall it | three fixes landed downstream of a misremembered "entry was nil"; the entry was present and a different guard fired |
+| 2026-08-06 | two points cannot separate a fixed cost from a size-varying rate | a 2-point fit "measured" a 0.71s per-request floor; a 7-point sweep showed ~220 tok/s over a ~1.1s offset, 0.86s of which was expert paging |
+| 2026-08-06 | check the optimisation target is inside the quantity you are optimising | incremental tokenization was queued against ttft; tokenization runs before the prefill window ttft measures, and costs 6-13 ms against a 1.3-2.0 s ttft |
