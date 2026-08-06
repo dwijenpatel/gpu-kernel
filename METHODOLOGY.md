@@ -225,9 +225,9 @@ clean parity. Count invocations and fail loudly on zero.
 
 ## 3. Knowing whether the measurement is real
 
-Eight ways a plausible number has described something that was not
-happening. The first six are measurement errors. The last two are worse,
-because they leave no trace.
+Nine ways a plausible number has described something that was not
+happening. The first six are measurement errors. The last three are
+worse, because they leave no trace.
 
 | # | failure | how it was caught |
 |---|---|---|
@@ -239,6 +239,7 @@ because they leave no trace.
 | 6 | the probe measured an operation nobody calls | reading the production code path |
 | 7 | **the model omitted a term** | **a scaling test contradicted its prediction** |
 | 8 | **the kernel computed nothing at all** | **its "corrupt" output was exactly zero** |
+| 9 | **a fallback path had never once executed** | **the fast path stopped absorbing every request** |
 
 On the seventh: a wrong number gets caught by a sanity check, but a
 missing term keeps a model self-consistent and its output plausible. Our
@@ -258,6 +259,25 @@ precisely what all-zeros looks like after a subtraction. **When output
 is wrong, test the null output before debugging arithmetic**, and treat
 an `if constexpr` dispatch chain with no `else` as a silent no-op
 waiting for the config that misses every branch.
+
+On the ninth: the server's prompt cache has a fast path (the re-rendered
+prompt is a token prefix of the KV) and a structural fallback (splice the
+stored token IDs and bridge the gap). The fast path matched every request
+for months, so the hit rate read 96% and the fallback looked healthy. It
+had never executed. Enabling thinking removed the fast path — reasoning
+lands in the KV and the client never sees it, so no re-render can
+reproduce it — and the rate went to **zero**, exposing two defects in the
+fallback that had been there the whole time. A path that never runs is
+not tested by a green suite or a good metric; the metric is being paid
+for by the path that does run. **Exercise a fallback directly, or
+disable the fast path and watch what the fallback does.**
+
+The corollary is about diagnosis, and it cost three wrong fixes here.
+The first instinct was that the entry was absent, and three changes were
+made downstream of that belief before a test asserted it: the entry was
+present and the guard that fired was elsewhere entirely. **Assert which
+guard rejected, do not recall it.** A one-line assertion in a test
+settles in seconds what a remembered diagnosis will keep mis-answering.
 
 Two habits that catch these cheaply:
 
@@ -574,3 +594,5 @@ config that crashed will now refuse for a different reason.
 | 2026-08-01 | score overlap optimizations end-to-end, not on the target bucket | prefetch cut I/O await 55% and slowed decode 10%; saturated unified-memory bus re-collects the bytes |
 | 2026-08-05 | microbench a borrowed kernel at the target shape before pricing a plan on it | "batched" QMM cost ~t GEMVs at t=9; M2' round measured 3.8x its target, predicted by the kernel's own t>=32 dispatch crossover |
 | 2026-08-06 | a phase counter falling is not time saved; prove the wait was idle before optimising it | prefetch cut I/O await 56% and cost 11.2% throughput at small cache, after the same result at large cache |
+| 2026-08-06 | exercise a fallback directly; a fast path that absorbs every request hides a broken one | the prompt cache's structural path had never executed, read 96% hit, and went to 0 the moment the fast path stopped applying |
+| 2026-08-06 | assert which guard rejected, do not recall it | three fixes landed downstream of a misremembered "entry was nil"; the entry was present and a different guard fired |
