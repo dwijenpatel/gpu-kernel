@@ -601,3 +601,4 @@ config that crashed will now refuse for a different reason.
 | 2026-08-06 | warm the whole arm list, not each cell; the confound accumulates across cells | ordered sweep with double-run cells still drifted 24% on the control (18.53 -> 22.99 tok/s, identical config); round-robin passes cut it to 7.4% |
 | 2026-08-06 | prefer a deterministic mechanism counter to a timing measurement where one exists | hit rate read 46.5% and 87 427 misses BOTH times while tok/s on those same two runs drifted 24% |
 | 2026-08-06 | a mechanism curve does not price itself; score it end to end | 192 slots had the best hit rate (97.7%) and the worst throughput (19.32 tok/s), because the cache evicted the page cache serving its own misses |
+| 2026-08-06 | a deterministic agent trajectory is a BETTER benchmark than a synthetic prompt | mini at temperature 0 replayed byte-identical requests across four runs, so a 16-vs-64 slots A/B had zero drift and isolated the arm exactly |
