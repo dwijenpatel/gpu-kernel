@@ -598,3 +598,6 @@ config that crashed will now refuse for a different reason.
 | 2026-08-06 | assert which guard rejected, do not recall it | three fixes landed downstream of a misremembered "entry was nil"; the entry was present and a different guard fired |
 | 2026-08-06 | two points cannot separate a fixed cost from a size-varying rate | a 2-point fit "measured" a 0.71s per-request floor; a 7-point sweep showed ~220 tok/s over a ~1.1s offset, 0.86s of which was expert paging |
 | 2026-08-06 | check the optimisation target is inside the quantity you are optimising | incremental tokenization was queued against ttft; tokenization runs before the prefill window ttft measures, and costs 6-13 ms against a 1.3-2.0 s ttft |
+| 2026-08-06 | warm the whole arm list, not each cell; the confound accumulates across cells | ordered sweep with double-run cells still drifted 24% on the control (18.53 -> 22.99 tok/s, identical config); round-robin passes cut it to 7.4% |
+| 2026-08-06 | prefer a deterministic mechanism counter to a timing measurement where one exists | hit rate read 46.5% and 87 427 misses BOTH times while tok/s on those same two runs drifted 24% |
+| 2026-08-06 | a mechanism curve does not price itself; score it end to end | 192 slots had the best hit rate (97.7%) and the worst throughput (19.32 tok/s), because the cache evicted the page cache serving its own misses |
