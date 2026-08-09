@@ -28,3 +28,4 @@ telemetry/.sdpa_best
 telemetry/.sdpa_llm_spend
 evolve/*/.ref_cache/
 .DS_Store
+mlx-pr-*.md
