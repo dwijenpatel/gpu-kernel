@@ -80,3 +80,6 @@ python3 tools/llm-farm/farm.py --tag <label> "task prompt"    # or --file task.m
 - Big model is slow (single-digit tok/s, minutes-long tasks are normal;
   it pages 49.6GB from SSD on a 24GB machine). For pipeline tests use
   `serve.sh smoke` instead.
+- NOTE (2026-08-11): the `big` (qwen3-coder-next) and `day` (gpt-oss-20b)
+  model files were deleted to reclaim disk; those serve.sh arms need a
+  re-download before use. `fast`/`lean`/`smoke` remain available.
