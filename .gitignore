@@ -30,3 +30,5 @@ evolve/*/.ref_cache/
 .DS_Store
 *-pr-*.md
 *-evidence.md
+.kvexp/
+.qmmsweep/
