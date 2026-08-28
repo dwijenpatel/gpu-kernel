@@ -223,6 +223,18 @@ A patch bound only one model family's namespace, so a full day of
 "optimised versus stock" comparisons were stock versus stock and read as
 clean parity. Count invocations and fail loudly on zero.
 
+**Score masked ops against the work the mask leaves visible, not the
+full rectangle.** A causal-attention kernel skips key blocks past the
+diagonal. A full-rectangle FLOP denominator credits the skipped work,
+and the credit shrinks as context grows (25% of the rectangle at
+qL=2048/kL=4096, 3% at 32k). A length sweep under that metric
+manufactures a cliff that is not there: the fused hd256 causal prefill
+read 82% at 4k falling to 59% at 32k; corrected to visible work it is
+flat, 61.5% to 57.5%. The tell was hd128 reading 105% of the ceiling —
+an impossible number is a broken denominator, not a fast kernel.
+Cross-shape and cross-length comparisons need the corrected form;
+same-shape before/after ratios are unaffected.
+
 ## 3. Knowing whether the measurement is real
 
 Nine ways a plausible number has described something that was not
@@ -608,3 +620,4 @@ config that crashed will now refuse for a different reason.
 | 2026-08-10 | first contact with an unfamiliar inference binary is ONE bounded probe on an idle machine, never an unattended sweep; check free-RAM headroom against the model size before launch, and put the heaviest-memory arm LAST | a 10-cell llama.cpp sweep launched during active use, heaviest arm (full 16.5 GB wire, slots=0) first, froze the machine within about a minute and forced a hard restart - the third memory-pressure freeze on record, and the second guard (no other model processes) was green the whole time |
 | 2026-08-11 | a claim read out of source is a hypothesis; measure it before it enters the durable record or an upstream ticket | wrote that a VM's "air64_v27" defeated mlx's NAX gate by parsing to 27, from a partial read; the parser assumes a trailing letter, actually yields 2, and one host run with the string forced (360.1 us vs 272.8) showed the gate working - the issue would have been filed on a fiction |
 | 2026-08-25 | before using a repo's test suite as evidence, read its CURRENT documented invocation (docs + CI config), and read the diff of any suspect commit before building around it | ran mlx tests via unittest from habit the same morning upstream documented a new launcher and moved the TF32 env pin into it; ~1,247 phantom failures bisected like a real regression across five builds, while the causal commit's stat (mlx_tests.py -7) was already on screen mid-bisect and its docs diff held the answer |
+| 2026-08-27 | masked ops scored against visible work | a phantom 23-point long-context cliff; hd128 read 105% of ceiling |
