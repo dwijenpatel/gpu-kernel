@@ -5,227 +5,215 @@
 
 <style>
 :root{
-  --ground:#EDF0F3;
-  --surface:#FBFCFD;
-  --surface-2:#E4E9ED;
-  --ink:#151E28;
-  --ink-soft:#5C6B7A;
-  --ink-faint:#8B99A6;
-  --rule:#C6D0D9;
-  --rule-soft:#DAE1E7;
-  --accent:#A32A4E;
-  --accent-wash:#A32A4E14;
-  --steel:#26708F;
-  --steel-wash:#26708F12;
-  --shadow:0 1px 2px #151E280F;
+  --ground:#EDF0F3; --surface:#FBFCFD; --surface-2:#E4E9ED; --surface-3:#D8E0E6;
+  --ink:#151E28; --ink-soft:#5C6B7A; --ink-faint:#8B99A6;
+  --rule:#C6D0D9; --rule-soft:#DAE1E7;
+  --accent:#A32A4E; --accent-wash:#A32A4E14; --accent-mid:#A32A4E40;
+  --steel:#26708F; --steel-wash:#26708F12; --steel-mid:#26708F40;
+  --shadow:0 1px 2px #151E280F; --shadow-lift:0 2px 10px #151E2814;
+  --focus:#A32A4E;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --ground:#0E141B;
-    --surface:#161E27;
-    --surface-2:#1D2731;
-    --ink:#D8E1E9;
-    --ink-soft:#8C9CAB;
-    --ink-faint:#6A7987;
-    --rule:#2C3843;
-    --rule-soft:#222D37;
-    --accent:#EE7091;
-    --accent-wash:#EE709122;
-    --steel:#63B4D6;
-    --steel-wash:#63B4D61C;
-    --shadow:0 1px 2px #00000040;
+    --ground:#0E141B; --surface:#161E27; --surface-2:#1D2731; --surface-3:#26323D;
+    --ink:#D8E1E9; --ink-soft:#8C9CAB; --ink-faint:#6A7987;
+    --rule:#2C3843; --rule-soft:#222D37;
+    --accent:#EE7091; --accent-wash:#EE709122; --accent-mid:#EE709155;
+    --steel:#63B4D6; --steel-wash:#63B4D61C; --steel-mid:#63B4D655;
+    --shadow:0 1px 2px #00000040; --shadow-lift:0 2px 12px #00000055;
+    --focus:#EE7091;
   }
 }
 :root[data-theme="dark"]{
-  --ground:#0E141B;
-  --surface:#161E27;
-  --surface-2:#1D2731;
-  --ink:#D8E1E9;
-  --ink-soft:#8C9CAB;
-  --ink-faint:#6A7987;
-  --rule:#2C3843;
-  --rule-soft:#222D37;
-  --accent:#EE7091;
-  --accent-wash:#EE709122;
-  --steel:#63B4D6;
-  --steel-wash:#63B4D61C;
-  --shadow:0 1px 2px #00000040;
+  --ground:#0E141B; --surface:#161E27; --surface-2:#1D2731; --surface-3:#26323D;
+  --ink:#D8E1E9; --ink-soft:#8C9CAB; --ink-faint:#6A7987;
+  --rule:#2C3843; --rule-soft:#222D37;
+  --accent:#EE7091; --accent-wash:#EE709122; --accent-mid:#EE709155;
+  --steel:#63B4D6; --steel-wash:#63B4D61C; --steel-mid:#63B4D655;
+  --shadow:0 1px 2px #00000040; --shadow-lift:0 2px 12px #00000055;
+  --focus:#EE7091;
 }
 
 *{box-sizing:border-box}
 body{
-  margin:0;
-  background:var(--ground);
-  color:var(--ink);
-  font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-  font-size:16px;
-  line-height:1.62;
-  -webkit-font-smoothing:antialiased;
+  margin:0;background:var(--ground);color:var(--ink);
+  font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,sans-serif;
+  font-size:16px;line-height:1.62;-webkit-font-smoothing:antialiased;
 }
 .wrap{max-width:1180px;margin:0 auto;padding:0 28px 96px}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:2px}
+code{font-family:"IBM Plex Mono",monospace}
 
-/* ---------- header ---------- */
-header{padding:64px 0 40px;border-bottom:2px solid var(--ink);margin-bottom:44px}
-.eyebrow{
-  font-family:"IBM Plex Mono",ui-monospace,monospace;
-  font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;
-  color:var(--accent);font-weight:600;margin:0 0 18px;
-}
-h1{
-  font-family:Archivo,"Helvetica Neue",sans-serif;
-  font-weight:800;font-size:clamp(2.4rem,6vw,4.1rem);
-  line-height:.98;letter-spacing:-.028em;margin:0 0 20px;text-wrap:balance;
-}
+header{padding:60px 0 38px;border-bottom:2px solid var(--ink);margin-bottom:44px}
+.eyebrow{font-family:"IBM Plex Mono",monospace;font-size:11.5px;letter-spacing:.16em;
+  text-transform:uppercase;color:var(--accent);font-weight:600;margin:0 0 18px}
+h1{font-family:Archivo,sans-serif;font-weight:800;font-size:clamp(2.4rem,6vw,4.1rem);
+  line-height:.98;letter-spacing:-.028em;margin:0 0 20px;text-wrap:balance}
 .standfirst{font-size:1.14rem;color:var(--ink-soft);max-width:64ch;margin:0 0 16px}
-.standfirst.tight{margin-bottom:28px}
-.provenance{
-  font-family:"IBM Plex Mono",ui-monospace,monospace;
-  font-size:12px;line-height:1.9;color:var(--ink-faint);
-  border-left:2px solid var(--rule);padding-left:16px;
-}
+.standfirst.tight{margin-bottom:26px}
+.provenance{font-family:"IBM Plex Mono",monospace;font-size:12px;line-height:1.9;
+  color:var(--ink-faint);border-left:2px solid var(--rule);padding-left:16px}
 .provenance b{color:var(--ink-soft);font-weight:500}
 
-/* ---------- sections ---------- */
-section{margin:0 0 72px}
+section{margin:0 0 70px}
 h2{font-family:Archivo,sans-serif;font-weight:700;font-size:1.62rem;letter-spacing:-.018em;margin:0 0 6px;text-wrap:balance}
-h3{font-family:Archivo,sans-serif;font-weight:700;font-size:1.1rem;letter-spacing:-.01em;margin:36px 0 8px}
-.section-note{color:var(--ink-soft);max-width:68ch;margin:0 0 26px}
+h3{font-family:Archivo,sans-serif;font-weight:700;font-size:1.1rem;letter-spacing:-.01em;margin:34px 0 8px}
+.section-note{color:var(--ink-soft);max-width:68ch;margin:0 0 24px}
 p{max-width:68ch}
 .rule-head{display:flex;align-items:baseline;gap:14px;border-top:1px solid var(--ink);padding-top:14px;margin-bottom:8px}
-.rule-head .idx{
-  font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:600;
-  letter-spacing:.1em;color:var(--accent);flex:none;
-}
+.rule-head .idx{font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:600;
+  letter-spacing:.1em;color:var(--accent);flex:none}
 
-/* ---------- definition ---------- */
-.def{
-  display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 14px;
-  font-size:13.6px;line-height:1.55;color:var(--ink-soft);
-  background:var(--steel-wash);
-  border-left:2px solid var(--steel);
-  padding:10px 15px;margin:12px 0;border-radius:0 2px 2px 0;
-  max-width:62ch;
-}
-.def + .def{margin-top:-4px}
-.def-t{
-  font-family:"IBM Plex Mono",monospace;
-  font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;
-  color:var(--steel);font-weight:600;padding-top:3px;white-space:nowrap;
-}
+/* definitions */
+.def{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 14px;
+  font-size:13.6px;line-height:1.56;color:var(--ink-soft);
+  background:var(--steel-wash);border-left:2px solid var(--steel);
+  padding:10px 15px;margin:12px 0;border-radius:0 2px 2px 0;max-width:64ch}
+.def+.def{margin-top:-4px}
+.def-t{font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.09em;
+  text-transform:uppercase;color:var(--steel);font-weight:600;padding-top:3px;white-space:nowrap}
 .def p{margin:0;max-width:none}
-.def p + p{margin-top:6px}
+.def p+p{margin-top:6px}
 .def b{color:var(--ink);font-weight:600}
-@media (max-width:620px){
-  .def{grid-template-columns:1fr;gap:5px}
-  .def-t{padding-top:0}
-}
+.def code{font-size:12.4px;color:var(--ink)}
+@media (max-width:620px){.def{grid-template-columns:1fr;gap:5px}.def-t{padding-top:0}}
 
-/* ---------- spec grid ---------- */
-.spec{
-  display:grid;grid-template-columns:repeat(auto-fit,minmax(172px,1fr));
-  gap:1px;background:var(--rule);border:1px solid var(--rule);
-  border-radius:2px;overflow:hidden;
-}
-.spec div{background:var(--surface);padding:14px 16px}
-.spec dt{
-  font-family:"IBM Plex Mono",monospace;font-size:10.5px;
-  letter-spacing:.11em;text-transform:uppercase;color:var(--ink-faint);margin-bottom:5px;
-}
-.spec dd{
-  margin:0;font-family:"IBM Plex Mono",monospace;
-  font-size:1.28rem;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em;
-}
-.spec dd small{font-size:.6em;font-weight:400;color:var(--ink-soft);letter-spacing:0;display:block;margin-top:2px}
+/* spec */
+.spec{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;
+  background:var(--rule);border:1px solid var(--rule);border-radius:2px;overflow:hidden}
+.spec div{background:var(--surface);padding:13px 15px}
+.spec dt{font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.11em;
+  text-transform:uppercase;color:var(--ink-faint);margin-bottom:5px}
+.spec dd{margin:0;font-family:"IBM Plex Mono",monospace;font-size:1.26rem;font-weight:600;
+  font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.spec dd small{font-size:.6em;font-weight:400;color:var(--ink-soft);display:block;margin-top:2px}
 
-/* ---------- figures ---------- */
-figure{
-  margin:0 0 12px;background:var(--surface);border:1px solid var(--rule);
-  border-radius:3px;padding:22px 20px 16px;box-shadow:var(--shadow);
-}
-.scroll{overflow-x:auto}
-figure svg{display:block;max-width:100%;height:auto;min-width:0;color:var(--ink)}
-.scroll svg{min-width:720px}
-figcaption{
-  margin-top:16px;padding-top:12px;border-top:1px solid var(--rule-soft);
-  font-size:13.6px;color:var(--ink-soft);max-width:80ch;
-}
-figcaption b{color:var(--ink);font-weight:600}
-figcaption p{max-width:none;margin:0}
-figcaption p + p{margin-top:8px}
+/* mermaid plate */
+.plate{background:var(--surface);border:1px solid var(--rule);border-radius:3px;
+  padding:18px;box-shadow:var(--shadow);overflow-x:auto}
+.plate pre.mermaid{margin:0;background:none;border:none;text-align:center;min-width:640px}
 
-/* svg helpers */
-.bx{fill:var(--surface-2);stroke:var(--ink);stroke-width:1.2}
-.bx-a{fill:var(--accent-wash);stroke:var(--accent);stroke-width:1.4}
-.bx-s{fill:var(--steel-wash);stroke:var(--steel);stroke-width:1.4}
-.ln{stroke:var(--ink);stroke-width:1.3;fill:none}
-.ln-a{stroke:var(--accent);stroke-width:1.5;fill:none}
-.ln-s{stroke:var(--steel);stroke-width:1.5;fill:none}
-.t{font-family:"IBM Plex Sans",sans-serif;font-size:12.5px;font-weight:500;fill:var(--ink)}
-.tb{font-family:Archivo,sans-serif;font-size:13.5px;font-weight:700;fill:var(--ink)}
-.m{font-family:"IBM Plex Mono",monospace;font-size:11px;fill:var(--ink-soft)}
-.m-a{font-family:"IBM Plex Mono",monospace;font-size:11px;fill:var(--accent);font-weight:500}
-.m-s{font-family:"IBM Plex Mono",monospace;font-size:11px;fill:var(--steel);font-weight:500}
-.lbl{font-family:"IBM Plex Mono",monospace;font-size:10px;letter-spacing:.09em;fill:var(--ink-faint)}
+/* ---------- explorer ---------- */
+.explorer{border:1px solid var(--rule);border-radius:4px;background:var(--surface);
+  box-shadow:var(--shadow);overflow:hidden}
+.ex-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;
+  padding:12px 18px;border-bottom:1px solid var(--rule);background:var(--surface-2)}
+.ex-bar .lbl{font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--ink-faint)}
+.lenses{display:flex;gap:6px;flex-wrap:wrap}
+.lens{font-family:"IBM Plex Mono",monospace;font-size:11px;padding:4px 10px;
+  border:1px solid var(--rule);background:var(--surface);color:var(--ink-soft);
+  border-radius:2px;cursor:pointer;letter-spacing:.03em}
+.lens[aria-pressed="true"]{background:var(--ink);color:var(--ground);border-color:var(--ink)}
+.hint{font-size:12px;color:var(--ink-faint);margin-left:auto}
 
-/* ---------- stage ledger ---------- */
-.stages{border-top:1px solid var(--ink)}
-.stage{
-  display:grid;grid-template-columns:56px minmax(0,1fr);gap:0 20px;
-  padding:22px 0;border-bottom:1px solid var(--rule-soft);align-items:start;
-}
-.stage-n{
-  font-family:"IBM Plex Mono",monospace;font-size:1.05rem;font-weight:600;
-  color:var(--accent);font-variant-numeric:tabular-nums;padding-top:2px;
-}
-.stage-name{
-  font-family:Archivo,sans-serif;font-weight:700;font-size:1.08rem;
-  letter-spacing:-.01em;margin:0 0 8px;
-}
-.stage-name code{
-  font-family:"IBM Plex Mono",monospace;font-size:.78em;font-weight:500;
-  color:var(--ink-soft);letter-spacing:0;
-}
-.stage p{font-size:15px;color:var(--ink-soft);margin:0 0 10px;max-width:64ch}
-.stage p b{color:var(--ink);font-weight:600}
-.ledger{
-  font-family:"IBM Plex Mono",monospace;font-size:12.5px;line-height:1.9;
-  font-variant-numeric:tabular-nums;background:var(--surface);
-  border:1px solid var(--rule-soft);border-radius:2px;
-  padding:11px 14px;overflow-x:auto;white-space:nowrap;margin-top:14px;max-width:62ch;
-}
-.ledger .arw{color:var(--accent);padding:0 5px}
-.ledger .dim{color:var(--ink-faint)}
-.ledger .cap{
-  display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;
-  color:var(--ink-faint);margin-bottom:4px;
-}
-@media (max-width:620px){.stage{grid-template-columns:38px 1fr;gap:0 14px}}
+.rail{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));
+  gap:1px;background:var(--rule-soft);border-bottom:1px solid var(--rule)}
+.chip{background:var(--surface);border:none;text-align:left;padding:11px 12px 12px;
+  cursor:pointer;font:inherit;color:inherit;display:block;position:relative;
+  border-top:3px solid transparent;transition:background .12s}
+.chip:hover{background:var(--surface-2)}
+.chip[aria-current="true"]{background:var(--surface-3);border-top-color:var(--accent)}
+.chip .cn{font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:600;
+  color:var(--ink-faint);display:block}
+.chip[aria-current="true"] .cn{color:var(--accent)}
+.chip .cnm{font-family:Archivo,sans-serif;font-weight:700;font-size:12.5px;
+  line-height:1.25;display:block;margin:3px 0 4px;letter-spacing:-.005em}
+.chip .cs{font-family:"IBM Plex Mono",monospace;font-size:10px;color:var(--ink-faint);display:block}
+.chip .dot{position:absolute;top:9px;right:10px;width:7px;height:7px;border-radius:50%;opacity:0}
+body[data-lens="cost"] .chip .dot{opacity:1}
+.dot.k-gemm{background:var(--accent)}
+.dot.k-mem{background:var(--steel)}
+.dot.k-free{background:var(--ink-faint)}
+.dot.k-attn{background:var(--ink)}
 
-/* ---------- tables ---------- */
+.panel{padding:26px 24px 30px;min-height:420px}
+.crumb{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;
+  font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--ink-faint);letter-spacing:.05em}
+.crumb button{font:inherit;background:none;border:none;color:var(--steel);cursor:pointer;padding:0;text-decoration:underline}
+.crumb .sep{color:var(--rule)}
+.crumb .now{color:var(--ink)}
+.panel h3.ph{font-family:Archivo,sans-serif;font-weight:800;font-size:1.5rem;
+  letter-spacing:-.02em;margin:0 0 4px}
+.kindtag{display:inline-block;font-family:"IBM Plex Mono",monospace;font-size:10px;
+  letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:2px;
+  border:1px solid var(--rule);color:var(--ink-faint);margin-bottom:14px}
+.panel .lead{font-size:1.02rem;color:var(--ink);max-width:66ch;margin:0 0 4px}
+.panel p{font-size:15px;color:var(--ink-soft);max-width:66ch}
+.panel p b{color:var(--ink);font-weight:600}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:30px;align-items:start}
+@media (max-width:900px){.cols{grid-template-columns:1fr}}
+
+.shapeviz{background:var(--surface-2);border:1px solid var(--rule-soft);border-radius:3px;padding:16px}
+.shapeviz .vt{font-family:"IBM Plex Mono",monospace;font-size:10px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--ink-faint);margin-bottom:10px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:12px;
+  font-family:"IBM Plex Mono",monospace;font-size:10.5px;color:var(--ink-soft)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:1px;margin-right:5px;vertical-align:-1px}
+
+.subs{margin-top:22px;padding-top:18px;border-top:1px solid var(--rule-soft)}
+.subs .st{font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--ink-faint);margin-bottom:10px}
+.subchips{display:flex;flex-wrap:wrap;gap:8px}
+.subchip{font-family:"IBM Plex Sans",sans-serif;font-size:13px;font-weight:500;
+  padding:7px 13px;border:1px solid var(--rule);background:var(--surface);
+  color:var(--ink);border-radius:2px;cursor:pointer}
+.subchip:hover{border-color:var(--steel);color:var(--steel)}
+.subchip[aria-current="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+:root[data-theme="dark"] .subchip[aria-current="true"],
+:root:not([data-theme="light"]) .subchip[aria-current="true"]{color:#0E141B}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]) .subchip[aria-current="true"]{color:#fff}}
+
+.nav{display:flex;gap:10px;margin-top:26px;padding-top:18px;border-top:1px solid var(--rule-soft)}
+.nav button{font-family:"IBM Plex Mono",monospace;font-size:12px;padding:8px 14px;
+  border:1px solid var(--rule);background:var(--surface);color:var(--ink);border-radius:2px;cursor:pointer}
+.nav button:hover:not(:disabled){border-color:var(--ink)}
+.nav button:disabled{opacity:.35;cursor:default}
+
+/* interactive widgets */
+.widget{background:var(--surface-2);border:1px solid var(--rule-soft);border-radius:3px;
+  padding:16px;margin-top:16px}
+.ctrl{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.ctrl label{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--ink-faint);
+  letter-spacing:.08em;text-transform:uppercase}
+input[type=range]{accent-color:var(--accent);flex:1;min-width:140px}
+.readout{font-family:"IBM Plex Mono",monospace;font-size:13px;font-weight:600;
+  font-variant-numeric:tabular-nums;color:var(--accent);min-width:80px}
+.presets{display:flex;gap:5px;flex-wrap:wrap}
+.preset{font-family:"IBM Plex Mono",monospace;font-size:10.5px;padding:3px 8px;
+  border:1px solid var(--rule);background:var(--surface);color:var(--ink-soft);border-radius:2px;cursor:pointer}
+.preset:hover{border-color:var(--accent);color:var(--accent)}
+
+/* tables */
 .tbl-wrap{overflow-x:auto;border:1px solid var(--rule);border-radius:3px;background:var(--surface)}
 table{border-collapse:collapse;width:100%;min-width:560px;font-size:13.6px}
 th,td{text-align:left;padding:11px 16px;border-bottom:1px solid var(--rule-soft)}
-th{
-  font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.1em;
-  text-transform:uppercase;color:var(--ink-faint);font-weight:500;border-bottom:1px solid var(--rule);
-}
+th{font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-faint);font-weight:500;border-bottom:1px solid var(--rule)}
 tbody tr:last-child td{border-bottom:none}
 td.num,th.num{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;text-align:right}
-td code{font-family:"IBM Plex Mono",monospace;font-size:12.5px}
 .hi{color:var(--accent);font-weight:600}
 .muted{color:var(--ink-faint)}
 
-/* ---------- callout ---------- */
-.callout{
-  border-left:3px solid var(--accent);background:var(--accent-wash);
-  padding:18px 22px;border-radius:0 3px 3px 0;margin:26px 0;
-}
+.callout{border-left:3px solid var(--accent);background:var(--accent-wash);
+  padding:18px 22px;border-radius:0 3px 3px 0;margin:24px 0}
 .callout p{margin:0;max-width:66ch}
-.callout p + p{margin-top:10px}
+.callout p+p{margin-top:10px}
+
+figure{margin:0;background:var(--surface);border:1px solid var(--rule);border-radius:3px;
+  padding:20px;box-shadow:var(--shadow)}
+figcaption{margin-top:14px;padding-top:12px;border-top:1px solid var(--rule-soft);
+  font-size:13.6px;color:var(--ink-soft);max-width:80ch}
+figcaption b{color:var(--ink);font-weight:600}
+figcaption p{max-width:none;margin:0}
+figcaption p+p{margin-top:8px}
+svg{display:block;max-width:100%;height:auto}
+.svg-scroll{overflow-x:auto}
 
 footer{border-top:1px solid var(--rule);padding-top:22px;font-size:13px;color:var(--ink-faint);max-width:74ch}
-footer code{font-family:"IBM Plex Mono",monospace;font-size:12px}
-code{font-family:"IBM Plex Mono",monospace}
+footer code{font-size:12px}
+
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
 
 <div class="wrap">
@@ -233,8 +221,8 @@ code{font-family:"IBM Plex Mono",monospace}
 <header>
   <p class="eyebrow">Measured architecture · Qwen3.6-35B-A3B</p>
   <h1>The Attention Path</h1>
-  <p class="standfirst">A large language model turns text into numbers, then pushes those numbers through the same block of arithmetic forty times. This page follows one pass through the part of that block called attention — the step where each word gets to look at the words around it.</p>
-  <p class="standfirst tight">Every number here was read out of a real model file, not copied from a specification. Terms are defined where they first appear, so you can read straight through.</p>
+  <p class="standfirst">A language model turns text into arrays of numbers, then pushes those arrays through the same block of arithmetic forty times. This page follows one pass through the part of that block called attention. Attention is the step where each token reads the tokens around it.</p>
+  <p class="standfirst tight">Every number comes from a model file on disk. Click any step to open it. Several steps drill down further. Two include interactive controls.</p>
   <div class="provenance">
     <b>source</b> &nbsp;~/models/qwen3.6-35b-mlx-4bit/config.json + *.safetensors<br>
     <b>code</b> &nbsp;&nbsp;&nbsp;mlx_lm/models/qwen3_next.py :: Qwen3NextAttention<br>
@@ -243,592 +231,779 @@ code{font-family:"IBM Plex Mono",monospace}
 </header>
 
 <section>
-  <div class="rule-head"><span class="idx">START</span><h2 style="margin:0">How to read this page</h2></div>
-  <p class="section-note">Three ideas carry the whole document. Everything else builds on them.</p>
+  <div class="rule-head"><span class="idx">START</span><h2 style="margin:0">Terms used throughout</h2></div>
+  <p class="section-note">The rest of the page uses these terms. Each is defined here before its first use.</p>
 
-  <div class="def">
-    <span class="def-t">array</span>
-    <div>
-      <p>A grid of numbers. A list of 2048 numbers is a one-dimensional array. A spreadsheet is two-dimensional. Models work in three and four dimensions routinely.</p>
-      <p>Its <b>shape</b> is just the size of each dimension, written in brackets. Nothing more.</p>
-    </div>
-  </div>
+  <div class="def"><span class="def-t">token</span><div>
+    <p>The unit a model actually processes. <b>A token is not a word.</b> It is a chunk of characters chosen by a compression algorithm. A token is often a whole common word. It is often a word fragment. It is sometimes a space or a piece of punctuation.</p>
+    <p>"Tokenization" typically produces around 1.3 tokens per English word. "Unhappiness" may split into three. This distinction matters everywhere: context limits, memory costs, and billing are all counted in tokens, never words.</p>
+  </div></div>
 
-  <div class="def">
-    <span class="def-t">[B, L, 2048]</span>
-    <div>
-      <p>The shape notation used throughout. Read it right to left:</p>
-      <p><b>2048</b> numbers describing one word. <b>L</b> words in the text. <b>B</b> separate texts being processed at the same time, for efficiency.</p>
-      <p>So <code>[8, 100, 2048]</code> is eight documents, a hundred words each, 2048 numbers per word — 1,638,400 numbers in total.</p>
-    </div>
-  </div>
+  <div class="def"><span class="def-t">tensor</span><div>
+    <p>A grid of numbers with any number of dimensions. A list is one-dimensional, a table is two-dimensional, and models routinely use three and four.</p>
+    <p>Its <b>shape</b> lists the size of each dimension.</p>
+  </div></div>
 
-  <div class="def">
-    <span class="def-t">projection</span>
-    <div>
-      <p>Multiplying by a learned matrix. It is the one operation a model actually learns; everything else is fixed arithmetic.</p>
-      <p>Written here as <code>2048 → 8192</code>, meaning the matrix takes a 2048-number vector in and produces an 8192-number vector out. The matrix itself holds 2048 × 8192 learned values.</p>
-    </div>
-  </div>
+  <div class="def"><span class="def-t">B × L × 2048</span><div>
+    <p>The shape notation used throughout. Read it right to left: <b>2048</b> numbers describing one token; <b>L</b> tokens in the sequence; <b>B</b> independent sequences processed together, because hardware is more efficient on large batches.</p>
+    <p>So <code>8 × 100 × 2048</code> is eight sequences of a hundred tokens each, or 1,638,400 numbers in total.</p>
+  </div></div>
 
-  <p>One more piece of vocabulary before the numbers.</p>
+  <div class="def"><span class="def-t">hidden state</span><div>
+    <p>The tensor the model carries for each token as it moves through the layers, also called the <b>residual stream</b>. In this model it is 2048 numbers wide from the first layer to the last.</p>
+  </div></div>
 
-  <div class="def">
-    <span class="def-t">hidden state</span>
-    <div><p>The vector the model carries for each word as it moves through the layers. It starts as a plain dictionary lookup and gets refined forty times. In this model it is 2048 numbers wide the whole way through.</p></div>
-  </div>
+  <div class="def"><span class="def-t">head</span><div>
+    <p>Attention runs as several independent copies in parallel. Each copy is a <b>head</b>, and each operates on its own separate group of numbers.</p>
+    <p>The <b>head width</b> is how many numbers one head operates on. This model has 16 query heads of width 256. Step 03 covers how the heads are formed.</p>
+  </div></div>
 
-  <div class="def">
-    <span class="def-t">bf16</span>
-    <div><p>The number format. Each value takes <b>2 bytes</b> instead of the 4 a normal float uses. Half the memory, slightly less precision, and enough range that nothing overflows.</p></div>
-  </div>
+  <h3>Two operations that both use a large learned matrix</h3>
+  <p>These two operations are often described in the same terms. They are not the same operation, and the difference determines what limits their speed.</p>
+
+  <div class="def"><span class="def-t">linear layer</span><div>
+    <p>Also called a <b>projection</b> or a fully-connected layer. It computes <code>y = W x</code>: a genuine matrix multiplication against a learned <b>weight matrix</b> <code>W</code>. On a GPU this is a <b>GEMM</b>, general matrix multiply. GPU hardware is built to run this operation.</p>
+    <p>Written here as <code>2048 → 8192</code>, meaning <code>W</code> has 8192 rows and 2048 columns and holds 16,777,216 learned values. This model sets <code>attention_bias: false</code>. There is no added bias term. The layers compute <code>W x</code> and nothing else.</p>
+  </div></div>
+
+  <div class="def"><span class="def-t">embedding lookup</span><div>
+    <p>A different operation, despite also involving a large learned matrix. The <b>embedding table</b> has one row per token in the vocabulary. Given token id 4,213, the model copies row 4,213. That copy is called a <b>gather</b>, or an indexed lookup.</p>
+    <p>A gather is formally equivalent to multiplying the table by a one-hot vector. Implementations do not do this. A gather reads 2048 numbers. The equivalent matrix multiply would read 508 million.</p>
+    <p><b>The difference determines what limits speed.</b> A linear layer performs many arithmetic operations and is limited by arithmetic throughput. A gather performs no arithmetic and is limited by memory speed. An optimization for one does not help the other.</p>
+  </div></div>
 </section>
 
 <section>
   <div class="rule-head"><span class="idx">SPEC</span><h2 style="margin:0">The model, measured</h2></div>
-  <p class="section-note">Read from the checkpoint on disk. One number here is a genuine surprise, flagged below the table.</p>
+  <p class="section-note">Values read from the checkpoint on disk. Every term below is defined above or at the step named.</p>
   <dl class="spec">
     <div><dt>vocabulary</dt><dd>248,320<small>distinct tokens</small></dd></div>
-    <div><dt>hidden state</dt><dd>2,048<small>numbers per word</small></dd></div>
+    <div><dt>hidden state</dt><dd>2,048<small>numbers per token</small></dd></div>
     <div><dt>layers</dt><dd>40<small>30 linear + 10 full</small></dd></div>
     <div><dt>query heads</dt><dd>16<small>parallel viewpoints</small></dd></div>
     <div><dt>key/value heads</dt><dd>2<small>shared 8 ways</small></dd></div>
     <div><dt>head width</dt><dd>256<small>numbers per head</small></dd></div>
     <div><dt>attention width</dt><dd>4,096<small>16 heads × 256</small></dd></div>
-    <div><dt>position dims</dt><dd>64<small>of 256 per head</small></dd></div>
+    <div><dt>rotated dims</dt><dd>64<small>of 256 · see step 06</small></dd></div>
     <div><dt>max context</dt><dd>262,144<small>tokens</small></dd></div>
     <div><dt>number format</dt><dd>bf16<small>2 bytes each</small></dd></div>
   </dl>
+</section>
 
-  <div class="callout">
-    <p>Attention works in <b>4,096</b> dimensions while the hidden state is only 2,048 wide. The common assumption is that the head width equals the hidden state divided by the head count, which would give 128 here. It is 256. The attention block is twice as wide as that rule predicts.</p>
+<section>
+  <div class="rule-head"><span class="idx">MAP</span><h2 style="margin:0">The whole block</h2></div>
+  <p class="section-note">Every step in one diagram. The explorer below opens any of them.</p>
+  <div class="plate">
+<pre class="mermaid">
+%%{init:{'theme':'base','themeVariables':{'background':'transparent','primaryColor':'#DCE4EA','primaryTextColor':'#151E28','primaryBorderColor':'#26708F','lineColor':'#7C8B99','secondaryColor':'#F0DCE2','tertiaryColor':'#E4E9ED','fontSize':'13px','fontFamily':'IBM Plex Sans, sans-serif','clusterBkg':'transparent','clusterBorder':'#7C8B99'}}}%%
+flowchart TB
+  T0["00 tokenize<br/>text to ids · B × L"]
+  T1["01 embedding gather<br/>B × L × 2048"]
+  T0 --> T1
+  subgraph BLK["one attention block — repeated 40 times"]
+    direction TB
+    S2["02 RMSNorm"]
+    S3["03 q_proj GEMM<br/>2048 to 8192"]
+    S4["04 k_proj and v_proj GEMM<br/>2048 to 512 each"]
+    S5["05 per-head RMSNorm"]
+    S6["06 rotary position<br/>64 of 256 dims"]
+    S7["07 KV cache write"]
+    S8["08 attention<br/>score · scale · mask · softmax · mix"]
+    S9["09 merge heads<br/>to B × L × 4096"]
+    S10["10 output gate<br/>multiply by sigmoid"]
+    S11["11 o_proj GEMM<br/>4096 to 2048"]
+    S12["12 residual add and RMSNorm"]
+    S2 --> S3
+    S2 --> S4
+    S3 -->|"queries 4096"| S5
+    S3 -.->|"gate 4096 held aside"| S10
+    S4 -->|"keys 512"| S5
+    S4 -->|"values 512, unchanged"| S7
+    S5 --> S6
+    S6 --> S7
+    S7 --> S8
+    S8 --> S9
+    S9 --> S10
+    S10 --> S11
+    S11 --> S12
+  end
+  T1 --> S2
+  S12 --> FFN["feed-forward network<br/>mixture of 256 experts, 8 active"]
+</pre>
   </div>
 </section>
 
 <section>
-  <div class="rule-head"><span class="idx">FIG 1</span><h2 style="margin:0">The whole path at a glance</h2></div>
-  <p class="section-note">Data enters at the left and leaves at the bottom. Red marks the two parts that are easy to miss: the position encoding and the gate. Blue marks the deliberately narrow shared path. The next section walks each box in order.</p>
+  <div class="rule-head"><span class="idx">EXPLORE</span><h2 style="margin:0">Step through it</h2></div>
+  <p class="section-note">Click a step to open it. Steps marked with a chevron drill down further. Arrow keys move between steps. Escape drills back out.</p>
 
-  <figure class="scroll">
-  <svg viewBox="0 0 1120 500" role="img" aria-label="Data flow through one attention block. The hidden state is normalized, then fed to three projections producing queries, keys and values. The query projection also emits a gate. Queries and keys are normalized per head and rotated to encode position. Keys and values enter a cache. Attention runs with 16 query heads sharing 2 key-value heads. The result is multiplied by the sigmoid of the gate, projected back to 2048 numbers, and added to the residual stream before the feed-forward network.">
-    <defs>
-      <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M0,1 L9,5 L0,9 z" fill="currentColor"/>
-      </marker>
-      <marker id="ar-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M0,1 L9,5 L0,9 z" fill="var(--accent)"/>
-      </marker>
-      <marker id="ar-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M0,1 L9,5 L0,9 z" fill="var(--steel)"/>
-      </marker>
-    </defs>
-
-    <rect class="bx" x="24" y="182" width="120" height="56" rx="2"/>
-    <text class="t" x="84" y="204" text-anchor="middle">normalize</text>
-    <text class="m" x="84" y="222" text-anchor="middle">[B, L, 2048]</text>
-
-    <polyline class="ln" points="144,210 164,210 164,75 180,75" marker-end="url(#ar)"/>
-    <polyline class="ln-s" points="144,210 164,210 164,220 180,220" marker-end="url(#ar-s)"/>
-    <polyline class="ln-s" points="164,220 164,300 180,300" marker-end="url(#ar-s)"/>
-
-    <rect class="bx" x="180" y="49" width="120" height="52" rx="2"/>
-    <text class="tb" x="240" y="70" text-anchor="middle">queries</text>
-    <text class="m" x="240" y="88" text-anchor="middle">2048 → 8192</text>
-
-    <rect class="bx-s" x="180" y="194" width="120" height="52" rx="2"/>
-    <text class="tb" x="240" y="215" text-anchor="middle">keys</text>
-    <text class="m-s" x="240" y="233" text-anchor="middle">2048 → 512</text>
-
-    <rect class="bx-s" x="180" y="274" width="120" height="52" rx="2"/>
-    <text class="tb" x="240" y="295" text-anchor="middle">values</text>
-    <text class="m-s" x="240" y="313" text-anchor="middle">2048 → 512</text>
-
-    <line class="ln" x1="300" y1="75" x2="322" y2="75"/>
-    <circle cx="322" cy="75" r="3" fill="var(--ink)"/>
-    <polyline class="ln-a" points="322,75 322,40 620,40" marker-end="url(#ar-a)"/>
-    <text class="m-a" x="336" y="33">half the output is a gate — 4096 values, held aside</text>
-    <polyline class="ln" points="322,75 322,110 340,110" marker-end="url(#ar)"/>
-    <text class="m" x="336" y="128">16 heads × 256</text>
-
-    <rect class="bx" x="340" y="86" width="100" height="48" rx="2"/>
-    <text class="t" x="390" y="105" text-anchor="middle">normalize</text>
-    <text class="m" x="390" y="122" text-anchor="middle">each head</text>
-
-    <rect class="bx-s" x="340" y="196" width="100" height="48" rx="2"/>
-    <text class="t" x="390" y="215" text-anchor="middle">normalize</text>
-    <text class="m-s" x="390" y="232" text-anchor="middle">each head</text>
-
-    <line class="ln" x1="440" y1="110" x2="480" y2="110" marker-end="url(#ar)"/>
-    <line class="ln-s" x1="440" y1="220" x2="480" y2="220" marker-end="url(#ar-s)"/>
-
-    <rect class="bx-a" x="480" y="86" width="100" height="48" rx="2"/>
-    <text class="t" x="530" y="105" text-anchor="middle">position</text>
-    <text class="m-a" x="530" y="122" text-anchor="middle">64 of 256</text>
-
-    <rect class="bx-a" x="480" y="196" width="100" height="48" rx="2"/>
-    <text class="t" x="530" y="215" text-anchor="middle">position</text>
-    <text class="m-a" x="530" y="232" text-anchor="middle">64 of 256</text>
-
-    <line class="ln-s" x1="300" y1="300" x2="620" y2="300" marker-end="url(#ar-s)"/>
-    <text class="m-s" x="420" y="292">values skip both steps — they carry content, not position</text>
-
-    <line class="ln" x1="580" y1="110" x2="750" y2="110" marker-end="url(#ar)"/>
-    <line class="ln-s" x1="580" y1="220" x2="620" y2="220" marker-end="url(#ar-s)"/>
-
-    <rect class="bx-s" x="620" y="196" width="96" height="128" rx="2"/>
-    <text class="tb" x="668" y="242" text-anchor="middle">cache</text>
-    <text class="m-s" x="668" y="260" text-anchor="middle">2 heads</text>
-    <text class="m-s" x="668" y="276" text-anchor="middle">2 KB / word</text>
-    <line class="ln-s" x1="716" y1="260" x2="750" y2="260" marker-end="url(#ar-s)"/>
-
-    <rect class="bx" x="750" y="90" width="106" height="240" rx="2"/>
-    <text class="tb" x="803" y="180" text-anchor="middle">attention</text>
-    <text class="m" x="803" y="202" text-anchor="middle">score</text>
-    <text class="m" x="803" y="218" text-anchor="middle">mask</text>
-    <text class="m" x="803" y="234" text-anchor="middle">softmax</text>
-    <text class="m" x="803" y="250" text-anchor="middle">mix</text>
-
-    <polyline class="ln-a" points="620,40 930,40 930,192" marker-end="url(#ar-a)"/>
-    <line class="ln" x1="856" y1="210" x2="912" y2="210" marker-end="url(#ar)"/>
-    <text class="m" x="884" y="202" text-anchor="middle">4096</text>
-    <circle cx="930" cy="210" r="17" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.4"/>
-    <text class="tb" x="930" y="215" text-anchor="middle" fill="var(--accent)">×</text>
-
-    <line class="ln" x1="947" y1="210" x2="975" y2="210" marker-end="url(#ar)"/>
-    <rect class="bx" x="975" y="184" width="120" height="52" rx="2"/>
-    <text class="tb" x="1035" y="205" text-anchor="middle">back down</text>
-    <text class="m" x="1035" y="223" text-anchor="middle">4096 → 2048</text>
-
-    <polyline class="ln" points="1035,236 1035,410 560,410" marker-end="url(#ar)"/>
-
-    <rect class="bx" x="24" y="386" width="512" height="48" rx="2"/>
-    <text class="t" x="280" y="405" text-anchor="middle">add back to the input, normalize again</text>
-    <text class="m" x="280" y="423" text-anchor="middle">[B, L, 2048]</text>
-    <line class="ln" x1="280" y1="434" x2="280" y2="462" marker-end="url(#ar)"/>
-    <text class="tb" x="296" y="470">feed-forward network — where this page ends</text>
-
-    <text class="lbl" x="24" y="26">ONE OF THE 10 FULL-ATTENTION LAYERS</text>
-  </svg>
-  <figcaption>
-    <p><b>Two details are worth spotting now.</b> The queries box outputs 8192 numbers but attention only needs 4096. The other half is set aside and used at the very end, at the red multiply. And the values line runs straight across, skipping the normalize and position steps that the queries and keys both go through.</p>
-  </figcaption>
-  </figure>
-</section>
-
-<section>
-  <div class="rule-head"><span class="idx">WALKTHROUGH</span><h2 style="margin:0">Thirteen steps, in order</h2></div>
-  <p class="section-note">Each step lists what goes in and what comes out. New terms are defined immediately before they are used.</p>
-
-  <div class="stages">
-
-    <div class="stage">
-      <div class="stage-n">00</div>
-      <div>
-        <p class="stage-name">Split the text into tokens</p>
-        <div class="def"><span class="def-t">token</span><div><p>A chunk of text, usually a common word or a fragment of a longer one. Models do not work with letters or whole words; they work with these chunks. "Unhappiness" might become three tokens.</p></div></div>
-        <div class="def"><span class="def-t">vocabulary</span><div><p>The complete list of tokens a model knows. Each one has a number. This model knows <b>248,320</b>, which is roughly twice what models of two years ago used.</p></div></div>
-        <p>The text becomes a list of integers. No arithmetic yet, just lookup in a fixed table.</p>
-        <div class="ledger"><span class="cap">shape</span>text <span class="arw">→</span> [B, L] <span class="dim">whole numbers</span></div>
+  <div class="explorer">
+    <div class="ex-bar">
+      <span class="lbl">colour by</span>
+      <div class="lenses" role="group" aria-label="Colour the steps by">
+        <button class="lens" data-lens="none" aria-pressed="true">nothing</button>
+        <button class="lens" data-lens="cost" aria-pressed="false">what it costs</button>
       </div>
+      <span class="hint" id="lensHint"></span>
     </div>
-
-    <div class="stage">
-      <div class="stage-n">01</div>
-      <div>
-        <p class="stage-name">Look up a vector for each token</p>
-        <div class="def"><span class="def-t">embedding table</span><div><p>A giant lookup table with one row per token. Here it is <b>248,320 rows by 2,048 columns</b>. Each row is that token's starting vector — the model's learned notion of what the token means, before any context is considered.</p></div></div>
-        <div class="def"><span class="def-t">gather</span><div><p>Copying selected rows out of a table by their row number. Nothing is computed. It is a lookup, and it is the cheapest operation in the whole model in arithmetic terms — but it reads a lot of memory, which is what makes it slow.</p></div></div>
-        <p>The list of integers becomes a list of vectors. This is the only place raw token identity enters the model.</p>
-        <p class="muted" style="font-size:13.5px">In this file the table is compressed to about 4 bits per number, so a row costs 1,152 bytes on disk and expands to 4,096 bytes in use.</p>
-        <div class="ledger"><span class="cap">shape</span>[B, L] <span class="arw">→</span> [B, L, 2048]</div>
-      </div>
-    </div>
-
-    <div class="stage">
-      <div class="stage-n">02</div>
-      <div>
-        <p class="stage-name">Normalize before doing anything</p>
-        <div class="def">
-          <span class="def-t">normalize</span>
-          <div>
-            <p>Rescaling a vector so its values sit in a predictable range. Without it, values drift larger or smaller with each of the forty layers, and eventually overflow or vanish.</p>
-            <p>The method here is <b>RMSNorm</b>: compute the root mean square of the vector — square every value, average them, take the square root — then divide every value by that. The result always has the same overall magnitude regardless of what came in. A learned scale is then applied per position, so the model can still emphasize some dimensions.</p>
-            <p>A tiny constant (<code>0.000001</code>) is added inside the square root so a vector of all zeros cannot cause a division by zero.</p>
-          </div>
-        </div>
-        <p>The older, more common alternative also subtracts the mean and adds an offset. This one skips both, which is measurably cheaper and works just as well.</p>
-        <div class="ledger"><span class="cap">shape</span>[B, L, 2048] <span class="arw">→</span> [B, L, 2048] <span class="dim">unchanged</span></div>
-      </div>
-    </div>
-
-    <div class="stage">
-      <div class="stage-n">03</div>
-      <div>
-        <p class="stage-name">Produce the queries — and a gate</p>
-        <div class="def">
-          <span class="def-t">query, key, value</span>
-          <div>
-            <p>Attention gives every word three derived vectors. A useful, if loose, analogy: the <b>query</b> is what this word is looking for; the <b>key</b> is what a word advertises about itself; the <b>value</b> is the information a word passes on when something matches it.</p>
-            <p>Matching happens between queries and keys. What actually gets transferred is values.</p>
-          </div>
-        </div>
-        <div class="def"><span class="def-t">head</span><div><p>Attention runs several independent copies in parallel, each on its own slice of the numbers. Each copy is a <b>head</b>, and each can learn a different relationship — one might track grammatical subjects, another might track quotation marks. This model has <b>16</b> query heads of <b>256</b> numbers each.</p></div></div>
-        <div class="def"><span class="def-t">reshape</span><div><p>Reading the same numbers under a different grouping. Nothing moves and nothing changes value. Turning 8,192 numbers into "16 groups of 512" is purely a change of bookkeeping, and costs nothing.</p></div></div>
-        <p>One projection produces <b>8,192</b> numbers. That is twice the 4,096 the 16 heads need. Regroup them as 16 blocks of 512, then split each block down the middle: the first 256 numbers are that head's query, the last 256 are set aside as a <b>gate</b> for step 10.</p>
-        <div class="ledger"><span class="cap">shape</span>[B, L, 2048]<br><span class="arw">→</span> [B, L, 8192]<br><span class="arw">→</span> [B, L, 16, 256] <span class="dim">queries</span><br><span class="arw">→</span> [B, L, 4096] <span class="dim">gate, saved for later</span></div>
-      </div>
-    </div>
-
-    <div class="stage">
-      <div class="stage-n">04</div>
-      <div>
-        <p class="stage-name">Produce the keys and values</p>
-        <p>Two more projections, but far smaller: <b>512</b> numbers each, which is only <b>2</b> heads' worth rather than 16.</p>
-        <p>This is deliberate. Sixteen query heads will share these two sets of keys and values, eight queries to each. Figure 2 shows how, and the cost table shows what it buys.</p>
-        <div class="ledger"><span class="cap">shape</span>[B, L, 2048]<br><span class="arw">→</span> [B, L, 512] <span class="dim">twice — keys and values</span><br><span class="arw">→</span> [B, L, 2, 256] <span class="dim">each</span></div>
-      </div>
-    </div>
-
-    <div class="stage">
-      <div class="stage-n">05</div>
-      <div>
-        <p class="stage-name">Normalize each head separately</p>
-        <p>The same RMSNorm from step 02, but applied to the 256 numbers of each head on its own rather than the whole vector at once.</p>
-        <p>This exists purely for numerical stability. Step 08 multiplies queries against keys, and if either grows large the result overflows the range the arithmetic can represent. Bounding both first prevents that. It is a fix for a hardware limit, not a modelling idea.</p>
-        <div class="ledger"><span class="cap">shape</span>[B, L, 16, 256] <span class="arw">→</span> unchanged<br>[B, L, 2, 256] &nbsp;<span class="arw">→</span> unchanged</div>
-      </div>
-    </div>
-
-    <div class="stage">
-      <div class="stage-n">06</div>
-      <div>
-        <p class="stage-name">Encode where each word sits</p>
-        <div class="def">
-          <span class="def-t">position encoding</span>
-          <div>
-            <p>Attention compares every word against every other word, and that comparison has no built-in sense of order. Without help, "dog bites man" and "man bites dog" look identical to it. Position encoding is what supplies the order.</p>
-            <p>This model uses <b>rotation</b>. It takes pairs of numbers inside each head, treats each pair as a point on a flat plane, and spins that point by an angle proportional to the word's position. Figure 3 covers why rotation rather than addition.</p>
-          </div>
-        </div>
-        <p>Only <b>64 of the 256</b> numbers in each head get rotated. The other 192 are left exactly as they were, free to carry meaning that should not depend on where the word sits.</p>
-        <p>Applied to queries and keys only. Values are untouched, because they carry the content being passed along rather than the question of who should receive it.</p>
-        <div class="ledger"><span class="cap">shape</span>[B, 16, L, 256] <span class="arw">→</span> unchanged<br>[B, 2, L, 256] &nbsp;<span class="arw">→</span> unchanged</div>
-      </div>
-    </div>
-
-    <div class="stage">
-      <div class="stage-n">07</div>
-      <div>
-        <p class="stage-name">Store the keys and values</p>
-        <div class="def">
-          <span class="def-t">cache</span>
-          <div>
-            <p>When generating text one word at a time, the keys and values of all the earlier words never change. Recomputing them for every new word would repeat the same arithmetic thousands of times.</p>
-            <p>So they are kept. The cost is memory that grows with the length of the conversation, and on a laptop that memory is the binding constraint. The cost table quantifies it.</p>
-          </div>
-        </div>
-        <p>Note the ordering: rotation happens in step 06, <i>before</i> the write. What sits in the cache already has its position baked in.</p>
-        <div class="ledger"><span class="cap">shape</span>keys, values <span class="arw">→</span> [B, 2, S, 256]<br><span class="dim">S = every word so far, not just the new ones</span></div>
-      </div>
-    </div>
-
-    <div class="stage">
-      <div class="stage-n">08</div>
-      <div>
-        <p class="stage-name">Attention itself</p>
-        <p>Four operations, in sequence.</p>
-        <div class="def"><span class="def-t">1 · score</span><div><p>For every pair of words, multiply the query of one by the key of the other, position by position, and add up the results. This is a <b>dot product</b>. It yields a single number saying how well the two align. Do this for all pairs and you get a grid of scores.</p></div></div>
-        <div class="def"><span class="def-t">2 · scale</span><div><p>Divide every score by <b>16</b>. That is the square root of 256, the head width. Adding up 256 products makes naturally large numbers, and the next step behaves badly on large inputs. Dividing by the square root of the width is the standard correction and keeps the scores in a workable range.</p></div></div>
-        <div class="def"><span class="def-t">3 · mask</span><div><p>Force the score to negative infinity wherever a word would be looking at a word that comes <b>after</b> it. This is the <b>causal</b> mask. It is what makes the model able to write left to right: while predicting word 50 it must not see word 51.</p></div></div>
-        <div class="def"><span class="def-t">4 · softmax and mix</span><div><p><b>Softmax</b> converts a row of scores into positive weights that add up to exactly 1 — a set of proportions. The masked entries, being negative infinity, come out as exactly 0.</p><p>Then take a <b>weighted sum</b>: multiply each word's value vector by its weight and add them all together. A word with weight 0.6 contributes 60% of the result. That sum is the head's output.</p></div></div>
-        <p>The 2 sets of keys and values are shared across the 16 query heads inside this step. They are read repeatedly, never copied 16 times.</p>
-        <div class="ledger"><span class="cap">shape</span>queries [B,16,L,256] · keys [B,2,S,256]<br><span class="arw">→</span> [B, 16, L, S] <span class="dim">the score grid</span><br><span class="arw">→</span> [B, 16, L, 256] <span class="dim">after mixing values</span></div>
-      </div>
-    </div>
-
-    <div class="stage">
-      <div class="stage-n">09</div>
-      <div>
-        <p class="stage-name">Put the heads back together</p>
-        <p>Sixteen separate 256-number results become one 4,096-number vector per word. Another reshape — free.</p>
-        <div class="ledger"><span class="cap">shape</span>[B, 16, L, 256] <span class="arw">→</span> [B, L, 4096]</div>
-      </div>
-    </div>
-
-    <div class="stage">
-      <div class="stage-n">10</div>
-      <div>
-        <p class="stage-name">Apply the gate</p>
-        <div class="def"><span class="def-t">sigmoid</span><div><p>A function that squashes any number into the range 0 to 1. Large negative inputs come out near 0; large positive inputs come out near 1.</p></div></div>
-        <div class="def"><span class="def-t">gate</span><div><p>A learned multiplier applied value by value. Multiplying by something near 0 silences a signal; near 1 passes it through. It gives the model a volume knob it can set per word.</p></div></div>
-        <p>Take the 4,096 numbers set aside back in step 03, push them through sigmoid, and multiply the attention output by the result.</p>
-        <p>The model can therefore mute a head's contribution for one particular word without changing what that head attended to. Attention decides <i>where to look</i>; the gate decides <i>how much of what it found to keep</i>.</p>
-        <div class="ledger"><span class="cap">shape</span>[B, L, 4096] × sigmoid([B, L, 4096])<br><span class="arw">→</span> [B, L, 4096]</div>
-      </div>
-    </div>
-
-    <div class="stage">
-      <div class="stage-n">11</div>
-      <div>
-        <p class="stage-name">Project back down</p>
-        <p>One more projection returns the 4,096 numbers to the 2,048 the hidden state uses. This is the only place the wide attention space collapses back.</p>
-        <div class="ledger"><span class="cap">shape</span>[B, L, 4096] <span class="arw">→</span> [B, L, 2048]</div>
-      </div>
-    </div>
-
-    <div class="stage">
-      <div class="stage-n">12</div>
-      <div>
-        <p class="stage-name">Add back, normalize, hand off</p>
-        <div class="def">
-          <span class="def-t">residual</span>
-          <div>
-            <p>The block <b>adds</b> its result to its own input instead of replacing it. Each layer therefore contributes an adjustment rather than a rewrite.</p>
-            <p>This is what makes 40 stacked layers trainable at all. It also means a layer that has nothing useful to add can output near-zero and do no harm.</p>
-          </div>
-        </div>
-        <p>Add, then normalize once more. What comes out is the input to the feed-forward network, and the end of this page.</p>
-        <div class="def"><span class="def-t">what comes next</span><div><p>The feed-forward network here is a <b>mixture of experts</b>: 256 small networks, of which a router picks 8 for each word, plus one that every word uses. The model holds a great many parameters but only runs a small fraction of them per word.</p></div></div>
-        <div class="ledger"><span class="cap">shape</span>[B, L, 2048] <span class="arw">→</span> feed-forward network</div>
-      </div>
-    </div>
-
+    <div class="rail" id="rail" role="tablist" aria-label="Pipeline steps"></div>
+    <div class="panel" id="panel" role="tabpanel" tabindex="-1"></div>
   </div>
 </section>
 
 <section>
-  <div class="rule-head"><span class="idx">FIG 2</span><h2 style="margin:0">Why there are only two key-value heads</h2></div>
-  <p class="section-note">Sixteen query heads, two sets of keys and values. Eight queries read the same pair.</p>
-
-  <figure class="scroll">
-  <svg viewBox="0 0 900 240" role="img" aria-label="Sixteen query heads in two groups of eight; each group converges on one shared key-value head, so the cache stores two heads rather than sixteen.">
-    <defs>
-      <marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-        <path d="M0,1 L9,5 L0,9 z" fill="var(--steel)"/>
-      </marker>
-    </defs>
-    <text class="lbl" x="20" y="20">16 QUERY HEADS — EACH ITS OWN VIEWPOINT</text>
-    <g>
-      <rect class="bx" x="20"  y="34" width="44" height="34" rx="2"/><text class="m" x="42"  y="55" text-anchor="middle">q0</text>
-      <rect class="bx" x="72"  y="34" width="44" height="34" rx="2"/><text class="m" x="94"  y="55" text-anchor="middle">q1</text>
-      <rect class="bx" x="124" y="34" width="44" height="34" rx="2"/><text class="m" x="146" y="55" text-anchor="middle">q2</text>
-      <rect class="bx" x="176" y="34" width="44" height="34" rx="2"/><text class="m" x="198" y="55" text-anchor="middle">q3</text>
-      <rect class="bx" x="228" y="34" width="44" height="34" rx="2"/><text class="m" x="250" y="55" text-anchor="middle">q4</text>
-      <rect class="bx" x="280" y="34" width="44" height="34" rx="2"/><text class="m" x="302" y="55" text-anchor="middle">q5</text>
-      <rect class="bx" x="332" y="34" width="44" height="34" rx="2"/><text class="m" x="354" y="55" text-anchor="middle">q6</text>
-      <rect class="bx" x="384" y="34" width="44" height="34" rx="2"/><text class="m" x="406" y="55" text-anchor="middle">q7</text>
-      <rect class="bx" x="472" y="34" width="44" height="34" rx="2"/><text class="m" x="494" y="55" text-anchor="middle">q8</text>
-      <rect class="bx" x="524" y="34" width="44" height="34" rx="2"/><text class="m" x="546" y="55" text-anchor="middle">q9</text>
-      <rect class="bx" x="576" y="34" width="44" height="34" rx="2"/><text class="m" x="598" y="55" text-anchor="middle">q10</text>
-      <rect class="bx" x="628" y="34" width="44" height="34" rx="2"/><text class="m" x="650" y="55" text-anchor="middle">q11</text>
-      <rect class="bx" x="680" y="34" width="44" height="34" rx="2"/><text class="m" x="702" y="55" text-anchor="middle">q12</text>
-      <rect class="bx" x="732" y="34" width="44" height="34" rx="2"/><text class="m" x="754" y="55" text-anchor="middle">q13</text>
-      <rect class="bx" x="784" y="34" width="44" height="34" rx="2"/><text class="m" x="806" y="55" text-anchor="middle">q14</text>
-      <rect class="bx" x="836" y="34" width="44" height="34" rx="2"/><text class="m" x="858" y="55" text-anchor="middle">q15</text>
-    </g>
-    <g class="ln-s" fill="none">
-      <polyline points="42,68 42,96"/><polyline points="94,68 94,96"/>
-      <polyline points="146,68 146,96"/><polyline points="198,68 198,96"/>
-      <polyline points="250,68 250,96"/><polyline points="302,68 302,96"/>
-      <polyline points="354,68 354,96"/><polyline points="406,68 406,96"/>
-      <line x1="42" y1="96" x2="406" y2="96"/>
-      <line x1="216" y1="96" x2="216" y2="132" marker-end="url(#ar2)"/>
-    </g>
-    <g class="ln-s" fill="none">
-      <polyline points="494,68 494,96"/><polyline points="546,68 546,96"/>
-      <polyline points="598,68 598,96"/><polyline points="650,68 650,96"/>
-      <polyline points="702,68 702,96"/><polyline points="754,68 754,96"/>
-      <polyline points="806,68 806,96"/><polyline points="858,68 858,96"/>
-      <line x1="494" y1="96" x2="858" y2="96"/>
-      <line x1="676" y1="96" x2="676" y2="132" marker-end="url(#ar2)"/>
-    </g>
-    <rect class="bx-s" x="116" y="132" width="200" height="48" rx="2"/>
-    <text class="tb" x="216" y="152" text-anchor="middle">shared keys + values</text>
-    <text class="m-s" x="216" y="170" text-anchor="middle">256 + 256 numbers</text>
-    <rect class="bx-s" x="576" y="132" width="200" height="48" rx="2"/>
-    <text class="tb" x="676" y="152" text-anchor="middle">shared keys + values</text>
-    <text class="m-s" x="676" y="170" text-anchor="middle">256 + 256 numbers</text>
-    <text class="lbl" x="20" y="212">MEMORY KEPT PER WORD, PER LAYER</text>
-    <text class="m" x="20" y="230">2 heads × 256 numbers × 2 kinds × 2 bytes  =  2,048 bytes    ·    one set per head would cost 16,384</text>
-  </svg>
-  <figcaption>
-    <p><b>The model still has 16 distinct viewpoints.</b> Every query head has its own query vector and its own share of the final projection, so each still produces a different answer. Only the material being looked at is shared.</p>
-    <p>That is an eightfold cut in stored memory for a small, well-documented loss in quality — which is why nearly every model built since 2023 does this.</p>
-  </figcaption>
+  <div class="rule-head"><span class="idx">CHART 1</span><h2 style="margin:0">What the cache costs as the context grows</h2></div>
+  <p class="section-note">Two independent design choices reduce the cache. Sharing keys and values across query heads divides it by 8. Caching in only a quarter of the layers divides it by 4 again. Hover the chart to read any context length.</p>
+  <figure>
+    <div id="cacheChart"></div>
+    <figcaption>
+      <p><b>The result is 32× less memory than the original design.</b> Eight from sharing, four from the layer schedule. At the full 262,144-token context that is 5.4 GB instead of 171.8 GB.</p>
+      <p>The dashed line marks 24 GB, a common unified-memory size. The top curve crosses it at roughly 36,000 tokens; the built design does not cross it at all.</p>
+    </figcaption>
   </figure>
 </section>
 
 <section>
-  <div class="rule-head"><span class="idx">FIG 3</span><h2 style="margin:0">Why position is a rotation</h2></div>
-  <p class="section-note">The obvious approach is to add a position vector to each word. Modern models rotate instead. The reason is worth understanding.</p>
-
-  <figure class="scroll">
-  <svg viewBox="0 0 900 300" role="img" aria-label="A 256-number attention head split into a rotated segment of 64 numbers and an untouched segment of 192; within the rotated segment, number i is paired with number i plus 32, and the pair is spun by an angle proportional to the word's position.">
-    <defs>
-      <marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M0,1 L9,5 L0,9 z" fill="var(--accent)"/>
-      </marker>
-    </defs>
-    <text class="lbl" x="20" y="22">ONE HEAD · 256 NUMBERS</text>
-    <rect class="bx-a" x="20" y="34" width="200" height="46" rx="2"/>
-    <rect class="bx"   x="220" y="34" width="600" height="46" rx="2"/>
-    <text class="t" x="120" y="54" text-anchor="middle" fill="var(--accent)">rotated</text>
-    <text class="m-a" x="120" y="71" text-anchor="middle">64 numbers</text>
-    <text class="t" x="520" y="54" text-anchor="middle">left exactly as they were</text>
-    <text class="m" x="520" y="71" text-anchor="middle">192 numbers</text>
-    <text class="m-a" x="20" y="100">carries position</text>
-    <text class="m" x="820" y="100" text-anchor="end">carries meaning only</text>
-
-    <polyline class="ln-a" points="20,108 20,124 220,124 220,108" fill="none"/>
-    <line class="ln-a" x1="120" y1="124" x2="120" y2="148" marker-end="url(#ar3)"/>
-
-    <text class="lbl" x="20" y="170">INSIDE THE ROTATED PART · 32 PAIRS</text>
-    <rect class="bx-a" x="20" y="182" width="150" height="38" rx="2"/>
-    <text class="m-a" x="95" y="206" text-anchor="middle">number i</text>
-    <rect class="bx-a" x="20" y="228" width="150" height="38" rx="2"/>
-    <text class="m-a" x="95" y="252" text-anchor="middle">number i + 32</text>
-    <text class="m" x="20" y="284">taken together as one point on a plane</text>
-
-    <line class="ln-a" x1="170" y1="224" x2="216" y2="224" marker-end="url(#ar3)"/>
-
-    <circle cx="290" cy="224" r="52" fill="none" stroke="var(--rule)" stroke-width="1.2"/>
-    <line x1="238" y1="224" x2="342" y2="224" stroke="var(--rule)" stroke-width="1.2"/>
-    <line x1="290" y1="172" x2="290" y2="276" stroke="var(--rule)" stroke-width="1.2"/>
-    <line class="ln" x1="290" y1="224" x2="335" y2="199" marker-end="url(#ar)"/>
-    <line class="ln-a" x1="290" y1="224" x2="316" y2="179" marker-end="url(#ar3)"/>
-    <path d="M 330 208 A 46 46 0 0 0 312 186" fill="none" stroke="var(--accent)" stroke-width="1.3"/>
-    <text class="m-a" x="348" y="188">spun by the word's position</text>
-
-    <text class="m" x="400" y="216">word 1 turns a little · word 900 turns a lot</text>
-    <text class="m" x="400" y="238">each of the 32 pairs turns at a different rate</text>
-    <text class="m-a" x="400" y="260">the arrow keeps its length — only its direction changes</text>
-  </svg>
-  <figcaption>
-    <p><b>Rotation keeps the length; addition would not.</b> Adding a position vector changes both a word's direction and its magnitude, so position competes with meaning for the same limited numeric range. A rotation only changes direction, so it never drowns out the content.</p>
-    <p><b>And it makes distance fall out for free.</b> Turn word 5 by five units and word 12 by twelve, then compare them: the comparison depends only on the seven-unit difference between them, not on the absolute positions. So the model reads <i>how far apart</i> two words are without anyone building a table of distances. Two words seven apart look the same whether they sit at positions 5 and 12 or 5,005 and 5,012.</p>
-    <p>Each of the 32 pairs spins at its own rate, from roughly once per word to once per 63 million words. Together they give a positional signature readable at every scale, which is how a 262,144-word context stays unambiguous.</p>
-  </figcaption>
+  <div class="rule-head"><span class="idx">CHART 2</span><h2 style="margin:0">Why the rotary base was raised to ten million</h2></div>
+  <p class="section-note">Each of the 32 rotating pairs turns at its own rate. A pair whose full turn is shorter than the context will repeat itself, making two distant positions look identical.</p>
+  <figure>
+    <div id="ropeChart"></div>
+    <figcaption>
+      <p><b>With the classic base of 10,000, every pair wraps inside the context.</b> The slowest completes a full turn in 47,117 tokens, well short of 262,144, so positions alias against each other.</p>
+      <p>A base of ten million extends the slowest pair to 37,969,062 tokens. No pair wraps. Raising the base is the standard method for extending context length.</p>
+    </figcaption>
   </figure>
 </section>
 
 <section>
-  <div class="rule-head"><span class="idx">FIG 4</span><h2 style="margin:0">Only a quarter of the layers do this at all</h2></div>
-  <p class="section-note">Everything above describes one kind of layer. There are 40 layers, and only 10 of them work this way.</p>
+  <div class="rule-head"><span class="idx">NOTES</span><h2 style="margin:0">Implementation notes</h2></div>
 
-  <figure class="scroll">
-  <svg viewBox="0 0 900 150" role="img" aria-label="Forty layers shown as a row of blocks; every fourth layer is a full attention layer, ten in all, and the other thirty are linear attention layers that keep a fixed-size state.">
-    <text class="lbl" x="20" y="20">LAYER SCHEDULE · FIRST LAYER AT LEFT</text>
-    <g>
-      <rect class="bx" x="20" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx" x="41" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx" x="62" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx-a" x="83" y="30" width="14" height="48" rx="1"/>
-      <rect class="bx" x="104" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx" x="125" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx" x="146" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx-a" x="167" y="30" width="14" height="48" rx="1"/>
-      <rect class="bx" x="188" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx" x="209" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx" x="230" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx-a" x="251" y="30" width="14" height="48" rx="1"/>
-      <rect class="bx" x="272" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx" x="293" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx" x="314" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx-a" x="335" y="30" width="14" height="48" rx="1"/>
-      <rect class="bx" x="356" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx" x="377" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx" x="398" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx-a" x="419" y="30" width="14" height="48" rx="1"/>
-      <rect class="bx" x="440" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx" x="461" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx" x="482" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx-a" x="503" y="30" width="14" height="48" rx="1"/>
-      <rect class="bx" x="524" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx" x="545" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx" x="566" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx-a" x="587" y="30" width="14" height="48" rx="1"/>
-      <rect class="bx" x="608" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx" x="629" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx" x="650" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx-a" x="671" y="30" width="14" height="48" rx="1"/>
-      <rect class="bx" x="692" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx" x="713" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx" x="734" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx-a" x="755" y="30" width="14" height="48" rx="1"/>
-      <rect class="bx" x="776" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx" x="797" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx" x="818" y="34" width="14" height="40" rx="1"/>
-      <rect class="bx-a" x="839" y="30" width="14" height="48" rx="1"/>
-    </g>
-    <rect class="bx-a" x="20" y="98" width="12" height="12" rx="1"/>
-    <text class="m" x="40" y="108">full attention — 10 layers — every word compared to every earlier word, memory grows with the text</text>
-    <rect class="bx" x="20" y="120" width="12" height="12" rx="1"/>
-    <text class="m" x="40" y="130">linear attention — 30 layers — a running summary of fixed size, memory does not grow at all</text>
-  </svg>
-  <figcaption>
-    <p><b>This is where the real memory saving comes from.</b> Comparing every word to every earlier word is powerful but expensive, and the cost grows with the length of the conversation. The other thirty layers use a cheaper scheme that keeps a running summary of fixed size — it processes words one at a time, updating a fixed block of state, much as a running average does.</p>
-    <p>The trade is that a running summary cannot look up an exact earlier word the way full attention can. Interleaving the two gives most of the capability at a fraction of the memory. One layer in four does the expensive, precise thing.</p>
-  </figcaption>
-  </figure>
-</section>
+  <h3>The head width does not follow the common formula</h3>
+  <p>A common assumption sets the head width to the hidden state divided by the head count: 2048 ÷ 16 = 128. This model uses <b>256</b>. Attention therefore operates on 4,096 numbers per token while the hidden state holds 2,048. An estimate of this block's memory traffic based on the assumption is low by a factor of two.</p>
 
-<section>
-  <div class="rule-head"><span class="idx">COST</span><h2 style="margin:0">What those two choices are worth</h2></div>
-  <p class="section-note">Sharing keys and values saves a factor of 8. Making only a quarter of the layers keep a cache saves another factor of 4. They multiply.</p>
+  <h3>The gate adds memory pressure, not arithmetic</h3>
+  <p>The gate requires no additional GEMM, because it shares the query projection. It does require 4,096 extra numbers per token to stay in memory from step 03 to step 10, across the entire attention computation. Generating one token at a time is memory-bound. In that case the retained values cost more than the saved matrix multiply.</p>
 
-  <div class="tbl-wrap">
-  <table>
-    <thead>
-      <tr>
-        <th>Design</th>
-        <th class="num">Bytes per word, per layer</th>
-        <th class="num">Layers that store anything</th>
-        <th class="num">Bytes per word</th>
-        <th class="num">A full 262,144-word context</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td>Every head its own keys and values, all 40 layers <span class="muted">— the original design</span></td>
-        <td class="num">16,384</td><td class="num">40</td><td class="num">655,360</td><td class="num">171.8 GB</td>
-      </tr>
-      <tr>
-        <td>Shared keys and values, all 40 layers</td>
-        <td class="num">2,048</td><td class="num">40</td><td class="num">81,920</td><td class="num">21.5 GB</td>
-      </tr>
-      <tr>
-        <td class="hi">Shared, and only 10 layers store <span style="font-weight:400">— this model</span></td>
-        <td class="num hi">2,048</td><td class="num hi">10</td><td class="num hi">20,480</td><td class="num hi">5.4 GB</td>
-      </tr>
-    </tbody>
-  </table>
-  </div>
+  <h3>Three steps perform almost no arithmetic</h3>
+  <p>Steps 05, 06 and 10 read every number once and apply a few operations to each. Run as separate passes, they read a large tensor from memory and write it back, while the arithmetic units stay idle. Fusing them into the neighbouring GEMM's epilogue or the attention kernel's prologue removes those memory round trips.</p>
 
-  <div class="callout">
-    <p>The result is <b>32 times</b> less memory than the original design would need for the same conversation.</p>
-    <p>That is the difference between a long context that fits on a laptop and one that does not. The 171.8 GB in the top row is not a real option on any single consumer machine. The 5.4 GB in the bottom row is.</p>
-  </div>
-</section>
-
-<section>
-  <div class="rule-head"><span class="idx">NOTES</span><h2 style="margin:0">Four things that surprised us</h2></div>
-
-  <h3>The head width is not what the usual formula predicts</h3>
-  <p>The common rule of thumb says each head is the hidden state divided by the head count: 2048 ÷ 16 = 128. This model uses <b>256</b>. Attention therefore works in 4,096 dimensions while the rest of the model works in 2,048. Any estimate of how much memory traffic this block generates, built on the rule of thumb, is off by a factor of two.</p>
-
-  <h3>The gate is free to compute but not free to hold</h3>
-  <p>The gate costs no extra matrix multiplication, because it shares a projection with the queries. It does mean 4,096 extra numbers per word must be held in memory from step 03 all the way to step 10, across the entire attention computation. When a model is limited by memory rather than arithmetic — which is the normal case when generating text one word at a time — that holding cost matters more than the multiplication saved.</p>
-
-  <h3>Three of the steps do almost no arithmetic</h3>
-  <p>Steps 05, 06 and 10 each touch every number once and do a few operations on it. Run as separate passes they read a large array from memory and write it straight back, with the processor mostly idle. Combining them with the step before or after — so the numbers are modified while still in fast registers — removes whole round trips to memory. On this kind of hardware that is usually the largest easy speed-up available in the block.</p>
-
-  <h3>The position encoding has two layouts, and picking the wrong one fails silently</h3>
-  <p>This model pairs number <code>i</code> with number <code>i + 32</code>. Another common convention pairs neighbours: 0 with 1, 2 with 3. The two are equivalent up to a reordering, and the trained weights assume exactly one of them.</p>
-  <p>Choose the wrong one and nothing crashes. The model loads, runs at full speed, and produces fluent text that degrades gradually as the conversation lengthens. There is no error message. This is the kind of bug that only a measurement catches.</p>
+  <h3>Two rotary layouts exist, and the wrong one fails silently</h3>
+  <p>This model pairs dimension <code>i</code> with dimension <code>i + 32</code>. The other common convention pairs neighbours: 0 with 1, 2 with 3. The two are equivalent up to a permutation of dimensions. The trained weights assume one of them.</p>
+  <p>The wrong choice does not raise an error. The model loads, runs at full speed, and produces fluent text whose quality falls as the context lengthens. Detection requires comparing the output against a reference implementation.</p>
 </section>
 
 <footer>
-  Every figure comes from <code>~/models/qwen3.6-35b-mlx-4bit</code> and from the <code>Qwen3NextAttention</code> class in the installed mlx-lm library. Shapes were read out of the stored weight files and then checked line by line against the code that runs them, so these numbers describe what this specific file actually does rather than what a published description claims. Memory figures assume 2-byte keys and values with no additional compression of the cache.
+  Every figure comes from <code>~/models/qwen3.6-35b-mlx-4bit</code> and from <code>Qwen3NextAttention</code> in the installed mlx-lm. Shapes were read out of the stored weight files and checked line by line against the code that runs them, so these numbers describe what this checkpoint actually does rather than what a published description claims. Cache figures assume bf16 keys and values with no cache compression. Rotary wavelengths are computed as 2&pi;&nbsp;&times;&nbsp;base<sup>i/32</sup> for pair <code>i</code>.
 </footer>
 
 </div>
+
+<script>
+"use strict";
+const NS="http://www.w3.org/2000/svg";
+const svg=(t,a={})=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e;};
+const txt=(x,y,s,cls,anchor)=>{const t=svg("text",{x,y,class:cls||"m"});if(anchor)t.setAttribute("text-anchor",anchor);t.textContent=s;return t;};
+const fmt=n=>n.toLocaleString("en-US");
+
+/* palette lookups resolved live so both themes work */
+const KIND={
+  hidden:{fill:"var(--surface-3)",stroke:"var(--ink-faint)",name:"hidden state"},
+  query :{fill:"var(--ink)",stroke:"var(--ink)",name:"queries"},
+  gate  :{fill:"var(--accent)",stroke:"var(--accent)",name:"gate"},
+  key   :{fill:"var(--steel)",stroke:"var(--steel)",name:"keys"},
+  value :{fill:"var(--steel-mid)",stroke:"var(--steel)",name:"values"},
+  rot   :{fill:"var(--accent)",stroke:"var(--accent)",name:"rotated"},
+  pass  :{fill:"var(--surface-3)",stroke:"var(--ink-faint)",name:"untouched"},
+  ids   :{fill:"var(--ink-faint)",stroke:"var(--ink-faint)",name:"token ids"},
+  attn  :{fill:"var(--ink)",stroke:"var(--ink)",name:"attention output"}
+};
+const COST={
+  gemm:["GEMM","matrix multiplication · limited by arithmetic throughput"],
+  mem :["memory-bound","elementwise · limited by memory speed"],
+  free:["index only","changes indexing · no numbers move"],
+  attn:["attention","cost grows with the square of sequence length"]
+};
+
+/* ---------------- step data ---------------- */
+const STEPS=[
+{n:"00",name:"Tokenize",short:"B × L",cost:"free",
+ lead:"Text becomes a list of integers.",
+ defs:[],
+ body:["A tokenizer splits the text into chunks from a fixed vocabulary of <b>248,320</b> entries, then replaces each chunk with its index. No arithmetic happens. Everything after this point operates on numbers only, and the original characters are never seen again.",
+       "A larger vocabulary produces fewer tokens per sentence. It also requires a larger embedding table. This vocabulary is roughly double the size used by models of two years ago."],
+ bars:{out:{dims:"B × L",groups:[{n:1,each:1,kind:"ids",label:"one integer per token"}],unitless:true}}},
+
+{n:"01",name:"Embedding gather",short:"→ 2048",cost:"mem",
+ lead:"Each token id is replaced by its row from the embedding table.",
+ defs:[["embedding table","A learned matrix with one row per vocabulary entry. Here it is <b>248,320 rows × 2,048 columns</b>, about 508 million values. Each row is the model's context-free notion of what that token means."]],
+ body:["This is the <b>gather</b> described in the primer, not a linear layer. The cost is reading 2,048 numbers per token out of a table far too large to fit in cache, so it is bound entirely by memory latency.",
+       "In this file the table is stored at roughly 4 bits per value with a scale and offset per group of 64. A row occupies 1,152 bytes on disk and expands to 4,096 bytes once decoded."],
+ bars:{in:{dims:"B × L",groups:[{n:1,each:1,kind:"ids"}],unitless:true},
+       out:{dims:"B × L × 2048",groups:[{n:1,each:2048,kind:"hidden",label:"hidden state"}]}}},
+
+{n:"02",name:"RMSNorm",short:"2048",cost:"mem",
+ lead:"Rescale the hidden state so its magnitude is predictable.",
+ defs:[["RMSNorm","Square every value in the vector, take the mean, then take the square root. That value is the root mean square. Divide every value in the vector by it. Then multiply by a learned per-position scale, so the model can still emphasise some dimensions."]],
+ body:["Without normalisation, values drift larger or smaller with every one of the forty layers and eventually overflow or vanish. Normalising at the entrance to each block keeps every layer operating on inputs of a known size.",
+       "A constant of <code>0.000001</code> is added inside the square root so an all-zero vector cannot cause a division by zero.",
+       "LayerNorm, the older alternative, also subtracts the mean and adds a learned offset. RMSNorm omits both steps. It performs fewer operations. Most recent models use RMSNorm."],
+ sub:[{name:"the arithmetic",viz:"rmsnorm",body:["Four passes over the same 2,048 numbers. Every pass is elementwise. The operation is limited by how fast memory supplies the vector. The arithmetic units stay nearly idle."]}],
+ bars:{in:{dims:"B × L × 2048",groups:[{n:1,each:2048,kind:"hidden"}]},
+       out:{dims:"B × L × 2048",groups:[{n:1,each:2048,kind:"hidden",label:"same shape, bounded magnitude"}]}}},
+
+{n:"03",name:"Queries + gate",short:"→ 8192",cost:"gemm",
+ lead:"One GEMM produces both the queries and a gate that is not used until step 10.",
+ defs:[["query, key, value","Attention derives three tensors per token. Loosely: the <b>query</b> is what this token is looking for, the <b>key</b> is what a token advertises, and the <b>value</b> is what gets passed along when a match occurs. Matching happens between queries and keys; what moves is values."],
+       ["head","Attention runs several independent copies in parallel, each over its own slice of the numbers. Each copy is a head and can specialise. This model has <b>16</b> query heads of <b>256</b> numbers each."],
+       ["reshape","Reading the same numbers under a different grouping. No number moves and no value changes. A reshape alters the index arithmetic only, and costs nothing."]],
+ body:["The projection emits <b>8,192</b> numbers. That is twice the 4,096 that 16 heads of width 256 require. Reshape to 16 groups of 512, then split each group in half. The first 256 are that head's query. The last 256 are its gate.",
+       "The split is <b>per head</b>, not a single cut down the middle of the whole vector. The bar below shows the real interleaved layout."],
+ sub:[{name:"why one matrix, not two",body:["Two separate projections of 2048→4096 would compute the same values. One fused 2048→8192 GEMM reads the hidden state once instead of twice. It also produces a larger matrix multiply, which runs at higher efficiency.",
+       "The cost appears later. The 4,096 gate values must stay in memory across the entire attention computation, from this step to step 10."]}],
+ bars:{in:{dims:"B × L × 2048",groups:[{n:1,each:2048,kind:"hidden"}]},
+       out:{dims:"B × L × 8192",groups:Array.from({length:16},(_,i)=>[{n:1,each:256,kind:"query"},{n:1,each:256,kind:"gate"}]).flat(),
+            label:"16 heads, each 256 query followed by 256 gate"}}},
+
+{n:"04",name:"Keys + values",short:"→ 512 ×2",cost:"gemm",
+ lead:"Two much smaller GEMMs. Only two heads each, against sixteen query heads.",
+ defs:[["grouped-query attention","Several query heads share one set of keys and values. Here 16 query heads share 2 sets, eight query heads to each set. The model computes 16 separate results but stores only 2 sets of keys and values."]],
+ body:["The keys and values are cached for the whole sequence. The queries are discarded after each token. Only the cached tensors affect memory use as the sequence grows.",
+       "Making the cached tensors eight times narrower makes the cache eight times smaller. Chart 1 gives the resulting sizes."],
+ sub:[{name:"the sharing, drawn",viz:"gqa",body:["Every query head has its own query vector and its own slice of the output projection. Each therefore computes a different result. Only the keys and values are shared."]}],
+ bars:{in:{dims:"B × L × 2048",groups:[{n:1,each:2048,kind:"hidden"}]},
+       out:{dims:"B × L × 512, twice",groups:[{n:2,each:256,kind:"key",label:"2 key heads"},{n:2,each:256,kind:"value",label:"2 value heads"}]}}},
+
+{n:"05",name:"Per-head RMSNorm",short:"256 each",cost:"mem",
+ lead:"The same normalisation as step 02, but applied inside each head.",
+ defs:[],
+ body:["Each head's 256 numbers are normalised on their own, independently of every other head. Queries and keys both get this treatment; values do not.",
+       "This exists for numerical stability. Step 08 multiplies queries against keys and sums 256 products. If either input grows large the sum overflows the range bf16 can represent. Bounding both first prevents it.",
+       "This addresses a numeric range limit. It is not a modelling requirement."],
+ bars:{in:{dims:"B × L × 16 × 256",groups:[{n:16,each:256,kind:"query",label:"16 query heads"}]},
+       out:{dims:"unchanged",groups:[{n:16,each:256,kind:"query",label:"same shape, bounded magnitude"}]}}},
+
+{n:"06",name:"Rotary position",short:"64 of 256",cost:"mem",
+ lead:"Encode where each token sits by rotating a quarter of every head.",
+ defs:[["rotary position embedding","Take pairs of numbers inside a head, treat each pair as a point on a plane, and spin that point by an angle proportional to the token's position. Written RoPE. It replaced the older approach of adding a position vector to the hidden state."]],
+ body:["Attention compares every token against every other token, and that comparison carries no inherent sense of order. Without help, <i>dog bites man</i> and <i>man bites dog</i> are indistinguishable to it.",
+       "Only <b>64 of the 256</b> numbers in each head are rotated. The other 192 pass through unchanged. Those 192 numbers carry information that does not depend on position.",
+       "Applied to queries and keys only. Values are left alone, because they carry the content being transported rather than the question of who should receive it."],
+ sub:[{name:"drive the rotation",viz:"ropedial",body:["Each pair turns at its own rate. Move the slider. The fast pairs complete many turns while the slow pairs move very little. This range of rates lets 32 pairs encode a position without ambiguity over a long context."]},
+      {name:"why rotate instead of add",viz:"ropewhy",body:["Two reasons, and the second is the one that matters."]}],
+ bars:{in:{dims:"one head · 256",groups:[{n:1,each:256,kind:"query",label:"before"}]},
+       out:{dims:"one head · 256",groups:[{n:1,each:64,kind:"rot",label:"64 rotated"},{n:1,each:192,kind:"pass",label:"192 untouched"}]}}},
+
+{n:"07",name:"KV cache write",short:"→ S",cost:"mem",
+ lead:"Store the keys and values so the next token need not recompute them.",
+ defs:[["KV cache","When generating text one token at a time, the keys and values of earlier tokens never change. Recomputing them for every new token would repeat the same work thousands of times, so they are kept."]],
+ body:["The cache removes repeated computation. It adds memory that grows with sequence length. At inference time it is the largest memory cost.",
+       "Note the ordering: rotation happens in step 06, <b>before</b> the write. What sits in the cache already carries its position."],
+ sub:[{name:"what it costs",body:["Per token, per full-attention layer: 2 heads × 256 numbers × 2 tensors × 2 bytes = <b>2,048 bytes</b>. Across the 10 full-attention layers that is 20,480 bytes per token.",
+       "At the full 262,144-token context: <b>5.4 GB</b>. Chart 1 shows how that compares with the alternatives."]}],
+ bars:{in:{dims:"keys, values · B × 2 × L × 256",groups:[{n:2,each:256,kind:"key"},{n:2,each:256,kind:"value"}]},
+       out:{dims:"B × 2 × S × 256",groups:[{n:2,each:256,kind:"key"},{n:2,each:256,kind:"value"}],label:"S = every token so far, not just the new ones"}}},
+
+{n:"08",name:"Attention",short:"L × S",cost:"attn",
+ lead:"Four operations: score, scale, mask, then softmax and mix.",
+ defs:[],
+ body:["This is the only step whose cost grows with the square of the sequence length. Every token is compared against every earlier token, producing a grid of scores that is then turned into proportions and used to blend the values.",
+       "The 2 sets of keys and values are shared across all 16 query heads inside this step. They are read repeatedly, never copied sixteen times."],
+ sub:[
+  {name:"1 · score",body:["For every pair of tokens, multiply one token's query by the other's key position by position, and sum the products. That is a <b>dot product</b>, and it yields one number saying how well the two align.",
+    "Doing this for all pairs produces a grid with one row per querying token and one column per token being looked at."]},
+  {name:"2 · scale",body:["Divide every score by <b>16</b>, the square root of the head width of 256.",
+    "Summing 256 products naturally produces large numbers, The softmax in step 4 behaves poorly on large inputs. It saturates, returning almost all weight to a single entry and almost none to the others. Dividing by the square root of the head width is the standard correction."]},
+  {name:"3 · mask",viz:"mask",body:["Force the score to negative infinity wherever a token would be looking at a token that comes after it. This is the <b>causal</b> mask, and it is what allows the model to generate left to right: while predicting token 50 it must not have seen token 51.",
+    "Hover a row in the grid to see which tokens that row may read."]},
+  {name:"4 · softmax and mix",viz:"softmax",body:["<b>Softmax</b> converts a row of scores into positive weights summing to exactly 1. The masked entries, being negative infinity, come out as exactly 0.",
+    "Then take a <b>weighted sum</b> of the value vectors: multiply each token's value by its weight and add them together. A token with weight 0.6 contributes 60 per cent of the result. That sum is the head's output."]}],
+ bars:{in:{dims:"queries B × 16 × L × 256",groups:[{n:16,each:256,kind:"query"}]},
+       out:{dims:"B × 16 × L × 256",groups:[{n:16,each:256,kind:"attn",label:"one blended vector per head"}]}}},
+
+{n:"09",name:"Merge heads",short:"→ 4096",cost:"free",
+ lead:"Sixteen separate 256-number results become one 4,096-number vector.",
+ defs:[],
+ body:["A transpose and a reshape. No value changes. On some layouts the transpose does move bytes in memory, which is why it is worth fusing into the attention kernel's output rather than running it alone."],
+ bars:{in:{dims:"B × 16 × L × 256",groups:[{n:16,each:256,kind:"attn",label:"16 heads"}]},
+       out:{dims:"B × L × 4096",groups:[{n:1,each:4096,kind:"attn",label:"one vector"}]}}},
+
+{n:"10",name:"Output gate",short:"× σ",cost:"mem",
+ lead:"Multiply the attention output by the sigmoid of the gate saved in step 03.",
+ defs:[["sigmoid","A function squashing any number into the range 0 to 1. Large negative inputs approach 0; large positive inputs approach 1. Written σ."],
+       ["gate","A learned multiplier applied value by value. A factor near 0 suppresses a value. A factor near 1 passes it unchanged. The model sets these factors per token."]],
+ body:["Attention selects which tokens contribute to the result. The gate scales that result. The two are independent.",
+       "The model can therefore reduce a head's contribution for one token without changing the attention weights."],
+ sub:[{name:"the sigmoid curve",viz:"sigmoid",body:["The curve is smooth and never reaches exactly 0 or 1. A gate can therefore suppress a value strongly without setting it to zero. This keeps a usable gradient during training."]}],
+ bars:{in:{dims:"B × L × 4096",groups:[{n:1,each:4096,kind:"attn",label:"attention output"}]},
+       out:{dims:"B × L × 4096",groups:[{n:1,each:4096,kind:"gate",label:"gated — same shape"}]}}},
+
+{n:"11",name:"o_proj",short:"→ 2048",cost:"gemm",
+ lead:"Project the wide attention space back to the hidden state width.",
+ defs:[],
+ body:["A linear layer of 4096 → 2048. This is the only place the wide attention space returns to the hidden state width. It is also where the sixteen heads' outputs combine. Each head owns a distinct 256-column slice of this weight matrix."],
+ bars:{in:{dims:"B × L × 4096",groups:[{n:1,each:4096,kind:"gate"}]},
+       out:{dims:"B × L × 2048",groups:[{n:1,each:2048,kind:"hidden",label:"back to hidden width"}]}}},
+
+{n:"12",name:"Residual + norm",short:"→ FFN",cost:"mem",
+ lead:"Add the result back to the block's input, normalise, and hand off.",
+ defs:[["residual connection","The block adds its result to its own input instead of replacing it. Each layer contributes an adjustment rather than a rewrite."]],
+ body:["This is what makes forty stacked layers trainable at all. It also means a layer with nothing useful to contribute can output near-zero and do no harm.",
+       "After the add comes one more RMSNorm. What emerges is the input to the feed-forward network, and the end of this page.",
+       "That network is a <b>mixture of experts</b>: 256 small networks of which a router selects 8 per token, plus one shared network every token uses. The model holds a great many parameters but runs only a small fraction of them for any given token."],
+ bars:{in:{dims:"B × L × 2048",groups:[{n:1,each:2048,kind:"hidden",label:"attention output"}]},
+       out:{dims:"B × L × 2048",groups:[{n:1,each:2048,kind:"hidden",label:"feed-forward input"}]}}}
+];
+
+/* ---------------- shape bars ---------------- */
+function drawBars(spec){
+  const W=300,H=[],pad=4;
+  const wrap=document.createElement("div");
+  const mk=(bar,title)=>{
+    if(!bar)return null;
+    const total=bar.unitless?1:bar.groups.reduce((s,g)=>s+g.n*g.each,0);
+    return {bar,title,total};
+  };
+  const rows=[mk(spec.in,"in"),mk(spec.out,"out")].filter(Boolean);
+  const maxT=Math.max(...rows.map(r=>r.total));
+  const svgEl=svg("svg",{viewBox:`0 0 ${W} ${rows.length*54+16}`,role:"img",
+    "aria-label":"Tensor shape before and after this step"});
+  rows.forEach((r,ri)=>{
+    const y=ri*54+4;
+    svgEl.appendChild(txt(0,y+9,r.title.toUpperCase(),"lblx"));
+    let x=0;
+    const scale=(W-0)/maxT;
+    r.bar.groups.forEach(g=>{
+      for(let k=0;k<g.n;k++){
+        const w=r.bar.unitless?26:Math.max(1.5,g.each*scale-(g.n>1?0.8:0));
+        const K=KIND[g.kind]||KIND.hidden;
+        const rect=svg("rect",{x:x.toFixed(2),y:y+14,width:w.toFixed(2),height:22,rx:1,
+          fill:K.fill,stroke:K.stroke,"stroke-width":.7,opacity:g.kind==="pass"?.85:1});
+        svgEl.appendChild(rect);
+        x+=w+(g.n>1?0.8:0);
+      }
+    });
+    const dims=svg("text",{x:0,y:y+50,class:"dimtxt"});
+    dims.textContent=r.bar.dims;
+    svgEl.appendChild(dims);
+    if(r.bar.label){
+      const lab=svg("text",{x:W,y:y+50});
+      lab.setAttribute("text-anchor","end");lab.setAttribute("class","dimnote");
+      lab.textContent=r.bar.label;svgEl.appendChild(lab);
+    }
+  });
+  wrap.appendChild(svgEl);
+  // legend
+  const kinds=[...new Set(rows.flatMap(r=>r.bar.groups.map(g=>g.kind)))];
+  const leg=document.createElement("div");leg.className="legend";
+  kinds.forEach(k=>{const K=KIND[k];if(!K)return;
+    const s=document.createElement("span");
+    s.innerHTML=`<i style="background:${K.fill};outline:1px solid ${K.stroke}"></i>${K.name}`;
+    leg.appendChild(s);});
+  wrap.appendChild(leg);
+  return wrap;
+}
+
+/* ---------------- custom sub-visuals ---------------- */
+const VIZ={};
+
+VIZ.rmsnorm=()=>{
+  const s=svg("svg",{viewBox:"0 0 660 130",role:"img","aria-label":"RMSNorm computed in four elementwise passes"});
+  const steps=[["square","xᵢ²"],["mean","Σ / 2048"],["root","√"],["divide + scale","xᵢ / rms · gᵢ"]];
+  steps.forEach((st,i)=>{
+    const x=i*162;
+    s.appendChild(svg("rect",{x,y:30,width:140,height:52,rx:2,fill:"var(--surface)",stroke:"var(--steel)","stroke-width":1.3}));
+    s.appendChild(txt(x+70,52,st[0],"vt2","middle"));
+    s.appendChild(txt(x+70,70,st[1],"vm","middle"));
+    if(i<3){const l=svg("line",{x1:x+140,y1:56,x2:x+162,y2:56,stroke:"var(--ink-faint)","stroke-width":1.3});s.appendChild(l);}
+  });
+  s.appendChild(txt(0,110,"every pass reads and writes all 2,048 numbers · memory-bound throughout","vm"));
+  return s;
+};
+
+VIZ.gqa=()=>{
+  const s=svg("svg",{viewBox:"0 0 880 210",role:"img","aria-label":"Sixteen query heads in two groups of eight, each group sharing one set of keys and values"});
+  s.appendChild(txt(0,12,"16 QUERY HEADS","lblx"));
+  for(let i=0;i<16;i++){
+    const gx=i<8?0:64, x=i*50+gx+(i>=8?0:0);
+    s.appendChild(svg("rect",{x,y:22,width:42,height:30,rx:2,fill:"var(--surface)",stroke:"var(--ink)","stroke-width":1.1}));
+    s.appendChild(txt(x+21,42,"q"+i,"vm","middle"));
+    s.appendChild(svg("line",{x1:x+21,y1:52,x2:x+21,y2:76,stroke:"var(--steel)","stroke-width":1.3}));
+  }
+  s.appendChild(svg("line",{x1:21,y1:76,x2:371,y2:76,stroke:"var(--steel)","stroke-width":1.3}));
+  s.appendChild(svg("line",{x1:485,y1:76,x2:835,y2:76,stroke:"var(--steel)","stroke-width":1.3}));
+  s.appendChild(svg("line",{x1:196,y1:76,x2:196,y2:110,stroke:"var(--steel)","stroke-width":1.5}));
+  s.appendChild(svg("line",{x1:660,y1:76,x2:660,y2:110,stroke:"var(--steel)","stroke-width":1.5}));
+  [[196,"0"],[660,"1"]].forEach(([cx,id])=>{
+    s.appendChild(svg("rect",{x:cx-105,y:110,width:210,height:44,rx:2,fill:"var(--steel-wash)",stroke:"var(--steel)","stroke-width":1.4}));
+    s.appendChild(txt(cx,130,"shared keys + values","vt2","middle"));
+    s.appendChild(txt(cx,146,"256 + 256 numbers","vm","middle"));
+  });
+  s.appendChild(txt(0,180,"CACHED PER TOKEN PER LAYER","lblx"));
+  s.appendChild(txt(0,198,"2 heads × 256 × 2 tensors × 2 bytes = 2,048 bytes    ·    one set per head would cost 16,384","vm"));
+  return s;
+};
+
+VIZ.ropedial=()=>{
+  const box=document.createElement("div");
+  const ctrl=document.createElement("div");ctrl.className="ctrl";
+  ctrl.innerHTML=`<label for="ropeM">token position</label>
+    <input type="range" id="ropeM" min="0" max="512" value="0" step="1">
+    <span class="readout" id="ropeOut">0</span>`;
+  const pres=document.createElement("div");pres.className="presets";
+  [0,1,8,64,512,4096,262144].forEach(v=>{
+    const b=document.createElement("button");b.className="preset";b.textContent=fmt(v);
+    b.onclick=()=>{setM(v);};pres.appendChild(b);});
+  ctrl.appendChild(pres);
+  box.appendChild(ctrl);
+
+  const PAIRS=[0,10,20,31];
+  const s=svg("svg",{viewBox:"0 0 660 200",role:"img","aria-label":"Four rotary pairs shown as dials turning at different rates as the token position changes"});
+  const dials=[];
+  PAIRS.forEach((i,k)=>{
+    const cx=90+k*160, cy=92, r=46;
+    s.appendChild(svg("circle",{cx,cy,r,fill:"none",stroke:"var(--rule)","stroke-width":1.2}));
+    s.appendChild(svg("line",{x1:cx-r,y1:cy,x2:cx+r,y2:cy,stroke:"var(--rule-soft)","stroke-width":1}));
+    s.appendChild(svg("line",{x1:cx,y1:cy-r,x2:cx,y2:cy+r,stroke:"var(--rule-soft)","stroke-width":1}));
+    const hand=svg("line",{x1:cx,y1:cy,x2:cx+r-6,y2:cy,stroke:"var(--accent)","stroke-width":2.4,"stroke-linecap":"round"});
+    s.appendChild(hand);
+    s.appendChild(svg("circle",{cx,cy,r:3,fill:"var(--ink)"}));
+    s.appendChild(txt(cx,26,"pair "+i,"vt2","middle"));
+    const wl=2*Math.PI*Math.pow(1e7,i/32);
+    s.appendChild(txt(cx,166,"full turn every","vm","middle"));
+    s.appendChild(txt(cx,180,fmt(Math.round(wl))+" tokens","vm","middle"));
+    dials.push({hand,cx,cy,r,theta:Math.pow(1e7,-i/32)});
+  });
+  box.appendChild(s);
+  const note=document.createElement("p");note.style.cssText="font-size:13px;margin:12px 0 0";
+  note.innerHTML='At position 0 every hand points right. As the position rises, pair 0 completes many turns while pair 31 moves very little. Each pair reads position at a different scale.';
+  box.appendChild(note);
+
+  const inp=ctrl.querySelector("#ropeM"), outEl=ctrl.querySelector("#ropeOut");
+  function setM(m){
+    inp.value=Math.min(m,512);
+    outEl.textContent=fmt(m);
+    dials.forEach(d=>{
+      const a=m*d.theta;
+      d.hand.setAttribute("x2",(d.cx+Math.cos(-a)*(d.r-6)).toFixed(2));
+      d.hand.setAttribute("y2",(d.cy+Math.sin(-a)*(d.r-6)).toFixed(2));
+    });
+  }
+  inp.addEventListener("input",e=>setM(+e.target.value));
+  setM(0);
+  return box;
+};
+
+VIZ.ropewhy=()=>{
+  const d=document.createElement("div");
+  d.innerHTML=`
+  <div class="def"><span class="def-t">1 · length is preserved</span><div><p>Adding a position vector changes both the direction and the magnitude of a token's vector. Position and content then share the same numeric range. A rotation changes only the direction. The magnitude of the content is unaffected.</p></div></div>
+  <div class="def"><span class="def-t">2 · distance is direct</span><div><p>Rotate token 5 by five units and token 12 by twelve units, then compare them. The comparison depends only on the difference of seven. It does not depend on the absolute positions.</p><p>The model therefore reads the distance between two tokens without a stored table of distances. Two tokens seven apart produce the same comparison at positions 5 and 12 as at positions 5,005 and 5,012.</p></div></div>`;
+  return d;
+};
+
+VIZ.mask=()=>{
+  const box=document.createElement("div");
+  const N=9,C=34,OX=54,OY=40;
+  const s=svg("svg",{viewBox:`0 0 ${OX+N*C+150} ${OY+N*C+30}`,role:"img",
+    "aria-label":"A causal mask grid; each row shows which earlier tokens a given token may read"});
+  s.appendChild(txt(OX+N*C/2,16,"token being read","vt2","middle"));
+  const rot=svg("text",{x:14,y:OY+N*C/2,class:"vt2","text-anchor":"middle",
+    transform:`rotate(-90 14 ${OY+N*C/2})`});rot.textContent="token doing the reading";s.appendChild(rot);
+  const cells=[];
+  for(let r=0;r<N;r++){
+    s.appendChild(txt(OX-8,OY+r*C+21,String(r),"vm","end"));
+    if(r===0)for(let c=0;c<N;c++)s.appendChild(txt(OX+c*C+C/2,OY-8,String(c),"vm","middle"));
+    for(let c=0;c<N;c++){
+      const blocked=c>r;
+      const cell=svg("rect",{x:OX+c*C,y:OY+r*C,width:C-3,height:C-3,rx:1,
+        fill:blocked?"var(--surface-2)":"var(--steel-mid)",
+        stroke:blocked?"var(--rule)":"var(--steel)","stroke-width":.9});
+      if(blocked)cell.setAttribute("stroke-dasharray","2 2");
+      s.appendChild(cell);cells.push({cell,r,c,blocked});
+    }
+  }
+  const info=svg("text",{x:OX+N*C+16,y:OY+20,class:"vt2"});info.textContent="hover a row";s.appendChild(info);
+  const info2=svg("text",{x:OX+N*C+16,y:OY+40,class:"vm"});s.appendChild(info2);
+  const info3=svg("text",{x:OX+N*C+16,y:OY+58,class:"vm"});s.appendChild(info3);
+  cells.forEach(o=>{
+    o.cell.style.cursor="pointer";
+    o.cell.addEventListener("mouseenter",()=>{
+      cells.forEach(q=>q.cell.setAttribute("opacity",q.r===o.r?1:.25));
+      info.textContent="token "+o.r;
+      info2.textContent="reads tokens 0 to "+o.r;
+      info3.textContent=(o.r+1)+" of 9 visible · "+(9-o.r-1)+" blocked";
+    });
+  });
+  s.addEventListener("mouseleave",()=>{cells.forEach(q=>q.cell.setAttribute("opacity",1));
+    info.textContent="hover a row";info2.textContent="";info3.textContent="";});
+  box.appendChild(s);
+  const n=document.createElement("p");n.style.cssText="font-size:13px;margin:10px 0 0";
+  n.innerHTML='Filled cells are readable. Dashed cells are set to negative infinity. Just under half the grid is discarded. A kernel that skips the blocked cells performs about half the work of one that computes them and then masks them.';
+  box.appendChild(n);
+  return box;
+};
+
+VIZ.softmax=()=>{
+  const box=document.createElement("div");
+  const raw=[2.1,-0.4,3.8,1.2,0.1,2.9];
+  const ex=raw.map(v=>Math.exp(v)),sum=ex.reduce((a,b)=>a+b,0),soft=ex.map(v=>v/sum);
+  const W=560,BW=64,GAP=26;
+  const s=svg("svg",{viewBox:`0 0 ${W} 240`,role:"img","aria-label":"Six raw scores converted by softmax into weights that sum to one"});
+  s.appendChild(txt(0,14,"RAW SCORES AFTER SCALING","lblx"));
+  s.appendChild(txt(0,132,"AFTER SOFTMAX — SUMS TO 1.00","lblx"));
+  raw.forEach((v,i)=>{
+    const x=i*(BW+GAP),h=Math.abs(v)*14;
+    s.appendChild(svg("rect",{x,y:v>0?76-h:76,width:BW,height:Math.max(2,h),rx:1,
+      fill:"var(--surface-3)",stroke:"var(--ink-faint)","stroke-width":.9}));
+    s.appendChild(txt(x+BW/2,102,v.toFixed(1),"vm","middle"));
+    const hh=soft[i]*150;
+    s.appendChild(svg("rect",{x,y:212-hh,width:BW,height:Math.max(2,hh),rx:1,
+      fill:"var(--accent)",stroke:"var(--accent)","stroke-width":.9}));
+    s.appendChild(txt(x+BW/2,228,soft[i].toFixed(3),"vm","middle"));
+  });
+  s.appendChild(svg("line",{x1:0,y1:76,x2:W,y2:76,stroke:"var(--rule)","stroke-width":1}));
+  box.appendChild(s);
+  const n=document.createElement("p");n.style.cssText="font-size:13px;margin:10px 0 0";
+  n.innerHTML='Softmax amplifies differences. A raw lead of 0.9 becomes a weight ratio above two to one. This is the reason for the scaling in sub-step 2. Without it the scores are large, the amplification is extreme, and one token receives almost all the weight.';
+  box.appendChild(n);
+  return box;
+};
+
+VIZ.sigmoid=()=>{
+  const W=520,H=200,P=34;
+  const s=svg("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"The sigmoid curve mapping any input to a value between zero and one"});
+  s.appendChild(svg("line",{x1:P,y1:H-P,x2:W-10,y2:H-P,stroke:"var(--rule)","stroke-width":1}));
+  s.appendChild(svg("line",{x1:P,y1:10,x2:P,y2:H-P,stroke:"var(--rule)","stroke-width":1}));
+  let d="";
+  for(let i=0;i<=120;i++){
+    const x=-8+i*(16/120),y=1/(1+Math.exp(-x));
+    const px=P+(x+8)/16*(W-P-16),py=(H-P)-y*(H-P-14);
+    d+=(i?"L":"M")+px.toFixed(1)+" "+py.toFixed(1);
+  }
+  s.appendChild(svg("path",{d,fill:"none",stroke:"var(--accent)","stroke-width":2}));
+  s.appendChild(txt(P-6,H-P+4,"0","vm","end"));
+  s.appendChild(txt(P-6,20,"1","vm","end"));
+  s.appendChild(txt(P,H-P+18,"−8","vm","middle"));
+  s.appendChild(txt(W-16,H-P+18,"+8","vm","middle"));
+  s.appendChild(txt(W-16,30,"passes the signal","vm","end"));
+  s.appendChild(txt(P+8,H-P-8,"silences it","vm"));
+  return s;
+};
+
+/* ---------------- explorer wiring ---------------- */
+const rail=document.getElementById("rail"),panel=document.getElementById("panel");
+let cur=0,curSub=-1;
+
+STEPS.forEach((st,i)=>{
+  const b=document.createElement("button");
+  b.className="chip";b.setAttribute("role","tab");b.setAttribute("aria-current","false");
+  b.innerHTML=`<span class="dot k-${st.cost}"></span><span class="cn">${st.n}</span>
+    <span class="cnm">${st.name}${st.sub?" ›":""}</span><span class="cs">${st.short}</span>`;
+  b.onclick=()=>select(i,-1);
+  rail.appendChild(b);
+});
+
+function select(i,sub){
+  cur=i;curSub=sub===undefined?-1:sub;
+  [...rail.children].forEach((c,k)=>c.setAttribute("aria-current",k===i?"true":"false"));
+  render();
+}
+
+function render(){
+  const st=STEPS[cur];
+  panel.innerHTML="";
+  const crumb=document.createElement("div");crumb.className="crumb";
+  const b0=document.createElement("button");b0.textContent="pipeline";
+  b0.onclick=()=>{panel.scrollIntoView({behavior:"smooth",block:"start"});};
+  crumb.appendChild(b0);
+  crumb.insertAdjacentHTML("beforeend",'<span class="sep">/</span>');
+  if(curSub>=0){
+    const b1=document.createElement("button");b1.textContent="step "+st.n;
+    b1.onclick=()=>select(cur,-1);crumb.appendChild(b1);
+    crumb.insertAdjacentHTML("beforeend",'<span class="sep">/</span><span class="now">'+st.sub[curSub].name+'</span>');
+  }else{
+    crumb.insertAdjacentHTML("beforeend",'<span class="now">step '+st.n+'</span>');
+  }
+  panel.appendChild(crumb);
+
+  if(curSub<0){
+    panel.insertAdjacentHTML("beforeend",
+      `<h3 class="ph">${st.name}</h3><span class="kindtag">${COST[st.cost][0]} — ${COST[st.cost][1]}</span>
+       <p class="lead">${st.lead}</p>`);
+    const cols=document.createElement("div");cols.className="cols";
+    const left=document.createElement("div"),right=document.createElement("div");
+    st.defs.forEach(([t,d])=>{
+      left.insertAdjacentHTML("beforeend",`<div class="def"><span class="def-t">${t}</span><div><p>${d}</p></div></div>`);
+    });
+    st.body.forEach(p=>left.insertAdjacentHTML("beforeend",`<p>${p}</p>`));
+    const sv=document.createElement("div");sv.className="shapeviz";
+    sv.innerHTML='<div class="vt">tensor shape</div>';
+    sv.appendChild(drawBars(st.bars));
+    right.appendChild(sv);
+    cols.append(left,right);panel.appendChild(cols);
+    if(st.sub){
+      const subs=document.createElement("div");subs.className="subs";
+      subs.innerHTML='<div class="st">drill in</div>';
+      const sc=document.createElement("div");sc.className="subchips";
+      st.sub.forEach((s,k)=>{
+        const b=document.createElement("button");b.className="subchip";b.textContent=s.name;
+        b.onclick=()=>select(cur,k);sc.appendChild(b);});
+      subs.appendChild(sc);panel.appendChild(subs);
+    }
+  }else{
+    const s=st.sub[curSub];
+    panel.insertAdjacentHTML("beforeend",`<h3 class="ph">${s.name}</h3>`);
+    s.body.forEach(p=>panel.insertAdjacentHTML("beforeend",`<p>${p}</p>`));
+    if(s.viz&&VIZ[s.viz]){
+      const w=document.createElement("div");w.className="widget";
+      w.appendChild(VIZ[s.viz]());panel.appendChild(w);
+    }
+    const subs=document.createElement("div");subs.className="subs";
+    subs.innerHTML='<div class="st">other views of step '+st.n+'</div>';
+    const sc=document.createElement("div");sc.className="subchips";
+    st.sub.forEach((x,k)=>{
+      const b=document.createElement("button");b.className="subchip";b.textContent=x.name;
+      b.setAttribute("aria-current",k===curSub?"true":"false");
+      b.onclick=()=>select(cur,k);sc.appendChild(b);});
+    const back=document.createElement("button");back.className="subchip";back.textContent="↑ back to step "+st.n;
+    back.onclick=()=>select(cur,-1);sc.appendChild(back);
+    subs.appendChild(sc);panel.appendChild(subs);
+  }
+
+  const nav=document.createElement("div");nav.className="nav";
+  const prev=document.createElement("button");prev.textContent="← "+(cur>0?STEPS[cur-1].n+" "+STEPS[cur-1].name:"start");
+  prev.disabled=cur===0;prev.onclick=()=>select(cur-1,-1);
+  const next=document.createElement("button");next.textContent=(cur<STEPS.length-1?STEPS[cur+1].n+" "+STEPS[cur+1].name:"end")+" →";
+  next.disabled=cur===STEPS.length-1;next.onclick=()=>select(cur+1,-1);
+  nav.append(prev,next);panel.appendChild(nav);
+}
+
+document.addEventListener("keydown",e=>{
+  if(["INPUT","TEXTAREA"].includes(document.activeElement.tagName))return;
+  if(e.key==="ArrowRight"&&cur<STEPS.length-1){select(cur+1,-1);e.preventDefault();}
+  if(e.key==="ArrowLeft"&&cur>0){select(cur-1,-1);e.preventDefault();}
+  if(e.key==="Escape"&&curSub>=0){select(cur,-1);e.preventDefault();}
+});
+
+document.querySelectorAll(".lens").forEach(b=>{
+  b.onclick=()=>{
+    document.querySelectorAll(".lens").forEach(o=>o.setAttribute("aria-pressed","false"));
+    b.setAttribute("aria-pressed","true");
+    document.body.dataset.lens=b.dataset.lens;
+    document.getElementById("lensHint").innerHTML = b.dataset.lens==="cost"
+      ? '<span style="color:var(--accent)">■</span> GEMM &nbsp; <span style="color:var(--steel)">■</span> memory-bound &nbsp; <span style="color:var(--ink)">■</span> attention &nbsp; <span style="color:var(--ink-faint)">■</span> free'
+      : "13 steps · arrow keys to move";
+  };
+});
+document.querySelector('.lens[data-lens="none"]').click();
+select(0,-1);
+
+/* ---------------- chart 1 : cache growth ---------------- */
+(function(){
+  const host=document.getElementById("cacheChart");
+  const W=880,H=380,L=72,R=210,T=22,B=48;
+  const MAXC=262144;
+  const SERIES=[
+    {name:"one set of keys and values per head, all 40 layers",bpt:655360,c:"var(--ink-faint)"},
+    {name:"shared across heads, all 40 layers",bpt:81920,c:"var(--steel)"},
+    {name:"shared, and only 10 layers cache — this model",bpt:20480,c:"var(--accent)"}
+  ];
+  const x=t=>L+(t/MAXC)*(W-L-R);
+  const maxGB=SERIES[0].bpt*MAXC/1e9;
+  const y=g=>T+(1-g/maxGB)*(H-T-B);
+  const s=svg("svg",{viewBox:`0 0 ${W} ${H}`,role:"img",
+    "aria-label":"Cache memory against context length for three designs; the built design uses 5.4 gigabytes at the full context where the original design would use 171.8"});
+  [0,25,50,100,150,171.8].forEach(g=>{
+    s.appendChild(svg("line",{x1:L,y1:y(g),x2:W-R,y2:y(g),stroke:"var(--rule-soft)","stroke-width":1}));
+    s.appendChild(txt(L-8,y(g)+4,g+" GB","vm","end"));
+  });
+  [0,65536,131072,196608,262144].forEach(t=>{
+    s.appendChild(txt(x(t),H-B+20,t===0?"0":fmt(t/1024)+"k","vm","middle"));
+  });
+  s.appendChild(txt((L+W-R)/2,H-B+40,"context length in tokens","vt2","middle"));
+  s.appendChild(svg("line",{x1:L,y1:y(24),x2:W-R,y2:y(24),stroke:"var(--ink)","stroke-width":1.2,"stroke-dasharray":"5 4"}));
+  s.appendChild(txt(W-R-4,y(24)-7,"24 GB unified memory","vm","end"));
+  SERIES.forEach(se=>{
+    const gEnd=se.bpt*MAXC/1e9;
+    s.appendChild(svg("line",{x1:x(0),y1:y(0),x2:x(MAXC),y2:y(gEnd),stroke:se.c,"stroke-width":2.4}));
+    s.appendChild(svg("circle",{cx:x(MAXC),cy:y(gEnd),r:4,fill:se.c}));
+  });
+  const cur=svg("line",{x1:x(0),y1:T,x2:x(0),y2:H-B,stroke:"var(--ink)","stroke-width":1,opacity:0});
+  s.appendChild(cur);
+  const box=svg("g",{opacity:0});
+  const bt=[];
+  SERIES.forEach((se,i)=>{
+    box.appendChild(svg("rect",{x:W-R+6,y:T+14+i*46,width:9,height:9,fill:se.c}));
+    const a=svg("text",{x:W-R+22,y:T+23+i*46,class:"vm"});a.textContent="";bt.push(a);box.appendChild(a);
+    const lab=svg("text",{x:W-R+6,y:T+40+i*46,class:"vmini"});lab.textContent="";
+    lab.setAttribute("class","vmini");box.appendChild(lab);
+  });
+  s.appendChild(box);
+  SERIES.forEach((se,i)=>{
+    const lab=svg("text",{x:W-R+6,y:T+150+i*34,class:"vmini"});
+    lab.textContent=se.name;
+    lab.setAttribute("fill",se.c);
+    s.appendChild(lab);
+  });
+  const readT=svg("text",{x:W-R+6,y:T+4,class:"vt2"});readT.textContent="hover the chart";s.appendChild(readT);
+  s.style.cursor="crosshair";
+  s.addEventListener("mousemove",ev=>{
+    const pt=s.getBoundingClientRect();
+    const px=(ev.clientX-pt.left)/pt.width*W;
+    if(px<L||px>W-R){cur.setAttribute("opacity",0);box.setAttribute("opacity",0);readT.textContent="hover the chart";return;}
+    const t=Math.round((px-L)/(W-L-R)*MAXC);
+    cur.setAttribute("x1",px);cur.setAttribute("x2",px);cur.setAttribute("opacity",.5);
+    box.setAttribute("opacity",1);readT.textContent="at "+fmt(t)+" tokens";
+    SERIES.forEach((se,i)=>{bt[i].textContent=(se.bpt*t/1e9).toFixed(2)+" GB";});
+  });
+  s.addEventListener("mouseleave",()=>{cur.setAttribute("opacity",0);box.setAttribute("opacity",0);readT.textContent="hover the chart";});
+  host.appendChild(s);
+})();
+
+/* ---------------- chart 2 : rope wavelengths ---------------- */
+(function(){
+  const host=document.getElementById("ropeChart");
+  const W=880,H=340,L=76,R=34,T=26,B=52;
+  const s=svg("svg",{viewBox:`0 0 ${W} ${H}`,role:"img",
+    "aria-label":"Wavelength of each of the 32 rotary pairs on a logarithmic scale, for base ten thousand and base ten million, against the context length"});
+  const lo=Math.log10(6),hi=Math.log10(4e7);
+  const y=v=>T+(1-(Math.log10(v)-lo)/(hi-lo))*(H-T-B);
+  const x=i=>L+i/31*(W-L-R);
+  [10,1e2,1e3,1e4,1e5,1e6,1e7].forEach(v=>{
+    s.appendChild(svg("line",{x1:L,y1:y(v),x2:W-R,y2:y(v),stroke:"var(--rule-soft)","stroke-width":1}));
+    s.appendChild(txt(L-8,y(v)+4,v>=1e6?(v/1e6)+"M":(v>=1000?(v/1000)+"k":String(v)),"vm","end"));
+  });
+  s.appendChild(txt(L-8,y(6)+4,"","vm","end"));
+  const ctx=262144;
+  s.appendChild(svg("line",{x1:L,y1:y(ctx),x2:W-R,y2:y(ctx),stroke:"var(--ink)","stroke-width":1.4,"stroke-dasharray":"6 4"}));
+  s.appendChild(txt(W-R,y(ctx)-8,"context length 262,144 tokens","vt2","end"));
+  [[1e4,"var(--ink-faint)","base 10,000 — the classic value"],[1e7,"var(--accent)","base 10,000,000 — this model"]].forEach(([base,col,name],si)=>{
+    let d="";
+    for(let i=0;i<32;i++){
+      const wl=2*Math.PI*Math.pow(base,i/32);
+      d+=(i?"L":"M")+x(i).toFixed(1)+" "+y(wl).toFixed(1);
+    }
+    s.appendChild(svg("path",{d,fill:"none",stroke:col,"stroke-width":2.4}));
+    for(let i=0;i<32;i+=1){
+      const wl=2*Math.PI*Math.pow(base,i/32);
+      const c=svg("circle",{cx:x(i),cy:y(wl),r:3.2,fill:col});
+      c.appendChild(svg("title")).textContent=`base ${fmt(base)} · pair ${i} · full turn every ${fmt(Math.round(wl))} tokens`;
+      s.appendChild(c);
+    }
+    s.appendChild(svg("rect",{x:L+8,y:T+6+si*20,width:9,height:9,fill:col}));
+    const t=svg("text",{x:L+24,y:T+15+si*20,class:"vm"});t.textContent=name;t.setAttribute("fill",col);s.appendChild(t);
+  });
+  [0,8,16,24,31].forEach(i=>s.appendChild(txt(x(i),H-B+20,"pair "+i,"vm","middle")));
+  s.appendChild(txt((L+W-R)/2,H-B+40,"the 32 rotating pairs, fastest at the left","vt2","middle"));
+  host.appendChild(s);
+})();
+</script>
+
+<style>
+.lblx{font-family:"IBM Plex Mono",monospace;font-size:9.5px;letter-spacing:.1em;fill:var(--ink-faint)}
+.vt2{font-family:"IBM Plex Sans",sans-serif;font-size:12px;font-weight:600;fill:var(--ink)}
+.vm{font-family:"IBM Plex Mono",monospace;font-size:11px;fill:var(--ink-soft)}
+.vmini{font-family:"IBM Plex Mono",monospace;font-size:10.5px;fill:var(--ink-soft)}
+.dimtxt{font-family:"IBM Plex Mono",monospace;font-size:11px;fill:var(--ink);font-weight:500}
+.dimnote{font-family:"IBM Plex Mono",monospace;font-size:10px;fill:var(--ink-faint)}
+</style>
