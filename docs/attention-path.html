@@ -249,17 +249,46 @@ footer p{max-width:70ch}
 
   <p>The model holds a table with one row per vocabulary entry. Each row is a list of numbers, learned during training. To convert a token, it copies that token's row.</p>
 
+  <div class="term"><dt>embedding table</dt>
+    <dd>That table. <b>Embedding</b> is the standard name for turning a discrete thing, like a token, into a list of numbers. The token is said to be embedded in a space of numbers.</dd>
+    <dd>It is large: one row per vocabulary entry. At 128,000 entries and 4,096 numbers per row it holds over 500 million values, which can exceed any other single table in the model.</dd>
+  </div>
+
   <div class="term"><dt>vector</dt>
-    <dd>An ordered list of numbers. In current models a token's vector holds between <b>2,048 and 8,192</b> numbers.</dd>
+    <dd>An ordered list of numbers. Nothing more. Vectors of many different lengths appear on this page, so the length is always stated alongside.</dd>
+    <dd>The one produced by this lookup holds between <b>2,048 and 8,192</b> numbers, depending on the model.</dd>
     <dd>Similar meanings end up with similar vectors, because training pushes them together. That similarity is the only thing the arithmetic downstream can work with.</dd>
   </div>
 
   <p>This step is a <b>lookup</b>, not a calculation. The model reads a row number and copies that row. Nothing is computed.</p>
 
   <div class="term"><dt>hidden state</dt>
-    <dd>The vector the model carries for each token as it works. It starts as the raw table row and is refined many times.</dd>
-    <dd>Its length never changes. Every stage reads a vector of that length and writes one of the same length.</dd>
+    <dd>One vector per token, held by the model while it works. It is the <b>only</b> place the model keeps anything about that token. Everything the model currently has to go on about a token sits in that one list of numbers.</dd>
+    <dd><b>"Hidden" only means internal.</b> In a neural network you can read the input and you can read the output. Every layer in between is called hidden, meaning internal rather than concealed. The word carries no other meaning here, and it is a poor name.</dd>
+    <dd><b>"State" means it changes.</b> Each layer reads the current vector and writes an updated one. The same token has different numbers in its hidden state at layer 1 and at layer 30.</dd>
   </div>
+
+  <p>Straight out of the lookup it is just the table row, which is identical every time that token appears anywhere. At that moment it knows nothing about the sentence it is in. Each layer then folds in context, and the numbers change to match.</p>
+
+  <figure class="scroll">
+    <svg viewBox="0 0 640 210" role="img" aria-label="The token bank in two different sentences. Straight after the lookup both hidden states are identical. After several layers they have diverged, because attention has folded in the surrounding words.">
+      <text class="s-l" x="0" y="14">THE HIDDEN STATE OF THE TOKEN &#8220;bank&#8221;, IN TWO SENTENCES</text>
+      <text class="s-m" x="150" y="40" text-anchor="middle">straight after the lookup</text>
+      <text class="s-m" x="358" y="40" text-anchor="middle">after 4 layers</text>
+      <text class="s-m" x="566" y="40" text-anchor="middle">after 20 layers</text>
+      <text class="s-t" x="0" y="70">&#8220;&#8230;sat on the river bank&#8221;</text>
+      <g id="rowA"></g>
+      <text class="s-t" x="0" y="130">&#8220;&#8230;deposited money in the bank&#8221;</text>
+      <g id="rowB"></g>
+      <text class="s-a" x="150" y="176" text-anchor="middle">identical</text>
+      <text class="s-m" x="358" y="176" text-anchor="middle">drifting apart</text>
+      <text class="s-m" x="566" y="176" text-anchor="middle">clearly different</text>
+      <text class="s-m" x="0" y="200">Same token, same table row, same starting numbers. The sentence is what makes them diverge.</text>
+    </svg>
+    <figcaption><b>The token id never changes. The hidden state does.</b> This is what "state" is pointing at. The shading is illustrative rather than read from a model, but the behaviour is real and is the reason a single lookup table can serve every sense of a word.</figcaption>
+  </figure>
+
+  <p class="d2">Its length never changes as it passes through the model. Every stage reads a vector of that length and writes one of the same length, so the vector coming out of layer 40 has exactly the shape of the one that went into layer 1.</p>
 
   <div class="aside d3"><b>Why the width stays fixed.</b> Every layer adds its result to what came before rather than replacing it. That addition requires both sides to be the same length. Holding the width constant across the whole model is what makes the addition possible, and step 04 explains why the addition matters.</div>
 </section>
@@ -334,6 +363,7 @@ flowchart TB
   <p class="d2">Two more things sit in every block. Neither changes what the model computes in an interesting way, and you can understand attention without them.</p>
   <div class="term d2"><dt>residual connection</dt>
     <dd>Each part <b>adds</b> its result to its input rather than replacing it. A block that has nothing useful to contribute can output near zero and do no harm. Without this, stacking 40 layers does not train.</dd>
+    <dd><b>Residual</b> means remainder. Because the layer only has to supply the difference between what it was given and what is wanted, it is learning the remainder rather than the whole answer.</dd>
   </div>
   <div class="term d2"><dt>normalization</dt>
     <dd>Before each part, the vector is rescaled to a standard magnitude. Without it, values drift larger or smaller with each of the 40 layers until they overflow or vanish.</dd>
@@ -579,7 +609,8 @@ x′[2i+1]  =  x[2i]·sin(m·θᵢ)  +  x[2i+1]·cos(m·θᵢ)</div>
   <p>Recall the loop from step 03. To produce token 500, the model needs the keys and values of tokens 1 through 499. Those were already computed on earlier passes, and they have not changed. So they are kept.</p>
 
   <div class="term"><dt>KV cache</dt>
-    <dd>The stored keys and values for every token so far. It is read on every pass and grows by one token's worth each time.</dd>
+    <dd>The stored keys and values for every token so far. <b>KV</b> is just those two initials.</dd>
+    <dd>It is read on every pass through the loop and grows by one token's worth each time.</dd>
     <dd>It trades memory for computation, and at inference time it is the largest memory cost after the model's own weights.</dd>
   </div>
 
@@ -643,6 +674,7 @@ x′[2i+1]  =  x[2i]·sin(m·θᵢ)  +  x[2i+1]·cos(m·θᵢ)</div>
     <div class="era-h"><span class="era-y">2024</span><span class="era-n">Multi-head latent attention</span><span class="era-u">DeepSeek</span></div>
     <div class="era-b">
       <p>Do not store keys and values at all. Store a <b>compressed summary</b> of them, and rebuild the keys and values from it when needed.</p>
+      <p><b>Latent</b> is the name for that summary. It means the information is present but not in a directly usable form, in the way a zip file holds a document without holding readable text.</p>
       <p>DeepSeek-V3 squeezes 128 heads down to a 512-number summary per token, and pays a small extra multiplication on every use to expand it again. Its cache is <b>71 times</b> smaller than the original design would give.</p>
       <p class="era-prob d2">Cost: more complex to implement and to serve. It pays off at large model sizes and long contexts, where cache traffic dominates. Smaller models generally still do better with grouped-query attention.</p>
       <div class="era-fig d2"><div id="mlafig"></div></div>
@@ -692,7 +724,8 @@ x′[2i+1]  =  x[2i]·sin(m·θᵢ)  +  x[2i+1]·cos(m·θᵢ)</div>
   <p class="d2">The expansion is the point. A wider intermediate space gives the model room to test many learned patterns at once before collapsing back down.</p>
 
   <div class="term d2"><dt>mixture of experts</dt>
-    <dd>Most large models released since 2024 replace this single network with many smaller ones and a router that picks a few per token.</dd>
+    <dd>Most large models released since 2024 replace this single network with many smaller ones. A <b>router</b>, itself learned, reads each token and picks a few of them to run.</dd>
+    <dd>The small networks are called <b>experts</b> because training tends to specialise them. No one assigns their subjects; the specialisation emerges because the router keeps sending similar tokens to the same places.</dd>
     <dd>DeepSeek-V3 holds 256 and uses 8. The model stores a great many parameters but runs only a small fraction for any token, so capacity grows without the cost per token growing with it.</dd>
   </div>
 
@@ -744,7 +777,13 @@ x′[2i+1]  =  x[2i]·sin(m·θᵢ)  +  x[2i+1]·cos(m·θᵢ)</div>
 
   <p><b>Quantization helps for a reason that is easy to misread.</b> Storing weights at 4 bits instead of 16 makes the model roughly four times smaller. The speed gain does not come from faster arithmetic; the numbers are expanded back before any multiplication. It comes from moving one quarter of the bytes. On a memory-limited workload, that is the whole benefit.</p>
 
-  <div class="aside"><b>Where the earlier terminology matters.</b> An embedding lookup and a matrix multiplication both involve a large learned matrix, and are often described in the same words. They sit at opposite ends of this table. A lookup does no arithmetic and is limited purely by memory; a matrix multiplication may be limited by either, depending on how many tokens are in flight. An optimization aimed at one does nothing for the other.</div>
+  <div class="aside"><b>Two operations that are easy to confuse.</b> The embedding lookup of step 02 and the matrix multiplications everywhere else both use a large learned matrix, and are often described in the same words. They sit at opposite ends of the table above.</div>
+
+  <div class="term"><dt>lookup versus multiplication</dt>
+    <dd>An <b>embedding lookup</b> reads a row number and copies that row. It performs no arithmetic whatsoever, and its speed is set purely by memory.</dd>
+    <dd>A <b>matrix multiplication</b> combines every input number with every column of the matrix. It performs a great deal of arithmetic, and may be limited by arithmetic or by memory depending on how many tokens are being processed at once.</dd>
+    <dd>A lookup is formally the same as multiplying the table by a vector of all zeros and a single one. No implementation does that: the lookup reads 4,096 numbers where the multiplication would read 500 million. An optimization aimed at one does nothing for the other.</dd>
+  </div>
 </section>
 
 <footer>
@@ -817,6 +856,27 @@ document.body.dataset.depth="1";
     });
   }
   draw();
+})();
+
+/* ---------- 02 hidden state divergence ---------- */
+(function(){
+  const A=document.getElementById("rowA"),B=document.getElementById("rowB");
+  if(!A||!B)return;
+  const L0=[.20,.75,.40,.62,.15,.88,.33,.51,.70,.28,.45,.60,.18,.82,.36,.55];
+  const A4=[.24,.70,.48,.55,.22,.80,.30,.58,.62,.35,.52,.51,.26,.74,.40,.49];
+  const B4=[.18,.79,.34,.68,.12,.90,.38,.44,.76,.22,.40,.66,.14,.86,.31,.60];
+  const A20=[.62,.30,.85,.22,.55,.40,.18,.72,.35,.68,.80,.25,.58,.33,.70,.28];
+  const B20=[.15,.88,.25,.79,.20,.72,.60,.30,.85,.18,.32,.75,.22,.66,.28,.80];
+  const COLX=[82,290,498],W=8.4,H=26;
+  function strip(g,vals,cx,y){
+    vals.forEach((v,i)=>{
+      g.appendChild(S("rect",{x:(cx+i*(W+.6)).toFixed(1),y,width:W,height:H,rx:1,
+        fill:"var(--accent)","fill-opacity":v.toFixed(2),
+        stroke:"var(--rule)","stroke-width":.5}));
+    });
+  }
+  strip(A,L0,COLX[0],78); strip(A,A4,COLX[1],78); strip(A,A20,COLX[2],78);
+  strip(B,L0,COLX[0],138); strip(B,B4,COLX[1],138); strip(B,B20,COLX[2],138);
 })();
 
 /* ---------- 05 attention demo ---------- */
