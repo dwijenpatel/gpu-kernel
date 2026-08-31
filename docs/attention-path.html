@@ -220,21 +220,24 @@ footer p{max-width:70ch}
 <!-- ============ 1 ============ -->
 <section class="ch" id="c1">
   <div class="chhead"><span class="chnum">01</span><h2>The one job</h2></div>
-  <p class="why"><b>What it does:</b> given some text, the model produces a probability for every token that could come next. <b>Why:</b> that single ability, applied over and over, is what produces answers, translations, and code.</p>
+  <p class="why"><b>What it does:</b> given some text, the model produces a probability for every <b>token</b> — every chunk of text, defined just below — that could come next. <b>Why:</b> that single ability, applied over and over, is what produces answers, translations, and code.</p>
 
   <p>A model never plans a sentence. It scores the possible continuations of what it has already seen, one position at a time.</p>
-
-  <div class="widget">
-    <div class="wtitle">try it — click a token to continue the sentence</div>
-    <div id="nt"></div>
-  </div>
 
   <div class="term"><dt>token</dt>
     <dd>The unit a model reads and writes. <b>A token is not a word.</b> It is a chunk of characters chosen by a compression algorithm, and it averages around 1.3 tokens per English word.</dd>
     <dd>Common words are usually one token. Rare words split into several. Spaces and punctuation are tokens too. Everything else on this page is counted in tokens.</dd>
   </div>
 
-  <p class="d2">The list of tokens a model knows is its <b>vocabulary</b>. Current models use between 32,000 and 262,000 entries. A larger vocabulary means fewer tokens per sentence and therefore less work per sentence. It also means a larger table to store.</p>
+  <div class="term"><dt>vocabulary</dt>
+    <dd>The complete list of tokens a model knows, fixed before training. Current models use between <b>32,000 and 262,000</b> entries.</dd>
+    <dd>A larger vocabulary means fewer tokens per sentence, and therefore less work per sentence. It also means a larger table to store.</dd>
+  </div>
+
+  <div class="widget">
+    <div class="wtitle">try it — click a token to continue the sentence</div>
+    <div id="nt"></div>
+  </div>
 
   <div class="aside d3"><b>Why probabilities and not one answer.</b> A model that emitted a single token could never be varied, and could not express uncertainty. Producing a distribution lets the caller decide: take the most likely token for factual work, or sample from the distribution for varied prose. That choice is made outside the model, in step 10.</div>
 </section>
@@ -251,9 +254,9 @@ footer p{max-width:70ch}
     <dd>Similar meanings end up with similar vectors, because training pushes them together. That similarity is the only thing the arithmetic downstream can work with.</dd>
   </div>
 
-  <p class="d2">This step is a <b>lookup</b>, not a calculation. The model reads a row number and copies that row. Nothing is computed.</p>
+  <p>This step is a <b>lookup</b>, not a calculation. The model reads a row number and copies that row. Nothing is computed.</p>
 
-  <div class="term d2"><dt>hidden state</dt>
+  <div class="term"><dt>hidden state</dt>
     <dd>The vector the model carries for each token as it works. It starts as the raw table row and is refined many times.</dd>
     <dd>Its length never changes. Every stage reads a vector of that length and writes one of the same length.</dd>
   </div>
@@ -358,6 +361,8 @@ y  =  (x / rms(x)) · g</div>
   <div class="term"><dt>key</dt><dd>What a token advertises about itself. Like a page title a search engine matches against.</dd></div>
   <div class="term"><dt>value</dt><dd>What a token actually contributes when it is matched. Like the page content you get back.</dd></div>
 
+  <p>Each of the three is a <b>vector</b>, in the sense from step 02: an ordered list of numbers. They are produced by multiplying the token's hidden state by three learned matrices, one for each.</p>
+
   <p>Matching happens between queries and keys. What gets transferred is values. Keeping those separate is what lets a token be easy to find for one reason and contribute something different once found.</p>
 
   <div class="widget">
@@ -369,7 +374,7 @@ y  =  (x / rms(x)) · g</div>
   <p class="d2">Attention is these four steps, in order. Nothing else.</p>
   <div class="term d2"><dt>1 · score</dt><dd>For every pair of tokens, compare one token's query against another's key. High score means relevant. This produces a grid with one row per token.</dd></div>
   <div class="term d2"><dt>2 · mask</dt><dd>Delete the scores for tokens that come <b>later</b> in the text. A token may only look backwards. This is what lets the model generate left to right.</dd></div>
-  <div class="term d2"><dt>3 · weights</dt><dd>Turn each row of scores into proportions that add to 1. A high score becomes a large share.</dd></div>
+  <div class="term d2"><dt>3 · weights</dt><dd>Turn each row of scores into proportions that add to 1. A high score becomes a large share. This conversion is called <b>softmax</b>, and it appears again in step 10.</dd></div>
   <div class="term d2"><dt>4 · mix</dt><dd>Add up all the value vectors, each scaled by its share. That sum is the token's summary of the text.</dd></div>
 
   <figure class="d2 scroll">
@@ -383,13 +388,83 @@ y  =  (x / rms(x)) · g</div>
     <p>The division by <code>√d</code>, where <code>d</code> is the vector length, matters more than it looks. Summing <code>d</code> products produces naturally large numbers, and softmax saturates on large inputs: it returns almost all weight to one entry and almost none elsewhere. Dividing by the square root of the length keeps the scores in a range where softmax stays smooth.</p>
   </div></details>
 
-  <h3 class="d2">Many heads, not one</h3>
-  <p class="d2">A single attention operation can only express one notion of relevance. Models run several in parallel, each with its own queries, keys and values, over separate slices of the vector.</p>
-  <div class="term d2"><dt>head</dt>
-    <dd>One independent copy of attention. Current models use <b>8 to 128</b> of them per block.</dd>
-    <dd>Heads specialise. Studies of trained models find heads that track grammatical subjects, heads that match quotation marks, and heads that attend to the immediately preceding token.</dd>
+  <h3>Many heads, not one</h3>
+
+  <p>Everything so far describes <b>one</b> attention computation. Real models run 8 to 128 of them side by side, on the same input, at the same moment. Each one is called a head.</p>
+
+  <div class="term"><dt>attention head</dt>
+    <dd>One complete, independent attention computation, with three learned matrices of its own: one that produces queries, one keys, one values.</dd>
+    <dd>Those matrices convert the token's hidden state into <b>that head's own</b> query, key and value vectors. They are much narrower than the hidden state, commonly <b>64 to 128 numbers</b> where the hidden state might be 4,096. The head then runs the whole of attention on its own narrow vectors and produces its own answer.</dd>
+    <dd>The word follows a general convention in neural networks, where a head is one of several branches running in parallel on the same shared input.</dd>
   </div>
-  <p class="d2">Their outputs are concatenated and passed through one more learned matrix, which is where the heads' findings are combined.</p>
+
+  <h4>why more than one</h4>
+  <p>A single attention computation yields exactly one set of weights per token, which is one verdict on what is relevant. A token normally needs several unrelated things at once.</p>
+  <p>In the sentence above, "it" needs to find what it refers to. At the same time "cross" needs to find its object, and "too" needs to find what it modifies. One set of weights would have to blend all of those into a single compromise, and they pull against each other.</p>
+  <p>Separate heads let the model hold separate verdicts. Studies of trained models find heads that track grammatical subjects, heads that match opening and closing quotation marks, and heads that only ever look at the token immediately before.</p>
+
+  <h4>what the extra heads cost</h4>
+  <p>Very little. The heads <b>divide</b> the available width rather than each taking the full width. Each head is narrow, and their separate answers are joined end to end and passed through one final learned matrix.</p>
+
+  <figure class="scroll">
+    <svg viewBox="0 0 640 254" role="img" aria-label="One hidden state feeds several narrow heads in parallel; each head runs its own attention and produces a narrow answer, and the answers are joined end to end and passed through one final matrix.">
+      <rect x="26" y="26" width="588" height="30" rx="2" fill="var(--surface-2)" stroke="var(--ink)" stroke-width="1.2"/>
+      <text class="s-t" x="320" y="46" text-anchor="middle">the token&#8217;s hidden state</text>
+      <text class="s-m" x="620" y="20" text-anchor="end">4,096 numbers</text>
+      <g stroke="var(--ink-faint)" stroke-width="1.1" fill="none">
+        <path d="M100 56 L100 78"/><path d="M246 56 L246 78"/><path d="M392 56 L392 78"/><path d="M538 56 L538 78"/>
+      </g>
+      <g>
+        <rect x="26" y="78" width="148" height="62" rx="3" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.4"/>
+        <text class="s-t" x="100" y="100" text-anchor="middle">head 0</text>
+        <text class="s-m" x="100" y="117" text-anchor="middle">its own Q, K, V</text>
+        <text class="s-m" x="100" y="132" text-anchor="middle">128 numbers</text>
+        <rect x="172" y="78" width="148" height="62" rx="3" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.4"/>
+        <text class="s-t" x="246" y="100" text-anchor="middle">head 1</text>
+        <text class="s-m" x="246" y="117" text-anchor="middle">its own Q, K, V</text>
+        <text class="s-m" x="246" y="132" text-anchor="middle">128 numbers</text>
+        <rect x="318" y="78" width="148" height="62" rx="3" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.4"/>
+        <text class="s-t" x="392" y="100" text-anchor="middle">head 2</text>
+        <text class="s-m" x="392" y="117" text-anchor="middle">its own Q, K, V</text>
+        <text class="s-m" x="392" y="132" text-anchor="middle">128 numbers</text>
+        <rect x="464" y="78" width="150" height="62" rx="3" fill="var(--surface-2)" stroke="var(--ink-faint)" stroke-width="1.1" stroke-dasharray="4 3"/>
+        <text class="s-t" x="539" y="106" text-anchor="middle" fill="var(--ink-faint)">&#8230; 29 more</text>
+        <text class="s-m" x="539" y="124" text-anchor="middle">32 heads in all</text>
+      </g>
+      <g stroke="var(--ink-faint)" stroke-width="1.1" fill="none">
+        <path d="M100 140 L100 162"/><path d="M246 140 L246 162"/><path d="M392 140 L392 162"/><path d="M538 140 L538 162"/>
+      </g>
+      <text class="s-l" x="26" y="158">EACH HEAD&#8217;S OWN ANSWER, JOINED END TO END</text>
+      <g>
+        <rect x="26" y="162" width="146" height="26" rx="2" fill="var(--accent-mid)" stroke="var(--accent)" stroke-width="1"/>
+        <rect x="174" y="162" width="146" height="26" rx="2" fill="var(--accent-mid)" stroke="var(--accent)" stroke-width="1"/>
+        <rect x="322" y="162" width="146" height="26" rx="2" fill="var(--accent-mid)" stroke="var(--accent)" stroke-width="1"/>
+        <rect x="470" y="162" width="144" height="26" rx="2" fill="var(--surface-3)" stroke="var(--ink-faint)" stroke-width="1" stroke-dasharray="4 3"/>
+      </g>
+      <text class="s-m" x="620" y="205" text-anchor="end">32 &#215; 128 = 4,096 again</text>
+      <path d="M320 188 L320 210" stroke="var(--ink-faint)" stroke-width="1.1" fill="none"/>
+      <rect x="26" y="212" width="588" height="30" rx="2" fill="var(--surface-2)" stroke="var(--ink)" stroke-width="1.2"/>
+      <text class="s-t" x="320" y="232" text-anchor="middle">one final matrix combines what the heads found</text>
+    </svg>
+    <figcaption><b>Thirty-two narrow attentions cost about as much as one wide one.</b> Each head sees the same hidden state but projects it down to its own 128 numbers. Because the heads split the width instead of each taking all of it, the model gains 32 independent notions of relevance for roughly the price of one.</figcaption>
+  </figure>
+
+  <p class="d2">That neat division is the classic arrangement, not a rule. Recent models set the head count and head width independently, and the product often does not equal the hidden state at all.</p>
+
+  <div class="tbl d2">
+    <table>
+      <thead><tr><th>Model</th><th class="n">Hidden state</th><th class="n">Heads</th><th class="n">Each head</th><th class="n">Product</th></tr></thead>
+      <tbody>
+        <tr><td>Llama 3.1 8B</td><td class="n">4,096</td><td class="n">32</td><td class="n">128</td><td class="n">4,096 <span class="dim">exact</span></td></tr>
+        <tr><td>Gemma 3 27B</td><td class="n">5,376</td><td class="n">32</td><td class="n">128</td><td class="n">4,096 <span class="dim">narrower</span></td></tr>
+        <tr><td>Qwen3.6 35B</td><td class="n">2,048</td><td class="n">16</td><td class="n">256</td><td class="n">4,096 <span class="dim">2× wider</span></td></tr>
+        <tr><td>DeepSeek-V3</td><td class="n">7,168</td><td class="n">128</td><td class="n">128</td><td class="n">16,384 <span class="dim">2.3× wider</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="dim d2" style="font-size:13.5px">Read from each model's published configuration. A widely repeated rule says head width equals the hidden state divided by the head count. It holds for exactly one of these four.</p>
+
+  <p class="d2">The width of a single head is what step 06 works inside.</p>
 
   <div class="aside d3"><b>Why this design rather than a recurrent one.</b> Earlier models processed text strictly left to right, passing a summary forward one token at a time. That creates a long chain of dependencies: information from token 1 reaches token 500 only after 499 sequential steps, and it degrades on the way. Attention connects any two positions in one step, and every pair can be computed simultaneously. That parallelism is what made training on very large amounts of text practical, and it is the reason this architecture displaced the earlier ones.</div>
 </section>
@@ -399,10 +474,76 @@ y  =  (x / rms(x)) · g</div>
   <div class="chhead"><span class="chnum">06</span><h2>Where each token sits</h2></div>
   <p class="why"><b>What it does:</b> encodes each token's position into its query and key. <b>Why:</b> attention compares every token against every other with no sense of order. Without this step, "dog bites man" and "man bites dog" are identical to it.</p>
 
-  <p>The dominant method rotates. Take pairs of numbers inside each head, treat each pair as a point on a flat plane, and turn that point by an angle proportional to the token's position.</p>
+  <p>The dominant method <b>turns</b> each token's query and key by an angle set by that token's position. Token 1 is turned a little. Token 900 is turned a lot.</p>
+
+  <p>That is the whole idea at this level. Comparing two turned tokens then reveals how far apart they are, because comparing two turned things depends on the difference between their angles.</p>
+
+  <h3 class="d2">What exactly gets turned</h3>
+
+  <p class="d2">From step 05: a head's query is a list of numbers, usually 64 to 128 of them. The turning happens inside that list. It does not happen to the list as a whole.</p>
+
+  <div class="term d2"><dt>why the numbers are taken two at a time</dt>
+    <dd>Turning is an operation on a <b>flat plane</b>. Naming a point on a plane takes exactly two numbers: one across, one up. So turning needs exactly two numbers.</dd>
+    <dd>A single number has nothing to turn. It sits on a line, and the only moves available on a line are sliding and stretching. Give that number a partner and the two together mark a point, which can be swung around the origin.</dd>
+    <dd>So the model walks the list two numbers at a time. A 128-number query becomes <b>64 separate planes</b>, and each one is turned on its own.</dd>
+  </div>
+
+  <figure class="d2 scroll">
+    <svg viewBox="0 0 640 316" role="img" aria-label="A head's query, a list of numbers, is split into consecutive pairs. Each pair is read as a point on a flat plane, which can then be turned around the origin.">
+      <text class="s-l" x="26" y="18">ONE HEAD&#8217;S QUERY &#183; A LIST OF NUMBERS</text>
+      <text class="s-m" x="26" y="38" fill="var(--accent)">across</text>
+      <text class="s-m" x="94" y="38" fill="var(--accent)">up</text>
+      <g>
+        <rect x="26" y="44" width="60" height="34" rx="2" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.3"/><text class="s-m" x="56" y="66" text-anchor="middle">q[0]</text>
+        <rect x="94" y="44" width="60" height="34" rx="2" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.3"/><text class="s-m" x="124" y="66" text-anchor="middle">q[1]</text>
+        <rect x="162" y="44" width="60" height="34" rx="2" fill="var(--surface-2)" stroke="var(--ink-faint)" stroke-width="1"/><text class="s-m" x="192" y="66" text-anchor="middle">q[2]</text>
+        <rect x="230" y="44" width="60" height="34" rx="2" fill="var(--surface-2)" stroke="var(--ink-faint)" stroke-width="1"/><text class="s-m" x="260" y="66" text-anchor="middle">q[3]</text>
+        <rect x="298" y="44" width="60" height="34" rx="2" fill="var(--surface-2)" stroke="var(--ink-faint)" stroke-width="1"/><text class="s-m" x="328" y="66" text-anchor="middle">q[4]</text>
+        <rect x="366" y="44" width="60" height="34" rx="2" fill="var(--surface-2)" stroke="var(--ink-faint)" stroke-width="1"/><text class="s-m" x="396" y="66" text-anchor="middle">q[5]</text>
+        <rect x="434" y="44" width="60" height="34" rx="2" fill="var(--surface-2)" stroke="var(--ink-faint)" stroke-width="1"/><text class="s-m" x="464" y="66" text-anchor="middle">q[6]</text>
+        <rect x="502" y="44" width="60" height="34" rx="2" fill="var(--surface-2)" stroke="var(--ink-faint)" stroke-width="1"/><text class="s-m" x="532" y="66" text-anchor="middle">q[7]</text>
+      </g>
+      <path d="M26 84 L26 94 L154 94 L154 84" fill="none" stroke="var(--accent)" stroke-width="1.4"/>
+      <path d="M162 84 L162 94 L290 94 L290 84" fill="none" stroke="var(--ink-faint)" stroke-width="1.2"/>
+      <path d="M298 84 L298 94 L426 94 L426 84" fill="none" stroke="var(--ink-faint)" stroke-width="1.2"/>
+      <path d="M434 84 L434 94 L562 94 L562 84" fill="none" stroke="var(--ink-faint)" stroke-width="1.2"/>
+      <text class="s-m" x="90" y="112" text-anchor="middle" fill="var(--accent)">plane 0</text>
+      <text class="s-m" x="226" y="112" text-anchor="middle">plane 1</text>
+      <text class="s-m" x="362" y="112" text-anchor="middle">plane 2</text>
+      <text class="s-m" x="498" y="112" text-anchor="middle">plane 3</text>
+      <text class="s-m" x="26" y="136">8 numbers make 4 planes &#183; a real head has 128 numbers and 64 planes</text>
+
+      <line x1="26" y1="152" x2="614" y2="152" stroke="var(--rule)" stroke-width="1"/>
+      <text class="s-l" x="26" y="174">PLANE 0, ENLARGED</text>
+      <line x1="60" y1="256" x2="300" y2="256" stroke="var(--ink-faint)" stroke-width="1.1"/>
+      <line x1="170" y1="192" x2="170" y2="300" stroke="var(--ink-faint)" stroke-width="1.1"/>
+      <text class="s-m" x="304" y="260">q[0]</text>
+      <text class="s-m" x="170" y="188" text-anchor="middle">q[1]</text>
+      <line x1="170" y1="256" x2="240" y2="214" stroke="var(--ink-faint)" stroke-width="1.6"/>
+      <circle cx="240" cy="214" r="4.5" fill="var(--ink-faint)"/>
+      <line x1="240" y1="214" x2="240" y2="256" stroke="var(--ink-faint)" stroke-width=".9" stroke-dasharray="3 3"/>
+      <line x1="240" y1="214" x2="170" y2="214" stroke="var(--ink-faint)" stroke-width=".9" stroke-dasharray="3 3"/>
+      <text class="s-m" x="248" y="208">the pair, as one point</text>
+      <line x1="170" y1="256" x2="183" y2="176" stroke="var(--accent)" stroke-width="2"/>
+      <circle cx="183" cy="176" r="4.5" fill="var(--accent)"/>
+      <path d="M 240 214 A 81 81 0 0 0 183 176" fill="none" stroke="var(--accent)" stroke-width="1.4" stroke-dasharray="4 3"/>
+      <text class="s-a" x="196" y="168">turned by the position</text>
+      <text class="s-m" x="330" y="286">Only the direction changes.</text>
+      <text class="s-m" x="330" y="302">The distance from the centre stays the same.</text>
+    </svg>
+    <figcaption><b>The pair is the smallest thing that can be turned.</b> One number gives a position on a line, which cannot be rotated. Two numbers give a point on a plane, which can. The model therefore reads its list of numbers in consecutive pairs and turns each pair separately.</figcaption>
+  </figure>
+
+  <p class="d2">Each of those planes is turned at a <b>different rate</b>. Plane 0 turns fastest, and each plane after it turns more slowly than the last.</p>
+
+  <div class="term d2"><dt>an analogy that holds exactly</dt>
+    <dd>A clock face shows the time with several hands turning at different speeds. The second hand is precise but repeats every minute. The hour hand never repeats within a day but is coarse. Read together, they give one unambiguous time.</dd>
+    <dd>The planes work the same way. The fastest completes a turn every few tokens. The slowest takes tens of thousands. Read together they fix a position exactly, at every scale at once.</dd>
+    <dd>The dials below are those hands. Move the slider and watch them run at their different speeds.</dd>
+  </div>
 
   <div class="widget">
-    <div class="wtitle">move the position and watch the pairs turn</div>
+    <div class="wtitle">move the position and watch the planes turn</div>
     <div id="ropew"></div>
   </div>
 
@@ -774,7 +915,7 @@ document.body.dataset.depth="1";
   });
   host.appendChild(s);
   const n=document.createElement("p");n.style.cssText="font-size:14px;margin:12px 0 0;color:var(--ink-soft)";
-  n.innerHTML="Every hand starts pointing right. As the position rises, the fast pairs turn many times while the slow pairs barely move. A real head has 32 or more such pairs; four are shown.";
+  n.innerHTML="Every hand starts pointing right at position 0. As the position rises, the fast planes turn many times while the slow ones barely move. Four of a head's 64 planes are shown.";
   host.appendChild(n);
   const inp=ctrl.querySelector("#rm"),ro=ctrl.querySelector("#ro");
   function setM(m){
