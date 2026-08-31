@@ -429,55 +429,84 @@ y  =  (x / rms(x)) · g</div>
   </div>
 
   <h4>why more than one</h4>
-  <p>A single attention computation yields exactly one set of weights per token, which is one verdict on what is relevant. A token normally needs several unrelated things at once.</p>
-  <p>In the sentence above, "it" needs to find what it refers to. At the same time "cross" needs to find its object, and "too" needs to find what it modifies. One set of weights would have to blend all of those into a single compromise, and they pull against each other.</p>
-  <p>Separate heads let the model hold separate verdicts. Studies of trained models find heads that track grammatical subjects, heads that match opening and closing quotation marks, and heads that only ever look at the token immediately before.</p>
 
-  <h4>what the extra heads cost</h4>
-  <p>Very little. The heads <b>divide</b> the available width rather than each taking the full width. Each head is narrow, and their separate answers are joined end to end and passed through one final learned matrix.</p>
+  <p>Because a head's attention weights are a <b>fixed budget</b>. Step 3 turned them into proportions that add up to exactly 1. Spending weight on one token means taking it away from another.</p>
+
+  <p>So a single head cannot attend strongly to two unrelated things at once. It has to pick, or split the difference.</p>
+
+  <p>Take the token <b>it</b> in the sentence below. Three different things are worth looking at, for three unrelated reasons:</p>
+  <ul>
+    <li>To work out what <b>it</b> refers to, look at <b>animal</b>.</li>
+    <li>To keep track of position in the clause, look at the token just before.</li>
+    <li>To connect to what is happening, look at <b>cross</b>.</li>
+  </ul>
+  <p>One budget cannot fund all three. It would have to average them, and an average of three unrelated answers is none of them.</p>
+  <p><b>Each head gets its own budget.</b> That is the entire reason for having more than one.</p>
+
+  <div class="widget">
+    <div class="wtitle">click a highlighted token to see what each head would look at</div>
+    <div id="mhdemo"></div>
+  </div>
+
+  <h4>do the heads ever talk to each other?</h4>
+
+  <p><b>No.</b> While attention is running, the heads are completely independent. Head 0 has no way to see what head 3 decided. Each reads the same input and works alone.</p>
+
+  <p>They are combined once, at the end of the layer, in two steps that are easy to run together and worth separating.</p>
+
+  <div class="term"><dt>step one — join</dt>
+    <dd>Each head's answer is laid end to end into one long vector. Four heads of 128 numbers become one vector of 512.</dd>
+    <dd><b>Joining does not mix anything.</b> The numbers are simply parked next to each other. At this point head 0's findings still occupy the first 128 slots and nothing else.</dd>
+  </div>
+
+  <div class="term"><dt>step two — mix</dt>
+    <dd>One learned matrix reads that whole joined vector and writes a new one. <b>This is where the merging actually happens.</b></dd>
+    <dd>Because the matrix sees all of the heads at once, it can route any head's finding into any part of the result, and weight the heads differently for different purposes. The model learns how much to trust each head.</dd>
+  </div>
+
+  <p>The result is then added to the hidden state, in the manner described in step 04.</p>
 
   <figure class="scroll">
-    <svg viewBox="0 0 640 254" role="img" aria-label="One hidden state feeds several narrow heads in parallel; each head runs its own attention and produces a narrow answer, and the answers are joined end to end and passed through one final matrix.">
-      <rect x="26" y="26" width="588" height="30" rx="2" fill="var(--surface-2)" stroke="var(--ink)" stroke-width="1.2"/>
-      <text class="s-t" x="320" y="46" text-anchor="middle">the token&#8217;s hidden state</text>
-      <text class="s-m" x="620" y="20" text-anchor="end">4,096 numbers</text>
-      <g stroke="var(--ink-faint)" stroke-width="1.1" fill="none">
-        <path d="M100 56 L100 78"/><path d="M246 56 L246 78"/><path d="M392 56 L392 78"/><path d="M538 56 L538 78"/>
-      </g>
+    <svg viewBox="0 0 640 268" role="img" aria-label="Four heads each produce their own answer. The answers are joined end to end, still separate. One learned matrix then reads all of them together and produces a blended result, which is added to the hidden state.">
+      <text class="s-l" x="0" y="14">FOUR HEADS, FOUR SEPARATE ANSWERS</text>
       <g>
-        <rect x="26" y="78" width="148" height="62" rx="3" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.4"/>
-        <text class="s-t" x="100" y="100" text-anchor="middle">head 0</text>
-        <text class="s-m" x="100" y="117" text-anchor="middle">its own Q, K, V</text>
-        <text class="s-m" x="100" y="132" text-anchor="middle">128 numbers</text>
-        <rect x="172" y="78" width="148" height="62" rx="3" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.4"/>
-        <text class="s-t" x="246" y="100" text-anchor="middle">head 1</text>
-        <text class="s-m" x="246" y="117" text-anchor="middle">its own Q, K, V</text>
-        <text class="s-m" x="246" y="132" text-anchor="middle">128 numbers</text>
-        <rect x="318" y="78" width="148" height="62" rx="3" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.4"/>
-        <text class="s-t" x="392" y="100" text-anchor="middle">head 2</text>
-        <text class="s-m" x="392" y="117" text-anchor="middle">its own Q, K, V</text>
-        <text class="s-m" x="392" y="132" text-anchor="middle">128 numbers</text>
-        <rect x="464" y="78" width="150" height="62" rx="3" fill="var(--surface-2)" stroke="var(--ink-faint)" stroke-width="1.1" stroke-dasharray="4 3"/>
-        <text class="s-t" x="539" y="106" text-anchor="middle" fill="var(--ink-faint)">&#8230; 29 more</text>
-        <text class="s-m" x="539" y="124" text-anchor="middle">32 heads in all</text>
+        <rect x="0" y="24" width="146" height="34" rx="2" fill="var(--accent)" fill-opacity=".85" stroke="var(--accent)" stroke-width="1"/>
+        <text class="s-m" x="73" y="46" text-anchor="middle" fill="var(--ground)">head 0</text>
+        <rect x="156" y="24" width="146" height="34" rx="2" fill="var(--mem)" fill-opacity=".85" stroke="var(--mem)" stroke-width="1"/>
+        <text class="s-m" x="229" y="46" text-anchor="middle" fill="var(--ground)">head 1</text>
+        <rect x="312" y="24" width="146" height="34" rx="2" fill="var(--accent)" fill-opacity=".42" stroke="var(--accent)" stroke-width="1"/>
+        <text class="s-m" x="385" y="46" text-anchor="middle">head 2</text>
+        <rect x="468" y="24" width="146" height="34" rx="2" fill="var(--mem)" fill-opacity=".42" stroke="var(--mem)" stroke-width="1"/>
+        <text class="s-m" x="541" y="46" text-anchor="middle">head 3</text>
       </g>
+      <text class="s-m" x="632" y="46" text-anchor="end">128 each</text>
       <g stroke="var(--ink-faint)" stroke-width="1.1" fill="none">
-        <path d="M100 140 L100 162"/><path d="M246 140 L246 162"/><path d="M392 140 L392 162"/><path d="M538 140 L538 162"/>
+        <path d="M73 58 L73 78"/><path d="M229 58 L229 78"/><path d="M385 58 L385 78"/><path d="M541 58 L541 78"/>
       </g>
-      <text class="s-l" x="26" y="158">EACH HEAD&#8217;S OWN ANSWER, JOINED END TO END</text>
+      <text class="s-l" x="0" y="96">JOINED END TO END &#183; STILL FOUR SEPARATE BLOCKS</text>
       <g>
-        <rect x="26" y="162" width="146" height="26" rx="2" fill="var(--accent-mid)" stroke="var(--accent)" stroke-width="1"/>
-        <rect x="174" y="162" width="146" height="26" rx="2" fill="var(--accent-mid)" stroke="var(--accent)" stroke-width="1"/>
-        <rect x="322" y="162" width="146" height="26" rx="2" fill="var(--accent-mid)" stroke="var(--accent)" stroke-width="1"/>
-        <rect x="470" y="162" width="144" height="26" rx="2" fill="var(--surface-3)" stroke="var(--ink-faint)" stroke-width="1" stroke-dasharray="4 3"/>
+        <rect x="0" y="104" width="152" height="30" rx="0" fill="var(--accent)" fill-opacity=".85"/>
+        <rect x="152" y="104" width="152" height="30" fill="var(--mem)" fill-opacity=".85"/>
+        <rect x="304" y="104" width="152" height="30" fill="var(--accent)" fill-opacity=".42"/>
+        <rect x="456" y="104" width="158" height="30" fill="var(--mem)" fill-opacity=".42"/>
+        <rect x="0" y="104" width="614" height="30" fill="none" stroke="var(--ink)" stroke-width="1.2"/>
       </g>
-      <text class="s-m" x="620" y="205" text-anchor="end">32 &#215; 128 = 4,096 again</text>
-      <path d="M320 188 L320 210" stroke="var(--ink-faint)" stroke-width="1.1" fill="none"/>
-      <rect x="26" y="212" width="588" height="30" rx="2" fill="var(--surface-2)" stroke="var(--ink)" stroke-width="1.2"/>
-      <text class="s-t" x="320" y="232" text-anchor="middle">one final matrix combines what the heads found</text>
+      <text class="s-m" x="632" y="124" text-anchor="end">512</text>
+      <text class="s-a" x="0" y="152">joining alone mixes nothing &#8212; the blocks are simply side by side</text>
+      <path d="M307 134 L307 164" stroke="var(--ink-faint)" stroke-width="1.1" fill="none"/>
+      <rect x="0" y="166" width="614" height="34" rx="2" fill="var(--surface-2)" stroke="var(--ink)" stroke-width="1.4"/>
+      <text class="s-t" x="307" y="188" text-anchor="middle">one learned matrix reads all four blocks together</text>
+      <path d="M307 200 L307 218" stroke="var(--ink-faint)" stroke-width="1.1" fill="none"/>
+      <text class="s-l" x="0" y="234">THE MIXING HAPPENS HERE</text>
+      <g id="mixed"></g>
+      <text class="s-m" x="0" y="264">every output number can draw on every head &#183; this vector is added to the hidden state</text>
     </svg>
-    <figcaption><b>Thirty-two narrow attentions cost about as much as one wide one.</b> Each head sees the same hidden state but projects it down to its own 128 numbers. Because the heads split the width instead of each taking all of it, the model gains 32 independent notions of relevance for roughly the price of one.</figcaption>
+    <figcaption><b>Joining is not merging.</b> Laying the heads' answers end to end keeps them separate. The learned matrix that follows is what actually combines them, and it is free to weight the heads differently for each thing it produces.</figcaption>
   </figure>
+
+  <h4>what the extra heads cost</h4>
+  <p>Very little. The heads <b>divide</b> the available width rather than each taking the full width. Llama 3.1 8B runs 32 heads of 128 numbers, and 32 &#215; 128 is 4,096, exactly its hidden state. Thirty-two narrow attentions cost about what one wide one would.</p>
+
 
   <p class="d2">That neat division is the classic arrangement, not a rule. Recent models set the head count and head width independently, and the product often does not equal the hidden state at all.</p>
 
@@ -495,6 +524,26 @@ y  =  (x / rms(x)) · g</div>
   <p class="dim d2" style="font-size:13.5px">Read from each model's published configuration. A widely repeated rule says head width equals the hidden state divided by the head count. It holds for exactly one of these four.</p>
 
   <p class="d2">The width of a single head is what step 06 works inside.</p>
+
+  <h3>Two different kinds of repetition</h3>
+
+  <p>Attention runs many times over, for two unrelated reasons. Keeping them apart is worth the effort, because they buy different things.</p>
+
+  <div class="term"><dt>across heads &#183; at the same moment</dt>
+    <dd>The 16 heads inside one layer run <b>side by side</b> on the same input. None of them sees the others. They finish together and are combined once.</dd>
+    <dd>This buys <b>width</b>: several notions of relevance held at the same time.</dd>
+  </div>
+
+  <div class="term"><dt>across layers &#183; one after another</dt>
+    <dd>Layer 2's attention runs on <b>layer 1's output</b>, not on the original text. Layer 20 runs on whatever layer 19 produced.</dd>
+    <dd>This buys <b>depth</b>: each layer can relate things that earlier layers already worked out.</dd>
+  </div>
+
+  <p>The second one is easy to miss and it is the more interesting of the two. Layer 1's attention can only relate raw word meanings, because raw word meanings are all its input contains.</p>
+
+  <p>By layer 20 the vectors already carry context. Attention there is relating <b>resolved phrases</b> rather than isolated words. In the sentence above, an early layer can work out that <b>it</b> refers to <b>animal</b>. A later layer can then use that settled fact while relating the clause to something else entirely, because "it" now means "the animal" in its hidden state.</p>
+
+  <p class="d2">This is why depth and head count are separate design choices. Adding heads gives a layer more simultaneous viewpoints. Adding layers gives the model more rounds of building on its own conclusions. Models are tuned along both, and the two do not substitute for each other.</p>
 
   <div class="aside d3"><b>Why this design rather than a recurrent one.</b> Earlier models processed text strictly left to right, passing a summary forward one token at a time. That creates a long chain of dependencies: information from token 1 reaches token 500 only after 499 sequential steps, and it degrades on the way. Attention connects any two positions in one step, and every pair can be computed simultaneously. That parallelism is what made training on very large amounts of text practical, and it is the reason this architecture displaced the earlier ones.</div>
 </section>
@@ -941,6 +990,105 @@ document.body.dataset.depth="1";
   s.addEventListener("mouseleave",()=>{cells.forEach(q=>q.c.setAttribute("opacity",1));
     l1.textContent="hover a row";l2.textContent="";l3.textContent="";});
   host.appendChild(s);
+})();
+
+/* ---------- 05 multi-head demo ---------- */
+(function(){
+  const host=document.getElementById("mhdemo"); if(!host) return;
+  const SENT=["The","animal","didn't","cross","the","street","because","it","was","tired"];
+  const HEADS=[
+    {n:"head 0",note:"what a pronoun refers to"},
+    {n:"head 1",note:"the token just before"},
+    {n:"head 2",note:"the subject of the clause"},
+    {n:"head 3",note:"the action being described"}];
+  // illustrative weights; each row sums to 1 and obeys the causal mask
+  const W={
+    1:[[.40,.60],[.90,.10],[.25,.75],[.35,.65]],
+    3:[[.20,.55,.15,.10],[.03,.06,.86,.05],[.08,.78,.08,.06],[.10,.20,.25,.45]],
+    5:[[.05,.25,.04,.20,.24,.22],[.02,.03,.02,.04,.86,.03],[.06,.60,.05,.18,.06,.05],[.03,.08,.03,.55,.11,.20]],
+    7:[[.02,.74,.01,.03,.02,.14,.02,.02],[.01,.01,.01,.02,.01,.03,.86,.05],
+       [.04,.62,.03,.07,.03,.12,.05,.04],[.02,.06,.03,.55,.03,.24,.04,.03]],
+    9:[[.02,.24,.01,.02,.01,.05,.02,.55,.06,.02],[.01,.01,.01,.01,.01,.01,.02,.03,.88,.01],
+       [.03,.48,.03,.06,.02,.10,.03,.14,.08,.03],[.02,.06,.02,.52,.02,.22,.04,.06,.03,.01]]};
+  let q=7;
+  const bar=document.createElement("div"); bar.className="chipset";
+  bar.style.marginBottom="16px";
+  SENT.forEach((t,i)=>{
+    const b=document.createElement("button"); b.className="tok"; b.textContent=t;
+    if(!W[i]){b.disabled=true;b.style.opacity=".38";
+      b.title="No example weights were authored for this token. Try animal, cross, street, it or tired.";}
+    else b.title="See what each head looks at from \u201c"+t+"\u201d";
+    b.onclick=()=>{q=i;draw();};
+    bar.appendChild(b);
+  });
+  host.appendChild(bar);
+  const holder=document.createElement("div"); host.appendChild(holder);
+  const note=document.createElement("p");
+  note.style.cssText="font-size:13.5px;color:var(--ink-faint);margin:12px 0 0";
+  note.innerHTML="Illustrative patterns, not read from a running model. The behaviour is real: trained models do contain heads that specialise this way.";
+  host.appendChild(note);
+
+  const CW=50,LW=168,RH=40;
+  function draw(){
+    holder.innerHTML="";
+    [...bar.children].forEach((c,i)=>c.setAttribute("aria-pressed",i===q?"true":"false"));
+    const w=W[q], W_=LW+SENT.length*CW+70, H=52+HEADS.length*RH+26;
+    const s=S("svg",{viewBox:`0 0 ${W_} ${H}`,role:"img",
+      "aria-label":`Attention weights from the token ${SENT[q]} for four heads, each attending differently`});
+    SENT.forEach((t,i)=>{
+      const e=T(LW+i*CW+CW/2,20,t,"s-m","middle");
+      if(i===q){e.setAttribute("fill","var(--accent)");e.setAttribute("font-weight","600");}
+      s.appendChild(e);
+    });
+    s.appendChild(T(LW,38,"the token doing the looking is highlighted","s-l"));
+    HEADS.forEach((h,r)=>{
+      const y=52+r*RH;
+      s.appendChild(T(0,y+16,h.n,"s-t"));
+      s.appendChild(T(0,y+30,h.note,"s-l"));
+      SENT.forEach((t,i)=>{
+        const blocked=i>q, v=blocked?0:(w[r][i]||0);
+        const cell=S("rect",{x:LW+i*CW,y:y+2,width:CW-3,height:26,rx:2,
+          fill:blocked?"var(--surface-2)":"var(--accent)",
+          "fill-opacity":blocked?1:Math.max(.05,v).toFixed(2),
+          stroke:blocked?"var(--rule)":"var(--accent)","stroke-width":blocked?.8:.6});
+        if(blocked)cell.setAttribute("stroke-dasharray","2 2");
+        s.appendChild(cell);
+        if(!blocked&&v>=.15){
+          const lab=T(LW+i*CW+(CW-3)/2,y+19,Math.round(v*100)+"","s-m","middle");
+          lab.setAttribute("fill",v>.45?"var(--ground)":"var(--ink)");
+          lab.setAttribute("font-size","10");
+          s.appendChild(lab);
+        }
+      });
+      s.appendChild(T(W_,y+19,"= 100","s-m","end"));
+    });
+    s.appendChild(T(0,H-8,"grey cells are blocked by the causal mask from step 05 · each row is one head’s budget, and every row spends exactly 100","s-l"));
+    holder.appendChild(s);
+  }
+  draw();
+})();
+
+/* ---------- 05 mixed output strip ---------- */
+(function(){
+  const g=document.getElementById("mixed"); if(!g) return;
+  const COLS=[["var(--accent)",.85],["var(--mem)",.85],["var(--accent)",.42],["var(--mem)",.42]];
+  const MIX=[[.5,.2,.2,.1],[.1,.6,.1,.2],[.25,.25,.25,.25],[.15,.1,.6,.15],[.3,.3,.2,.2],
+             [.05,.15,.3,.5],[.4,.1,.3,.2],[.2,.45,.2,.15],[.1,.2,.5,.2],[.35,.25,.1,.3],
+             [.2,.2,.35,.25],[.45,.15,.15,.25],[.15,.35,.3,.2],[.3,.1,.25,.35],[.25,.4,.15,.2],
+             [.1,.25,.45,.2],[.4,.2,.2,.2],[.2,.3,.25,.25],[.5,.1,.25,.15],[.15,.5,.15,.2],
+             [.3,.2,.4,.1],[.2,.15,.2,.45],[.35,.3,.2,.15],[.25,.2,.3,.25]];
+  const CW=25.6,H=26,Y=238;
+  MIX.forEach((m,i)=>{
+    let y=Y;
+    m.forEach((frac,k)=>{
+      const h=frac*H;
+      g.appendChild(S("rect",{x:(i*CW).toFixed(1),y:y.toFixed(1),width:CW-1,height:h.toFixed(1),
+        fill:COLS[k][0],"fill-opacity":COLS[k][1]}));
+      y+=h;
+    });
+  });
+  g.appendChild(S("rect",{x:0,y:Y,width:(24*CW-1).toFixed(1),height:H,fill:"none",
+    stroke:"var(--ink)","stroke-width":1.2}));
 })();
 
 /* ---------- 06 rope dial ---------- */
