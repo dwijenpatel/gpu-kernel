@@ -1032,7 +1032,7 @@ document.body.dataset.depth="1";
   function draw(){
     holder.innerHTML="";
     [...bar.children].forEach((c,i)=>c.setAttribute("aria-pressed",i===q?"true":"false"));
-    const w=W[q], W_=LW+SENT.length*CW+70, H=52+HEADS.length*RH+26;
+    const w=W[q], W_=LW+SENT.length*CW+70, H=52+HEADS.length*RH+44;
     const s=S("svg",{viewBox:`0 0 ${W_} ${H}`,role:"img",
       "aria-label":`Attention weights from the token ${SENT[q]} for four heads, each attending differently`});
     SENT.forEach((t,i)=>{
@@ -1062,7 +1062,8 @@ document.body.dataset.depth="1";
       });
       s.appendChild(T(W_,y+19,"= 100","s-m","end"));
     });
-    s.appendChild(T(0,H-8,"grey cells are blocked by the causal mask from step 05 · each row is one head’s budget, and every row spends exactly 100","s-l"));
+    s.appendChild(T(0,H-26,"grey cells are blocked by the causal mask from step 05","s-l"));
+    s.appendChild(T(0,H-10,"each row is one head’s budget · every row spends exactly 100","s-l"));
     holder.appendChild(s);
   }
   draw();
