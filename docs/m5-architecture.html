@@ -154,6 +154,69 @@ footer p{max-width:78ch}
   <span><i class="sw i"></i> inferred — derived, not observed</span>
 </div>
 
+<!-- ========== 0 ========== -->
+<section>
+  <div class="sh"><span class="sn">00</span><h2>Three similar names, three different things</h2></div>
+  <p class="lede">Apple ships two unrelated matrix accelerators whose names differ by one word, and MLX adds a third name for its software path to one of them. Getting these confused makes every ceiling on this page wrong.</p>
+
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Name</th><th>What it is</th><th>Reachable from MLX?</th><th>On this page</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="na"><b>NA</b><br><span class="dim">Neural Accelerator</span></td>
+          <td><b>Hardware.</b> A matrix unit inside <b>each GPU core</b>, new in the M5 generation. Programmed from ordinary Metal shaders via Metal 4 tensor operations.</td>
+          <td class="na">Yes — this is the fast path</td>
+          <td>Everything. 15.4 TFLOPS fp16.</td>
+        </tr>
+        <tr>
+          <td class="na"><b>NAX</b></td>
+          <td><b>Apple's name for the same thing, used in code.</b> MLX is written and maintained by Apple, and throughout MLX <b>NAX</b> names both the M5-generation matrix hardware and the kernel family that drives it — "NAX devices", "NAX kernels", <code>is_nax_available()</code>. It does not appear in the public Metal or MPP headers, which say "Neural Accelerator" and expose the hardware as Metal 4 tensor operations. Same silicon, two Apple vocabularies.</td>
+          <td class="na">Yes — it is the fast path</td>
+          <td>Used interchangeably with NA below.</td>
+        </tr>
+        <tr>
+          <td class="ww"><b>ANE</b><br><span class="dim">Apple Neural Engine</span></td>
+          <td><b>Different silicon entirely.</b> A fixed-function ML block sitting beside the GPU, not inside it. Present since 2017, long before the NA. Driven only by Core ML graphs.</td>
+          <td class="ww">No — not at all</td>
+          <td>Excluded. Section 02 gives the two reasons.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p><b>So: NAX and NA are the same silicon, and neither is the ANE.</b> The NAX/NA units live <i>inside</i> the GPU cores and arrived with M5. The ANE is a separate block that has existed since 2017 and that nothing on this page can reach.</p>
+
+  <h4>how MLX decides a device has it</h4>
+  <p>Read from <code>mlx/backend/metal/device.cpp</code>. Two conditions, both required:</p>
+  <div class="tbl">
+    <table>
+      <tbody>
+        <tr><td><b>runtime OS</b></td><td><code>__builtin_available(macOS 26.2, iOS 26.2, …)</code></td></tr>
+        <tr><td><b>GPU generation</b></td><td><code>get_architecture_gen() &gt;= (arch == 'p' ? 18 : 17)</code> — generation 17 is the M5 / A19 family</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="call w">
+    <p><b>A build trap worth knowing.</b> MLX only compiles its NAX kernels when Metal 4 is present <i>and</i> the macOS SDK and deployment target are both ≥ 26.2. Otherwise the build defines <code>MLX_METAL_NO_NAX</code>, <code>is_nax_available()</code> returns <b>false unconditionally</b>, and every matmul, quantized matmul and attention call silently takes the non-NAX path.</p>
+    <p>On M5 hardware that is a 2.5× loss with no error and no warning at runtime. Any A/B that builds MLX from source should assert <code>is_nax_available()</code> before it measures anything.</p>
+  </div>
+
+  <h4>other abbreviations used below</h4>
+  <div class="tbl">
+    <table>
+      <tbody>
+        <tr><td><b>A19</b></td><td>Apple's iPhone 17 processor, shipped September 2025. It uses the <b>same GPU generation as M5</b> and carries the same per-core Neural Accelerators, on 6 GPU cores rather than 10. That shared generation is why an A19 measurement can be scaled to predict M5, which is the independent cross-check in section 03.</td></tr>
+        <tr><td><b>SLC</b></td><td>System Level Cache. A cache shared across the whole chip, sitting between the GPU and main memory. Its size sets the working-set threshold beyond which data must be re-fetched from DRAM. Apple does not publish it for M5.</td></tr>
+        <tr><td><b>arithmetic intensity</b></td><td>FLOPs performed per byte moved from memory. The single quantity that decides whether an operation is limited by compute or by bandwidth.</td></tr>
+        <tr><td><b>GEMV</b></td><td>Matrix times <i>vector</i>. What a matrix multiply degenerates into at batch size 1, which is what decode is.</td></tr>
+        <tr><td><b>hd, bq, bk, bd</b></td><td>Head dimension; and the query, key and head-width tile sizes a kernel is compiled for.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
 <!-- ========== 1 ========== -->
 <section>
   <div class="sh"><span class="sn">01</span><h2>The one number that decides everything</h2></div>
@@ -181,8 +244,14 @@ footer p{max-width:78ch}
 
 <!-- ========== 2 ========== -->
 <section>
-  <div class="sh"><span class="sn">02</span><h2>The chip, scoped to what MLX can reach</h2></div>
-  <p class="lede">Only the GPU cores are programmable from MLX. The ANE is a separate accelerator reachable only through Core ML, and conflating the two makes every prefill ceiling wrong.</p>
+  <div class="sh"><span class="sn">02</span><h2>The chip, and why the ANE is not on it to what MLX can reach</h2></div>
+  <p class="lede">Only the GPU cores are programmable from MLX. The Apple Neural Engine is excluded from this page for two independent reasons, and the second one survives even if the first is ever fixed.</p>
+
+  <div class="call w">
+    <p><b>Reason one — it is unreachable.</b> MLX compiles to Metal shaders. The ANE has no Metal interface and no MLX backend; it executes Core ML graphs only. There is no kernel-level path to it, so a project whose unit of work is a hand-written or searched Metal kernel cannot target it at all.</p>
+    <p><b>Reason two — it would not help decode anyway.</b> The ANE is an arithmetic accelerator, and it shares the same unified memory at the same 120.4 GB/s. Decode is limited by bytes, not FLOPs, at an arithmetic intensity of 1 to 4 against a ridge of 128. Adding arithmetic throughput to a problem starved of bandwidth changes nothing. Section 01 makes this argument in full.</p>
+    <p>For <i>prefill</i>, which is compute-bound, more matrix throughput would in principle help. That is what makes reason one binding rather than academic: the silicon might be useful, and it is simply not addressable.</p>
+  </div>
 
   <figure class="scroll">
     <svg viewBox="0 0 940 380" role="img" aria-label="Base M5 layout scoped to the GPU: 24 GB unified memory feeds a system level cache and then ten GPU cores, each carrying a Neural Accelerator. The Apple Neural Engine is drawn outside the reachable path.">
@@ -230,7 +299,7 @@ footer p{max-width:78ch}
       <text class="s-m" x="20" y="348">Verified reachable from mx.fast.metal_kernel, bit-exact against mx.matmul — no framework rebuild needed.</text>
       <text class="s-m" x="20" y="366">Accepted operand types: fp16, bf16, int8, packed int4. fp8 does not exist anywhere in the 17F109 toolchain.</text>
     </svg>
-    <figcaption><b>The SLC size is still an open census gap.</b> Bandwidth was measured by working-set size (91 GB/s at 64 MB rising to 120 GB/s at 1 GB), which brackets it but does not locate it. A finer size sweep is the outstanding probe.</figcaption>
+    <figcaption><b>Correcting a claim made in the first version of this page.</b> I wrote that the streaming-read curve brackets the SLC size. It does not, and the direction gives it away: read bandwidth <i>rises</i> with working set (91 → 116 → 120 → 118 GB/s from 64 MB to 3 GB). Cache residency would make the <i>small</i> sets faster, not slower. That curve is consistent with fixed per-dispatch overhead amortising, and says nothing about the SLC.<br><br>The gather column is the one carrying a residency signal: 17.3 → 8.7 → 7.3 → 7.0 GB/s over the same sizes, falling as the random targets stop fitting. The steepest drop sits between 64 MB and 256 MB. That still does not locate the SLC, because this probe does not separate cache residency from TLB reach. A sweep designed to separate them is the outstanding work.</figcaption>
   </figure>
 </section>
 
@@ -491,15 +560,15 @@ footer p{max-width:78ch}
 <!-- ========== 8 ========== -->
 <section>
   <div class="sh"><span class="sn">08</span><h2>Which kernel family runs</h2></div>
-  <p class="lede">Read from MLX source and confirmed by building v0.32.0 with an instrumented dispatch.</p>
+  <p class="lede">Read from MLX source and confirmed by building v0.32.0 with an instrumented dispatch. Note that the NAX kernels are not a separate family from Steel: the headers are <code>steel/gemm/nax.h</code> and <code>steel/attn/nax.h</code>, described in-source as "NAX Steel with new tiles". Same Steel structure, different tiles, different datapath.</p>
   <div class="tbl">
     <table>
       <thead><tr><th>Condition</th><th>Family selected</th><th>Runs on</th><th class="n">Ceiling</th></tr></thead>
       <tbody>
         <tr><td><code>is_nax_available()</code> and hd ∈ {64,128}</td><td class="na">sdpa_full_self_attention_nax</td><td class="na">Neural Accelerators</td><td class="n na">15.4 TFLOPS</td></tr>
-        <tr><td>hd = 80 <span class="dim">excluded by name</span></td><td>simdgroup fallback</td><td>general ALUs</td><td class="n">6.1 TFLOPS</td></tr>
+        <tr><td>hd = 80 <span class="dim">excluded by name</span></td><td>Steel simdgroup path <span class="dim">(non-NAX tiles)</span></td><td>general ALUs</td><td class="n">6.1 TFLOPS</td></tr>
         <tr><td>hd = 256 <span class="dim">not instantiated</span></td><td>two <code>mx.matmul</code> + softmax</td><td class="na">Neural Accelerators</td><td class="n">15.4, reaches 34–44%</td></tr>
-        <tr><td>no NA <span class="dim">M4 and earlier</span></td><td>simdgroup fallback</td><td>general ALUs</td><td class="n">n/a on this part</td></tr>
+        <tr><td>architecture gen &lt; 17 <span class="dim">M4 and earlier</span></td><td>Steel simdgroup path</td><td>general ALUs</td><td class="n">n/a on this part</td></tr>
         <tr><td>decode, any hd</td><td><code>mx.fast.sdpa</code> decode path</td><td class="mm">bandwidth-bound</td><td class="n mm">120.4 GB/s</td></tr>
       </tbody>
     </table>
