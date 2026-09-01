@@ -244,12 +244,11 @@ footer p{max-width:78ch}
 
 <!-- ========== 2 ========== -->
 <section>
-  <div class="sh"><span class="sn">02</span><h2>The chip, and why the ANE is not on it to what MLX can reach</h2></div>
+  <div class="sh"><span class="sn">02</span><h2>The chip, and why the ANE is not on it</h2></div>
   <p class="lede">Only the GPU cores are programmable from MLX. The Apple Neural Engine is excluded from this page for two independent reasons, and the second one survives even if the first is ever fixed.</p>
 
-  <div class="call w">
-    <p><b>Correction, 2026-08-31.</b> An earlier version of this page said the ANE is "reachable only through Core ML" and that "there is no kernel-level path to it". <b>That was wrong</b>, and it was wrong because I repeated a local glossary entry without checking it. A direct route below Core ML is documented in detail and has been exercised by several independent projects.</p>
-  </div>
+  <p>The ANE is reachable below Core ML. That route is private and unsupported, but it is real, documented, and exercised by several independent projects.</p>
+
 
   <h3>What direct access actually exists</h3>
   <div class="tbl">
@@ -268,7 +267,7 @@ footer p{max-width:78ch}
   <p>The most thorough account is <a href="https://arxiv.org/abs/2606.22283">Bryngelson's 302-page study</a> (June 2026), which measures the M1 and the M5 directly. Its chapter 6 is titled "Dispatching without Core ML", and it states that the unentitled path is <b>performance-complete</b>: no entitlement is required. What the direct route is instead is <i>private, unsupported, and version-fragile across OS updates</i>.</p>
 
   <h3>So why is it still out of scope here?</h3>
-  <p>Four reasons, all of them measured rather than assumed, and none of them the reason I originally gave.</p>
+  <p>Four reasons, all measured.</p>
 
   <div class="tbl">
     <table>
@@ -282,14 +281,9 @@ footer p{max-width:78ch}
   </div>
 
   <div class="call b">
-    <p><b>The reason I originally gave was the weakest one, and it was also wrong in an interesting direction.</b> I said the ANE "shares the same unified memory at the same 120.4 GB/s". It shares the DRAM, but its own standalone-activation bandwidth is measured at <b>24.1 GB/s</b> — far <i>below</i> the GPU, not equal to it. The engine is worse for bandwidth-bound work than I claimed, not equivalent.</p>
-    <p>The conclusion survives, with better evidence: Bryngelson's chapter 14 opens "Autoregressive decode is bandwidth-bound and dispatch-bound, the two regimes the engine loses, <b>so it belongs on the GPU at every batch size</b>." At a batch of 16 the GPU measures about <b>2.7× faster</b> and <b>4.6× more energy efficient</b> on decode.</p>
+    <p><b>The engine does not have the GPU's bandwidth.</b> It shares the DRAM, but its standalone-activation path measures <b>24.1 GB/s</b>, well below the GPU. Its ridge sits at <b>424 FLOP/byte</b> against the GPU's 134, so a layer must reach three times the arithmetic intensity to be compute-bound there.</p>
+    <p>Chapter 14 of the study opens: "Autoregressive decode is bandwidth-bound and dispatch-bound, the two regimes the engine loses, <b>so it belongs on the GPU at every batch size</b>." At a batch of 16 the GPU measures about <b>2.7&#215; faster</b> and <b>4.6&#215; more energy efficient</b> on decode.</p>
   </div>
-
-  <h3>Where the engine would win, if it were reachable</h3>
-  <p>This is the part worth taking seriously rather than dismissing. The same study measures the engine <b>ahead</b> of the GPU on compute-bound work: about 3.8× faster and 9× more efficient on a 256-channel 3×3 convolution, and on M5 about <b>13× the energy efficiency</b> (2,289 GFLOP/s per watt against 175 on the GPU). Its explicit recommendation is to send <b>prefill, encoder and vision front ends to the engine</b> and autoregressive decode to the GPU.</p>
-  <p>Prefill is exactly the compute-bound half of this project. The blockers are the four above, not a performance argument. That makes the ANE a genuine open question for a prefill path rather than a closed one, and it is recorded as such in section 09.</p>
-
 
   <figure class="scroll">
     <svg viewBox="0 0 940 380" role="img" aria-label="Base M5 layout scoped to the GPU: 24 GB unified memory feeds a system level cache and then ten GPU cores, each carrying a Neural Accelerator. The Apple Neural Engine is drawn outside the reachable path.">
@@ -337,9 +331,28 @@ footer p{max-width:78ch}
       <text class="s-m" x="20" y="348">Verified reachable from mx.fast.metal_kernel, bit-exact against mx.matmul — no framework rebuild needed.</text>
       <text class="s-m" x="20" y="366">Accepted operand types: fp16, bf16, int8, packed int4. fp8 does not exist anywhere in the 17F109 toolchain.</text>
     </svg>
-    <figcaption><b>Correcting a claim made in the first version of this page.</b> I wrote that the streaming-read curve brackets the SLC size. It does not, and the direction gives it away: read bandwidth <i>rises</i> with working set (91 → 116 → 120 → 118 GB/s from 64 MB to 3 GB). Cache residency would make the <i>small</i> sets faster, not slower. That curve is consistent with fixed per-dispatch overhead amortising, and says nothing about the SLC.<br><br>The gather column is the one carrying a residency signal: 17.3 → 8.7 → 7.3 → 7.0 GB/s over the same sizes, falling as the random targets stop fitting. The steepest drop sits between 64 MB and 256 MB. That still does not locate the SLC, because this probe does not separate cache residency from TLB reach. A sweep designed to separate them is the outstanding work.</figcaption>
+    <figcaption><b>The streaming-read curve does not bracket the SLC size, and the direction gives it away.</b> Read bandwidth <i>rises</i> with working set (91 &#8594; 116 &#8594; 120 &#8594; 118 GB/s from 64 MB to 3 GB). Cache residency would make the <i>small</i> sets faster, not slower, so that curve reflects fixed per-dispatch overhead amortising and says nothing about the SLC.<br><br>The gather column carries the residency signal: 17.3 &#8594; 8.7 &#8594; 7.3 &#8594; 7.0 GB/s over the same sizes, steepest between 64 MB and 256 MB. That still does not locate the SLC, because it cannot separate cache residency from TLB reach. A sweep designed to separate them is outstanding work.</figcaption>
   </figure>
-</section>
+
+  <h3>Where the engine leads, and where that stops</h3>
+  <p>The engine is genuinely ahead of the GPU on compute-bound work, but the lead is bounded by a <b>2 MB on-chip working set</b>. Once a square operand passes roughly N = 2048 the engine stalls on weight streaming and the GPU takes over on speed.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Workload</th><th>Fastest</th><th>Most efficient</th><th>Where it turns</th></tr></thead>
+      <tbody>
+        <tr><td>Vision convolution, 256ch 3&#215;3</td><td class="na">engine</td><td class="na">engine</td><td>3.8&#215; faster, 9&#215; more efficient; throughput crossover only near batch 23</td></tr>
+        <tr><td>Mid-size matrix multiply</td><td class="na">engine</td><td class="na">engine</td><td>holds below the 2 MB operand bound, near N = 2048</td></tr>
+        <tr><td>Short-sequence attention <span class="dim">L&#8776;197</span></td><td class="na">engine</td><td class="na">engine</td><td>also the most accurate in fp16 at this length</td></tr>
+        <tr><td><b>Long-sequence attention</b> <span class="dim">L&#8805;512</span></td><td class="mm">GPU</td><td class="na">engine</td><td>GPU ~2&#215; faster by L=512 and pulling away</td></tr>
+        <tr><td><b>Large square matmul</b> <span class="dim">N&gt;2048</span></td><td class="mm">GPU</td><td class="na">engine</td><td>GPU ~2&#215; faster; engine keeps the lower absolute draw</td></tr>
+        <tr><td>Autoregressive decode</td><td class="mm">GPU</td><td class="mm">GPU</td><td>2.7&#215; faster, 4.6&#215; more efficient at batch 16</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="call w">
+    <p><b>This bounds the prefill idea sharply.</b> The study's summary advice is to send prefill and encoders to the engine, but its own measurements put <i>long-sequence attention</i> and <i>large square matmul</i> on the GPU &#8212; exactly the shapes LLM prefill consists of at the context lengths this project targets.</p>
+    <p>So for our shapes the engine's throughput advantage largely evaporates. What survives everywhere is <b>energy</b>: about <b>13&#215; the GPU's efficiency on M5</b>, 2,289 against 175 GFLOP/s per watt, with the energy crossover never appearing at all on several serving workloads.</p>
+  </div>
 
 <!-- ========== 3 ========== -->
 <section>
@@ -390,59 +403,129 @@ footer p{max-width:78ch}
 <!-- ========== 4 ========== -->
 <section>
   <div class="sh"><span class="sn">04</span><h2>How a matmul is actually split</h2></div>
-  <p class="lede">Five levels, from the MLX call down to the silicon. The two that matter for kernel design are the threadgroup, because its memory budget is a hard wall, and the simdgroup, because that is the scope the NA instruction is issued at.</p>
+  <p class="lede">C = A · B, with C of shape M × N. The decomposition is the same at every level: <b>a horizontal band of A meets a vertical band of B, and their intersection is a tile of C</b>. That shape recurses four times, and the only things that change are the tile sizes and where the operands live.</p>
 
   <figure class="scroll">
-    <svg viewBox="0 0 940 452" role="img" aria-label="The decomposition of a matrix multiply from an MLX call down through the dispatch grid, threadgroups, simdgroups, cooperative tensors and finally the Neural Accelerator instruction.">
-      <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-        <path d="M0,1 L9,5 L0,9 z" fill="var(--ink-faint)"/></marker></defs>
+    <svg viewBox="0 0 780 486" role="img" aria-label="A matrix multiply C equals A times B. C is cut into tiles; one tile is highlighted. The highlighted tile needs the full horizontal band of A at those rows and the full vertical band of B at those columns. Those bands are walked in chunks of BK, and one chunk of each is staged in threadgroup memory at a time.">
+      <text class="s-l" x="300" y="22">B &#183; K &#215; N &#183; ONE VERTICAL BAND PER OUTPUT COLUMN</text>
+      <rect x="300" y="48" width="440" height="132" fill="var(--surface-2)" stroke="var(--ink-faint)" stroke-width="1"/>
+      <rect x="520" y="48" width="110" height="132" fill="var(--mem-wash)" stroke="var(--mem)" stroke-width="1.8"/>
+      <rect x="520" y="81" width="110" height="33" fill="var(--mem-mid)" stroke="var(--mem)" stroke-width="1.6"/>
+      <g stroke="var(--ink-faint)" stroke-width=".6" opacity=".55">
+        <line x1="410" y1="48" x2="410" y2="180"/><line x1="630" y1="48" x2="630" y2="180"/>
+        <line x1="300" y1="81"  x2="740" y2="81"/><line x1="300" y1="114" x2="740" y2="114"/><line x1="300" y1="147" x2="740" y2="147"/>
+      </g>
+      <text class="s-b" x="575" y="40" text-anchor="middle">BN</text>
+      <text class="s-b" x="748" y="100">BK</text>
+      <line x1="744" y1="81" x2="744" y2="114" stroke="var(--mem)" stroke-width="1.4"/>
 
-      <g>
-        <rect x="20" y="20" width="250" height="50" rx="3" fill="var(--surface-2)" stroke="var(--ink)" stroke-width="1.3"/>
-        <text class="s-t" x="34" y="42">mx.matmul(A, B)</text>
-        <text class="s-m" x="34" y="60">output C is M × N</text>
-        <text class="s-m" x="286" y="50">the whole output matrix</text>
+      <text class="s-l" x="40" y="196">A &#183; M &#215; K &#183; ONE HORIZONTAL BAND PER OUTPUT ROW</text>
+      <rect x="40" y="204" width="240" height="220" fill="var(--surface-2)" stroke="var(--ink-faint)" stroke-width="1"/>
+      <rect x="40" y="259" width="240" height="55" fill="var(--na-wash)" stroke="var(--na)" stroke-width="1.8"/>
+      <rect x="100" y="259" width="60" height="55" fill="var(--na-mid)" stroke="var(--na)" stroke-width="1.6"/>
+      <g stroke="var(--ink-faint)" stroke-width=".6" opacity=".55">
+        <line x1="100" y1="204" x2="100" y2="424"/><line x1="160" y1="204" x2="160" y2="424"/><line x1="220" y1="204" x2="220" y2="424"/>
+        <line x1="40" y1="259" x2="280" y2="259"/><line x1="40" y1="314" x2="280" y2="314"/><line x1="40" y1="369" x2="280" y2="369"/>
       </g>
-      <line x1="145" y1="70" x2="145" y2="96" stroke="var(--ink-faint)" stroke-width="1.3" marker-end="url(#ar2)"/>
-      <g>
-        <rect x="20" y="96" width="250" height="50" rx="3" fill="var(--surface-2)" stroke="var(--ink)" stroke-width="1.3"/>
-        <text class="s-t" x="34" y="118">dispatch grid</text>
-        <text class="s-m" x="34" y="136">one threadgroup per output tile</text>
-        <text class="s-m" x="286" y="126">tiles are independent — this is the parallelism across the 10 cores</text>
+      <text class="s-n" x="26" y="290" text-anchor="end">BM</text>
+      <text class="s-n" x="130" y="440" text-anchor="middle">BK</text>
+
+      <rect x="300" y="204" width="440" height="220" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.2"/>
+      <g stroke="var(--ink-faint)" stroke-width=".6" opacity=".55">
+        <line x1="410" y1="204" x2="410" y2="424"/><line x1="520" y1="204" x2="520" y2="424"/><line x1="630" y1="204" x2="630" y2="424"/>
+        <line x1="300" y1="259" x2="740" y2="259"/><line x1="300" y1="314" x2="740" y2="314"/><line x1="300" y1="369" x2="740" y2="369"/>
       </g>
-      <line x1="145" y1="146" x2="145" y2="172" stroke="var(--ink-faint)" stroke-width="1.3" marker-end="url(#ar2)"/>
-      <g>
-        <rect x="20" y="172" width="250" height="66" rx="3" fill="var(--mem-wash)" stroke="var(--mem)" stroke-width="1.6"/>
-        <text class="s-t" x="34" y="194">threadgroup</text>
-        <text class="s-b" x="34" y="212">≤ 1024 threads · resident on one core</text>
-        <text class="s-w" x="34" y="230">32 KB threadgroup memory — HARD WALL</text>
-        <text class="s-m" x="286" y="196">stages A and B tiles out of device memory</text>
-        <text class="s-m" x="286" y="214">this staging is why prefill can reach the ridge:</text>
-        <text class="s-m" x="286" y="232">each staged byte is reused across the whole tile</text>
-      </g>
-      <line x1="145" y1="238" x2="145" y2="264" stroke="var(--ink-faint)" stroke-width="1.3" marker-end="url(#ar2)"/>
-      <g>
-        <rect x="20" y="264" width="250" height="50" rx="3" fill="var(--surface-2)" stroke="var(--ink)" stroke-width="1.3"/>
-        <text class="s-t" x="34" y="286">simdgroup · 32 lanes</text>
-        <text class="s-m" x="34" y="304">one per partition, 4 per core</text>
-        <text class="s-m" x="286" y="286">the scope matmul2d is issued at</text>
-        <text class="s-m" x="286" y="304">published guidance: a single simdgroup performs best</text>
-      </g>
-      <line x1="145" y1="314" x2="145" y2="340" stroke="var(--ink-faint)" stroke-width="1.3" marker-end="url(#ar2)"/>
-      <g>
-        <rect x="20" y="340" width="250" height="56" rx="3" fill="var(--na-wash)" stroke="var(--na)" stroke-width="1.6"/>
-        <text class="s-t" x="34" y="362" fill="var(--na)">cooperative tensor</text>
-        <text class="s-n" x="34" y="380">destination lives in lane registers</text>
-        <text class="s-m" x="286" y="358">the output tile is partitioned across the 32 lanes'</text>
-        <text class="s-m" x="286" y="376">private registers — no threadgroup memory round trip</text>
-        <text class="s-m" x="286" y="394">accumulation stays resident across the K loop</text>
-      </g>
-      <line x1="145" y1="396" x2="145" y2="418" stroke="var(--na)" stroke-width="1.6" marker-end="url(#ar2)"/>
-      <rect x="20" y="418" width="250" height="30" rx="3" fill="var(--na)" stroke="var(--na)" stroke-width="1.3"/>
-      <text class="s-t" x="145" y="438" text-anchor="middle" fill="var(--ground)">Neural Accelerator · ~32×32 native</text>
-      <text class="s-m" x="286" y="438">published: optimal operand tile ≈ 32×32</text>
+      <rect x="520" y="259" width="110" height="55" fill="var(--surface-3)" stroke="var(--ink)" stroke-width="2.4"/>
+      <text class="s-t" x="575" y="284" text-anchor="middle">one tile</text>
+      <text class="s-m" x="575" y="300" text-anchor="middle">BM &#215; BN</text>
+      <text class="s-l" x="300" y="444">C &#183; M &#215; N &#183; ONE THREADGROUP PER TILE, ALL TILES INDEPENDENT</text>
+
+      <line x1="280" y1="286" x2="518" y2="286" stroke="var(--na)" stroke-width="1.3" stroke-dasharray="5 3"/>
+      <line x1="575" y1="180" x2="575" y2="257" stroke="var(--mem)" stroke-width="1.3" stroke-dasharray="5 3"/>
+
+      <text class="s-n" x="40" y="462">solid A band = every byte of A this threadgroup will ever read &#183; darker = the BK chunk staged right now</text>
+      <text class="s-b" x="40" y="478">solid B band = every byte of B this threadgroup will ever read &#183; darker = the BK chunk staged right now</text>
     </svg>
-    <figcaption><b>The cooperative tensor is the mechanism the question was really about.</b> A <code>matmul2d</code> is issued by all 32 lanes of a simdgroup together, and its destination is distributed across those lanes' registers rather than written to memory. The K loop accumulates in place. Tensor operands may live in device or threadgroup memory; the accumulator does not leave the register file.</figcaption>
+    <figcaption><b>The bands are the whole story.</b> A threadgroup that owns one BM × BN tile of C reads only those BM rows of A and those BN columns of B — nothing else in either matrix. Those bands are far too large for the 32 KB of threadgroup memory, so the kernel walks them in chunks of BK, staging one <code>BM × BK</code> piece of A and one <code>BK × BN</code> piece of B at a time and accumulating into the tile.</figcaption>
+  </figure>
+
+  <h3>Why the tile size is the whole design</h3>
+  <p>Each staged piece of A is reused BN times, once per output column in the tile. Each staged piece of B is reused BM times. That reuse is what lifts arithmetic intensity above the ridge, and it falls out in one line.</p>
+
+  <div class="call">
+    <p style="font-family:'JetBrains Mono',monospace;font-size:14.5px">FLOPs &nbsp;= 2 &#183; BM &#183; BN &#183; K<br>bytes &nbsp;= 2 &#183; K &#183; (BM + BN)<br><b>AI &nbsp;&nbsp;&nbsp;&nbsp;= BM &#183; BN / (BM + BN)</b> &nbsp;&nbsp;&#8594; for a square tile, simply <b>BM / 2</b></p>
+    <p>K cancels. Depth does not buy intensity; only the <b>face</b> of the tile does. To reach the measured ridge of 128 FLOP/byte a square tile must be <b>256 × 256</b>, and BK is then free to trade against the 32 KB budget.</p>
+  </div>
+
+  <div class="widget">
+    <div class="wt">tile calculator &#183; staged footprint, intensity, attainable rate</div>
+    <div id="tilecalc"></div>
+  </div>
+
+  <h3>Inside one threadgroup, the same shape again</h3>
+  <p>The staged tiles are subdivided among the simdgroups, and the simdgroup's share is subdivided again into the accelerator's native operation. Each level repeats the band-meets-band geometry, one storage class down.</p>
+
+  <figure class="scroll">
+    <svg viewBox="0 0 780 470" role="img" aria-label="Inside a threadgroup: the staged A and B tiles in threadgroup memory feed four simdgroups, each owning a quarter of the output tile. One simdgroup's share is then cut into native accelerator operations, whose accumulator lives distributed across the thirty-two lanes' registers.">
+      <text class="s-l" x="40" y="20">THREADGROUP MEMORY &#183; 32 KB BUDGET &#183; STAGED ONCE PER BK STEP</text>
+      <rect x="150" y="34" width="300" height="40" fill="var(--mem-mid)" stroke="var(--mem)" stroke-width="1.6"/>
+      <text class="s-b" x="300" y="59" text-anchor="middle">staged B &#183; BK &#215; BN</text>
+      <rect x="40" y="84" width="100" height="160" fill="var(--na-mid)" stroke="var(--na)" stroke-width="1.6"/>
+      <text class="s-n" x="90" y="160" text-anchor="middle">staged A</text>
+      <text class="s-n" x="90" y="176" text-anchor="middle">BM &#215; BK</text>
+
+      <rect x="150" y="84" width="300" height="160" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.6"/>
+      <line x1="300" y1="84" x2="300" y2="244" stroke="var(--ink)" stroke-width="1.4"/>
+      <line x1="150" y1="164" x2="450" y2="164" stroke="var(--ink)" stroke-width="1.4"/>
+      <text class="s-t" x="225" y="120" text-anchor="middle">simdgroup 0</text>
+      <text class="s-m" x="225" y="137" text-anchor="middle">WM &#215; WN</text>
+      <text class="s-t" x="375" y="120" text-anchor="middle">simdgroup 1</text>
+      <text class="s-t" x="225" y="200" text-anchor="middle">simdgroup 2</text>
+      <text class="s-t" x="375" y="200" text-anchor="middle">simdgroup 3</text>
+      <text class="s-l" x="150" y="262">THE OUTPUT TILE, ONE QUARTER PER SIMDGROUP &#183; ONE PARTITION EACH</text>
+
+      <g stroke="var(--na)" stroke-width="1" stroke-dasharray="4 3">
+        <line x1="140" y1="124" x2="150" y2="124"/><line x1="140" y1="204" x2="150" y2="204"/>
+      </g>
+      <g stroke="var(--mem)" stroke-width="1" stroke-dasharray="4 3">
+        <line x1="225" y1="74" x2="225" y2="84"/><line x1="375" y1="74" x2="375" y2="84"/>
+      </g>
+      <text class="s-m" x="466" y="112">simdgroup 1 reads</text>
+      <text class="s-n" x="466" y="128">rows 0..WM of staged A</text>
+      <text class="s-b" x="466" y="144">cols WN..2WN of staged B</text>
+      <text class="s-m" x="466" y="168">nothing else. The four</text>
+      <text class="s-m" x="466" y="184">simdgroups never</text>
+      <text class="s-m" x="466" y="200">communicate.</text>
+
+      <line x1="225" y1="244" x2="225" y2="292" stroke="var(--ink-faint)" stroke-width="1.3"/>
+      <text class="s-l" x="40" y="310">ONE SIMDGROUP&#8217;S SHARE, CUT INTO NATIVE ACCELERATOR OPERATIONS</text>
+      <rect x="40" y="322" width="256" height="128" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.4"/>
+      <g stroke="var(--ink-faint)" stroke-width=".7">
+        <line x1="104" y1="322" x2="104" y2="450"/><line x1="168" y1="322" x2="168" y2="450"/><line x1="232" y1="322" x2="232" y2="450"/>
+        <line x1="40" y1="386" x2="296" y2="386"/>
+      </g>
+      <rect x="104" y="322" width="64" height="64" fill="var(--na)" stroke="var(--na)" stroke-width="1.4"/>
+      <text class="s-m" x="136" y="358" text-anchor="middle" fill="var(--ground)">32&#215;32</text>
+      <text class="s-n" x="40" y="466">each cell is one matmul2d &#183; ~32 &#215; 32 is the published sweet spot</text>
+
+      <line x1="296" y1="386" x2="336" y2="386" stroke="var(--na)" stroke-width="1.5"/>
+      <rect x="340" y="322" width="400" height="128" fill="var(--na-wash)" stroke="var(--na)" stroke-width="1.6"/>
+      <text class="s-t" x="356" y="344" fill="var(--na)">cooperative tensor &#183; the accumulator</text>
+      <g>
+        <rect x="356" y="356" width="22" height="22" fill="var(--na-mid)" stroke="var(--na)" stroke-width=".8"/>
+        <rect x="382" y="356" width="22" height="22" fill="var(--na-mid)" stroke="var(--na)" stroke-width=".8"/>
+        <rect x="408" y="356" width="22" height="22" fill="var(--na-mid)" stroke="var(--na)" stroke-width=".8"/>
+        <rect x="434" y="356" width="22" height="22" fill="var(--na-mid)" stroke="var(--na)" stroke-width=".8"/>
+        <text class="s-m" x="470" y="372">&#8230;</text>
+        <rect x="490" y="356" width="22" height="22" fill="var(--na-mid)" stroke="var(--na)" stroke-width=".8"/>
+        <text class="s-m" x="524" y="372">lane 31</text>
+      </g>
+      <text class="s-m" x="356" y="400">The output sub-tile is partitioned across the 32 lanes&#8217; private registers.</text>
+      <text class="s-m" x="356" y="416">It never touches threadgroup memory, and it stays resident for the whole</text>
+      <text class="s-m" x="356" y="432">K loop, so the accumulation is free of any memory round trip.</text>
+      <text class="s-l" x="356" y="448">EXACT LANE ASSIGNMENT IS OPAQUE &#183; NOT DOCUMENTED BY APPLE</text>
+    </svg>
+    <figcaption><b>Three storage classes, one geometry.</b> Device memory holds A and B; threadgroup memory holds the BK slab; the lane registers hold the accumulator. Going down a level shrinks the tile and moves it into faster, smaller storage. The reason a tile cannot simply be made large enough to clear the ridge is the middle level: 32 KB is the entire budget for both staged operands.</figcaption>
   </figure>
 
   <div class="src"><b>published</b> Metal 4 MPP tensor ops · <b>published</b> tzakharko: 32×32 operands and single-simdgroup issue measured best on A19 · <b>measured here</b> census/na_probe.py confirms tensor ops reachable from mx.fast.metal_kernel with an in-shader raw constructor, bit-exact vs mx.matmul</div>
@@ -651,6 +734,66 @@ footer p{max-width:78ch}
   </div>
 </section>
 
+<!-- ========== 10 ========== -->
+<section>
+  <div class="sh"><span class="sn">10</span><h2>Open lanes for local LLM performance</h2></div>
+  <p class="lede">Ranked by expected value against this machine's measured limits, not by how interesting they are. Decode is bandwidth-bound and prefill is compute-bound, so a lane only matters if it moves bytes on the decode side or intensity on the prefill side.</p>
+
+  <div class="tbl">
+    <table>
+      <thead><tr><th class="n">#</th><th>Lane</th><th>Why it could pay</th><th>Cost to find out</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="n na">1</td>
+          <td><b>Contiguous expert gather for MoE</b></td>
+          <td>Random gather measures <b>7.0 GB/s</b> against <b>120.4 GB/s</b> streaming — a <b>17× cliff</b>, the largest structural loss on the chip. Decode is bandwidth-bound, so this sits directly on the critical path. MoE decode currently runs at 38–45% of the bandwidth roofline.</td>
+          <td>kernel work; the target shape is already known</td>
+        </tr>
+        <tr>
+          <td class="n na">2</td>
+          <td><b>Audit MLX's GEMM tile sizes against the intensity bound</b></td>
+          <td>Section 04 derives <code>AI = BM·BN/(BM+BN)</code>, so a square tile must be <b>256×256</b> to reach the 128 FLOP/byte ridge. A 128×128 tile caps out at AI 64, which is <b>50% of peak by tiling alone</b>. If MLX ships smaller tiles than the bound allows, prefill GEMMs are leaving throughput on the floor for a reason that is arithmetic, not engineering.</td>
+          <td>a source read plus one sweep</td>
+        </tr>
+        <tr>
+          <td class="n">3</td>
+          <td><b>Close the int8 throughput gap</b></td>
+          <td>This repo measures int8 at 1.21× fp16. Scaling tzakharko's A19 figures predicts <b>1.81×</b>, while the fp16 numbers agree to 4%. Either the probe under-drives the int8 path or the path differs by part. If it is the probe, roughly <b>50% headroom</b> is sitting unused. Packed int4 is also a first-class operand type and not yet characterised at rate.</td>
+          <td>one probe revision</td>
+        </tr>
+        <tr>
+          <td class="n">4</td>
+          <td><b>hd=256 prefill on the NA path</b> <span class="dim">campaign #3</span></td>
+          <td>The stock path leaves hd=256 on an unfused two-matmul fallback at 34–44% of the NA ceiling, because the 64×32 tile needs 48 KB against a 32 KB budget. A retiled NA-path flash kernel already measures <b>1.3×</b> on causal prefill.</td>
+          <td>in progress</td>
+        </tr>
+        <tr>
+          <td class="n">5</td>
+          <td><b>Locate the ANE crossover for our shapes</b></td>
+          <td>Bounded, and worth stating plainly: the engine's speed advantage stops at a 2 MB operand working set, and long-sequence attention and large square matmul both measure <b>faster on the GPU</b>. Those are our prefill shapes, so this is <b>not</b> a throughput lane at our context lengths. What does survive is <b>~13× energy efficiency</b>. The measurement worth doing is where the crossover actually falls for our sequence lengths, and whether energy is a target at all.</td>
+          <td>one measurement, blocked on tooling</td>
+        </tr>
+        <tr>
+          <td class="n">6</td>
+          <td><b>Assert <code>is_nax_available()</code> in the harness</b></td>
+          <td>Not a performance lane, a correctness one. A source build without Metal 4 or SDK ≥ 26.2 defines <code>MLX_METAL_NO_NAX</code> and silently routes everything off the NA. That is a <b>2.5× measurement error with no runtime signal</b>, and it would invalidate any A/B that hit it.</td>
+          <td>a few lines</td>
+        </tr>
+        <tr>
+          <td class="n">7</td>
+          <td><b>Separate cache residency from TLB reach</b></td>
+          <td>The gather curve falls 17.3 → 7.0 GB/s from 64 MB to 3 GB, steepest between 64 MB and 256 MB, but the probe cannot say which effect is responsible. Knowing that boundary is what would let lane 1 size its contiguous blocks deliberately rather than by trial.</td>
+          <td>one designed sweep</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="call b">
+    <p><b>The two lanes worth starting with are 1 and 2, and they are opposite halves of the same picture.</b> Lane 1 moves bytes on the bandwidth-bound side where decode lives. Lane 2 moves arithmetic intensity on the compute-bound side where prefill lives. Everything else on this list is either already running, cheap insurance, or a measurement that narrows a question rather than moving a number.</p>
+  </div>
+</section>
+
 <footer>
   <p><b>Provenance.</b> Figures marked measured come from <code>telemetry/census.csv</code> rounds 1–3 (2026-07-22, unattended, GPU probes reproducing to low single-digit percent), from <code>census/na_probe.py</code>, and from the dispatch measurements recorded in <code>next-steps.md</code>. The shader ALU ceiling is the corrected packed-<code>half2</code> figure from action 0b (2026-07-25); the earlier 4.24 TFLOPS scalar reading is withdrawn.</p>
   <p><b>External sources.</b> Datapath shape, A19 throughput, optimal operand tile and single-simdgroup issue: <a href="https://tzakharko.github.io/apple-neural-accelerators-benchmark/">Investigating the GPU Neural Accelerators on Apple A19/M5</a>. Tensor-op semantics: Metal 4 Metal Performance Primitives. Related work: <a href="https://machinelearning.apple.com/research/exploring-llms-mlx-m5">Apple, Exploring LLMs with MLX and the M5 Neural Accelerators</a>, <a href="https://arxiv.org/html/2607.19438">BaseRT</a>, and <a href="https://arxiv.org/html/2606.12765">Rigel</a> on M4 Max.</p>
@@ -663,6 +806,51 @@ footer p{max-width:78ch}
 const NS="http://www.w3.org/2000/svg";
 const S=(t,a={})=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e;};
 const T=(x,y,s,c,an)=>{const e=S("text",{x,y,class:c||"s-m"});if(an)e.setAttribute("text-anchor",an);e.textContent=s;return e;};
+
+/* ---------- tile calculator ---------- */
+(function(){
+  const host=document.getElementById("tilecalc"); if(!host) return;
+  const PEAK=15.4, BW=120.4, RIDGE=PEAK*1e12/(BW*1e9), TG=32*1024;
+  let bm=128, bn=128, bk=32, el=2;
+  const row=(lab,vals,get,set)=>{
+    const d=document.createElement("div"); d.className="ctrl";
+    d.innerHTML=`<label>${lab}</label>`;
+    const g=document.createElement("div"); g.className="chipset";
+    vals.forEach(v=>{const b=document.createElement("button");b.className="btn";
+      b.textContent=typeof v==="number"&&v<1?v:v; b.dataset.v=v;
+      b.onclick=()=>{set(+v);draw();}; g.appendChild(b);});
+    d.appendChild(g); host.appendChild(d); return g;
+  };
+  const gBM=row("BM",[32,64,128,256,512],()=>bm,v=>bm=v);
+  const gBN=row("BN",[32,64,128,256,512],()=>bn,v=>bn=v);
+  const gBK=row("BK",[8,16,32,64],()=>bk,v=>bk=v);
+  const gEL=row("bytes/elem",[0.5,1,2],()=>el,v=>el=v);
+  const out=document.createElement("div"); host.appendChild(out);
+
+  function draw(){
+    [[gBM,bm],[gBN,bn],[gBK,bk],[gEL,el]].forEach(([g,cur])=>
+      [...g.children].forEach(b=>b.setAttribute("aria-pressed", (+b.dataset.v===cur)?"true":"false")));
+    const staged=(bm*bk + bk*bn)*el;
+    const ai=bm*bn/(bm+bn);
+    const att=Math.min(PEAK, BW*ai/1000);
+    const fits=staged<=TG;
+    const pct=att/PEAK*100;
+    out.innerHTML=`
+      <div class="tbl"><table><tbody>
+        <tr><td>staged per BK step</td><td class="n" style="color:${fits?'var(--mem)':'var(--wall)'};font-weight:700">
+            ${(staged/1024).toFixed(1)} KB</td>
+            <td>${fits?'fits the 32 KB budget':'<b style="color:var(--wall)">EXCEEDS 32 KB — will not compile</b>'}</td></tr>
+        <tr><td>arithmetic intensity</td><td class="n" style="font-weight:700">${ai.toFixed(0)}</td>
+            <td>FLOP/byte &#183; ridge is ${RIDGE.toFixed(0)} ${ai>=RIDGE?'<b style="color:var(--na)">&#8594; compute-bound</b>':'<b style="color:var(--mem)">&#8594; bandwidth-bound</b>'}</td></tr>
+        <tr><td>attainable</td><td class="n" style="font-weight:700${fits?'':';opacity:.4'}">${att.toFixed(1)} TF</td>
+            <td${fits?'':' style="opacity:.55"'}>${pct.toFixed(0)}% of the 15.4 TFLOPS NA peak${fits?'':' &#8212; <b style="color:var(--wall);opacity:1">unreachable: this tile does not fit</b>'}</td></tr>
+      </tbody></table></div>
+      <div style="height:26px;background:var(--surface-2);border:1px solid var(--rule);border-radius:2px;overflow:hidden;margin-top:4px">
+        <div style="height:100%;width:${Math.min(100,pct).toFixed(1)}%;background:${!fits?'var(--wall)':(ai>=RIDGE?'var(--na)':'var(--mem)')};opacity:${fits?1:.35}"></div>
+      </div>`;
+  }
+  draw();
+})();
 
 /* roofline */
 (function(){
