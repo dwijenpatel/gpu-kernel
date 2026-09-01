@@ -347,52 +347,58 @@ footer p{max-width:78ch}
   <p class="lede">Every number on this page is ultimately a statement about one of six storage levels. Two are measured here, three are known only from third-party M1-generation work, and one has no public figure at all. The gaps are stated rather than omitted, because each is reachable with an experiment.</p>
 
   <figure class="scroll">
-    <svg viewBox="0 0 980 348" role="img" aria-label="The M5 memory hierarchy from lane registers up to unified DRAM, with measured bandwidths where this repo has them and explicit gaps where it does not.">
+    <svg viewBox="0 0 1080 352" role="img" aria-label="The M5 memory hierarchy from lane registers to unified DRAM, showing for each level how many instances exist on a ten-core base M5, its capacity, its bandwidth where measured, and the provenance of each figure.">
     <text class="s-l" x="12" y="16">CLOSEST TO THE ARITHMETIC</text>
-    <text class="s-l" x="220" y="38">CAPACITY</text><text class="s-l" x="440" y="38">BANDWIDTH</text><text class="s-l" x="860" y="38">PROVENANCE</text>
-    <rect x="12" y="46" width="956" height="36" rx="2" fill="none" stroke="var(--ink-faint)" stroke-width="1.2" stroke-dasharray="2 3" opacity="0.6"/>
-    <text class="s-t" x="24" y="69">lane registers</text>
-    <text class="s-m" x="220" y="69">unknown</text>
-    <text class="s-m" x="440" y="69">unknown</text>
-    <line x1="620" y1="64" x2="850" y2="64" stroke="var(--wall)" stroke-width="1.1" stroke-dasharray="4 4"/>
-    <text class="s-w" x="626" y="61">no number</text>
-    <text class="s-l" x="860" y="69" fill="var(--ink-faint)">INFERRED</text>
-    <rect x="12" y="92" width="956" height="36" rx="2" fill="var(--surface-2)" stroke="var(--ink-soft)" stroke-width="1.2" stroke-dasharray="5 3" opacity="0.6"/>
-    <text class="s-t" x="24" y="115">threadgroup memory</text>
-    <text class="s-m" x="220" y="115">32 KB / threadgroup</text>
-    <text class="s-m" x="440" y="115">unmeasured here</text>
-    <line x1="620" y1="110" x2="850" y2="110" stroke="var(--wall)" stroke-width="1.1" stroke-dasharray="4 4"/>
-    <text class="s-w" x="626" y="107">no number</text>
-    <text class="s-l" x="860" y="115" fill="var(--ink-soft)">PUBLISHED</text>
-    <rect x="12" y="138" width="956" height="36" rx="2" fill="var(--surface-2)" stroke="var(--ink-soft)" stroke-width="1.2" stroke-dasharray="5 3" opacity="0.6"/>
-    <text class="s-t" x="24" y="161">L1 cache</text>
-    <text class="s-m" x="220" y="161">8 KB</text>
-    <text class="s-m" x="440" y="161">unmeasured here</text>
-    <line x1="620" y1="156" x2="850" y2="156" stroke="var(--wall)" stroke-width="1.1" stroke-dasharray="4 4"/>
-    <text class="s-w" x="626" y="153">no number</text>
-    <text class="s-l" x="860" y="161" fill="var(--ink-soft)">PUBLISHED</text>
-    <rect x="12" y="184" width="956" height="36" rx="2" fill="var(--surface-2)" stroke="var(--ink-soft)" stroke-width="1.2" stroke-dasharray="5 3" opacity="0.6"/>
-    <text class="s-t" x="24" y="207">L2 cache</text>
-    <text class="s-m" x="220" y="207">1 MB</text>
-    <text class="s-m" x="440" y="207">unmeasured here</text>
-    <line x1="620" y1="202" x2="850" y2="202" stroke="var(--wall)" stroke-width="1.1" stroke-dasharray="4 4"/>
-    <text class="s-w" x="626" y="199">no number</text>
-    <text class="s-l" x="860" y="207" fill="var(--ink-soft)">PUBLISHED</text>
-    <rect x="12" y="230" width="956" height="36" rx="2" fill="var(--surface-3)" stroke="var(--ink)" stroke-width="1.2" opacity="1"/>
-    <text class="s-t" x="24" y="253">system level cache</text>
-    <text class="s-m" x="220" y="253">6&#8211;16 MB effective</text>
-    <text class="s-n" x="440" y="253">29.5 GB/s gather</text>
-    <rect x="620" y="243" width="147" height="10" rx="1" fill="var(--mem)"/>
-    <text class="s-l" x="860" y="253" fill="var(--ink)">MEASURED HERE</text>
-    <rect x="12" y="276" width="956" height="36" rx="2" fill="var(--surface-3)" stroke="var(--ink)" stroke-width="1.2" opacity="1"/>
-    <text class="s-t" x="24" y="299">DRAM</text>
-    <text class="s-m" x="220" y="299">24 GB unified</text>
-    <text class="s-n" x="440" y="299">120.4 GB/s read</text>
-    <rect x="620" y="289" width="208" height="10" rx="1" fill="var(--mem)"/>
-    <text class="s-l" x="860" y="299" fill="var(--ink)">MEASURED HERE</text>
-    <text class="s-l" x="12" y="340">FURTHEST &#183; SHARED WITH EVERY OTHER BLOCK ON THE CHIP</text>
+    <text class="s-l" x="220" y="40">HOW MANY EXIST</text><text class="s-l" x="460" y="40">CAPACITY</text><text class="s-l" x="620" y="40">BANDWIDTH</text><text class="s-l" x="975" y="40">SOURCE</text>
+    <rect x="12" y="48" width="1056" height="36" rx="2" fill="none" stroke="var(--ink-faint)" stroke-width="1.2" stroke-dasharray="2 3" opacity="0.6"/>
+    <text class="s-t" x="24" y="71">lane registers</text>
+    <text class="s-m" x="220" y="71">per thread &#183; file per core</text>
+    <text class="s-m" x="460" y="71">unknown</text>
+    <text class="s-m" x="620" y="71">unknown</text>
+    <line x1="760" y1="66" x2="960" y2="66" stroke="var(--wall)" stroke-width="1.1" stroke-dasharray="4 4"/>
+    <text class="s-w" x="764" y="63">no number</text>
+    <text class="s-l" x="975" y="71" fill="var(--ink-faint)">INFERRED</text>
+    <rect x="12" y="94" width="1056" height="36" rx="2" fill="var(--surface-3)" stroke="var(--ink)" stroke-width="1.2" opacity="1"/>
+    <text class="s-t" x="24" y="117">threadgroup memory</text>
+    <text class="s-m" x="220" y="117">per threadgroup &#183; pool per core</text>
+    <text class="s-m" x="460" y="117">32 KiB / threadgroup</text>
+    <text class="s-n" x="620" y="117">unmeasured</text>
+    <line x1="760" y1="112" x2="960" y2="112" stroke="var(--wall)" stroke-width="1.1" stroke-dasharray="4 4"/>
+    <text class="s-w" x="764" y="109">no number</text>
+    <text class="s-l" x="975" y="117" fill="var(--ink)">MEASURED</text>
+    <rect x="12" y="140" width="1056" height="36" rx="2" fill="var(--surface-2)" stroke="var(--ink-soft)" stroke-width="1.2" stroke-dasharray="5 3" opacity="0.6"/>
+    <text class="s-t" x="24" y="163">L1 cache</text>
+    <text class="s-m" x="220" y="163">per core &#183; <tspan fill='var(--na)'>10 of them</tspan></text>
+    <text class="s-m" x="460" y="163">8 KiB each</text>
+    <text class="s-m" x="620" y="163">unmeasured</text>
+    <line x1="760" y1="158" x2="960" y2="158" stroke="var(--wall)" stroke-width="1.1" stroke-dasharray="4 4"/>
+    <text class="s-w" x="764" y="155">no number</text>
+    <text class="s-l" x="975" y="163" fill="var(--ink-soft)">PUBLISHED</text>
+    <rect x="12" y="186" width="1056" height="36" rx="2" fill="var(--surface-2)" stroke="var(--ink-soft)" stroke-width="1.2" stroke-dasharray="5 3" opacity="0.6"/>
+    <text class="s-t" x="24" y="209">L2 cache</text>
+    <text class="s-m" x="220" y="209"><tspan fill='var(--wall)'>shared by all 10 cores</tspan></text>
+    <text class="s-m" x="460" y="209">~1 MiB, part-specific</text>
+    <text class="s-m" x="620" y="209">unmeasured</text>
+    <line x1="760" y1="204" x2="960" y2="204" stroke="var(--wall)" stroke-width="1.1" stroke-dasharray="4 4"/>
+    <text class="s-w" x="764" y="201">no number</text>
+    <text class="s-l" x="975" y="209" fill="var(--ink-soft)">PUBLISHED</text>
+    <rect x="12" y="232" width="1056" height="36" rx="2" fill="var(--surface-3)" stroke="var(--ink)" stroke-width="1.2" opacity="1"/>
+    <text class="s-t" x="24" y="255">system level cache</text>
+    <text class="s-m" x="220" y="255">chip-wide &#183; shared with CPU</text>
+    <text class="s-m" x="460" y="255">6&#8211;16 MiB effective</text>
+    <text class="s-n" x="620" y="255">29.5 GB/s gather</text>
+    <rect x="760" y="245" width="128" height="10" rx="1" fill="var(--mem)"/>
+    <text class="s-l" x="975" y="255" fill="var(--ink)">MEASURED</text>
+    <rect x="12" y="278" width="1056" height="36" rx="2" fill="var(--surface-3)" stroke="var(--ink)" stroke-width="1.2" opacity="1"/>
+    <text class="s-t" x="24" y="301">DRAM</text>
+    <text class="s-m" x="220" y="301">chip-wide</text>
+    <text class="s-m" x="460" y="301">24 GiB</text>
+    <text class="s-n" x="620" y="301">120.4 GB/s read</text>
+    <rect x="760" y="291" width="181" height="10" rx="1" fill="var(--mem)"/>
+    <text class="s-l" x="975" y="301" fill="var(--ink)">MEASURED</text>
+    <text class="s-l" x="12" y="344">FURTHEST &#183; SHARED WITH EVERY OTHER BLOCK ON THE CHIP</text>
     </svg>
-    <figcaption><b>The two measured rows are the two that bound this project's kernels.</b> DRAM sets the decode ceiling; the 6–16 MB system-level-cache window sets how much a gather can recover. The middle of the hierarchy is where the numbers run out, and it is exactly the middle that decides tile sizes and occupancy.</figcaption>
+    <figcaption><b>The count column is where the asymmetry shows.</b> Ten private L1 caches feed <b>one shared L2</b>, so reuse between neighbouring threadgroups is not free the way per-core reuse is — it contends at a single structure whose size on M5 is unknown. Threadgroup memory is the opposite case: a private pool per core, and the 32 KiB per-threadgroup ceiling is a hard allocation limit rather than a physical size. How much physical pool sits behind it decides how many threadgroups stay resident, and that number is not published.<br><br><b>The two measured rows are the two that bound this project's kernels.</b> DRAM sets the decode ceiling; the 6–16 MB system-level-cache window sets how much a gather can recover. The middle of the hierarchy is where the numbers run out, and it is exactly the middle that decides tile sizes and occupancy.</figcaption>
   </figure>
 
   <h3>What each level does in this document</h3>
@@ -400,11 +406,11 @@ footer p{max-width:78ch}
     <table>
       <thead><tr><th>Level</th><th>Where it appears</th><th>What it decides</th></tr></thead>
       <tbody>
-        <tr><td class="na">lane registers</td><td>section 04, the cooperative tensor</td><td>the accumulator never leaves them across the K loop, which is why accumulation costs no memory traffic</td></tr>
-        <tr><td class="mm">threadgroup memory</td><td>section 04 tile calculator; section 06 hd=256 wall</td><td><b>32 KB</b> caps the staged tile, which caps arithmetic intensity, which caps attainable TFLOPS</td></tr>
-        <tr><td>L1 / L2</td><td>not modelled anywhere on this page</td><td>unknown; a real gap, since reuse between neighbouring threadgroups happens here</td></tr>
-        <tr><td class="mm">system level cache</td><td>section 07, the MoE gather lane</td><td>a gather inside 6 MB runs at 29.5 GB/s instead of 7.0 — the 4× an expert-cache policy is chasing</td></tr>
-        <tr><td class="mm">DRAM</td><td>sections 01, 05, 07</td><td>120.4 GB/s is the decode ceiling and half of the ridge point</td></tr>
+        <tr><td class="na">lane registers <span class="dim">&#215;10 files</span></td><td>section 04, the cooperative tensor</td><td>the accumulator never leaves them across the K loop, which is why accumulation costs no memory traffic</td></tr>
+        <tr><td class="mm">threadgroup memory <span class="dim">&#215;10 pools</span></td><td>section 04 tile calculator; section 06 hd=256 wall</td><td><b>32 KB</b> caps the staged tile, which caps arithmetic intensity, which caps attainable TFLOPS</td></tr>
+        <tr><td>L1 <span class="dim">&#215;10</span> / L2 <span class="dim">&#215;1 shared</span></td><td>not modelled anywhere on this page</td><td>unknown, and the shared L2 is the real gap: every threadgroup on all 10 cores contends for one structure of unknown size</td></tr>
+        <tr><td class="mm">system level cache <span class="dim">&#215;1</span></td><td>section 07, the MoE gather lane</td><td>a gather inside 6 MB runs at 29.5 GB/s instead of 7.0 — the 4× an expert-cache policy is chasing</td></tr>
+        <tr><td class="mm">DRAM <span class="dim">&#215;1</span></td><td>sections 01, 05, 07</td><td>120.4 GB/s is the decode ceiling and half of the ridge point</td></tr>
       </tbody>
     </table>
   </div>
@@ -418,12 +424,14 @@ footer p{max-width:78ch}
         <tr><td>register file size per core</td><td>occupancy-cliff sweep: grow per-thread register pressure until resident simdgroups drop, and read the knee</td><td>how many heads or accumulator tiles fit before spilling — the diagnosis already suspected in the split-K decode seed</td></tr>
         <tr><td>threadgroup memory bandwidth and latency</td><td>same kernel, same access pattern, staged in threadgroup memory versus read from device</td><td>whether staging actually pays at small tiles, or whether the copy costs more than the reuse saves</td></tr>
         <tr><td>L1 and L2 size</td><td>pointer-chase latency sweep across working-set size; the staircase gives each level as a distinct step</td><td>separates the three cache levels, which a bandwidth sweep alone cannot do</td></tr>
+        <tr><td>physical threadgroup memory per core</td><td>raise per-threadgroup allocation from 4 KiB to the 32 KiB ceiling and watch where resident threadgroups per core drop</td><td>how much latency hiding survives a large tile — the occupancy half of the tile-size decision in section 04</td></tr>
+        <tr><td>shared-L2 contention</td><td>same kernel at 1, 2, 5 and 10 concurrent threadgroups, holding per-threadgroup work fixed</td><td>whether cross-threadgroup reuse actually pays on 10 cores or saturates one shared structure</td></tr>
         <tr><td>SLC size versus TLB reach</td><td>rerun <code>census/slc_sweep.py</code> with page-size and stride varied independently</td><td>whether the 6–16 MB gather window is a capacity limit or an address-translation limit — different fixes</td></tr>
         <tr><td>latency at every level</td><td>dependent-chain probe, the same structure as the existing ALU dependent-chain measurement</td><td>the numbers needed to reason about occupancy rather than guess at it</td></tr>
       </tbody>
     </table>
   </div>
-  <div class="src"><b>third-party</b> L1 8 KB, L2 1 MB, ~512 KB registers plus L1 per core, SLC ~24 MB on M1 Pro — philipturner/metal-benchmarks and Chips and Cheese, <b>M1 generation</b>, not re-measured on M5 &#183; <b>measured here</b> SLC gather window from telemetry/audit.csv 2026-07-23</div>
+  <div class="src"><b>measured on this machine</b> <code>MTLDevice.maxThreadgroupMemoryLength</code> = 32,768 B &#183; <code>architecture</code> = <code>applegpu_g17g</code> &#183; <code>supportsFamily(Apple10)</code> = true &#183; 24 GiB unified, 18,186 MiB recommended working set<br><b>third-party</b> L1 8 KB per core, L2 ~1 MB shared across all cores, ~512 KB registers plus L1 per core, SLC ~24 MB on M1 Pro — philipturner/metal-benchmarks and Chips and Cheese, <b>M1 generation</b>, not re-measured on M5 &#183; <b>measured here</b> SLC gather window from telemetry/audit.csv 2026-07-23</div>
 </section>
 
 <!-- ========== 3 ========== -->
