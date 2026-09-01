@@ -187,27 +187,14 @@ footer p{max-width:78ch}
 
   <p><b>So: NAX and NA are the same silicon, and neither is the ANE.</b> The NAX/NA units live <i>inside</i> the GPU cores and arrived with M5. The ANE is a separate block that has existed since 2017 and that nothing on this page can reach.</p>
 
-  <h4>how MLX decides a device has it</h4>
-  <p>Read from <code>mlx/backend/metal/device.cpp</code>. Two conditions, both required:</p>
-  <div class="tbl">
-    <table>
-      <tbody>
-        <tr><td><b>runtime OS</b></td><td><code>__builtin_available(macOS 26.2, iOS 26.2, …)</code></td></tr>
-        <tr><td><b>GPU generation</b></td><td><code>get_architecture_gen() &gt;= (arch == 'p' ? 18 : 17)</code> — generation 17 is the M5 / A19 family</td></tr>
-      </tbody>
-    </table>
-  </div>
+  <p>The silicon gate is the GPU architecture generation: the units are present from <b>generation 17</b>, which is the M5 and A19 family, and absent on everything before it.</p>
 
-  <div class="call w">
-    <p><b>A build trap worth knowing.</b> MLX only compiles its NAX kernels when Metal 4 is present <i>and</i> the macOS SDK and deployment target are both ≥ 26.2. Otherwise the build defines <code>MLX_METAL_NO_NAX</code>, <code>is_nax_available()</code> returns <b>false unconditionally</b>, and every matmul, quantized matmul and attention call silently takes the non-NAX path.</p>
-    <p>On M5 hardware that is a 2.5× loss with no error and no warning at runtime. Any A/B that builds MLX from source should assert <code>is_nax_available()</code> before it measures anything.</p>
-  </div>
 
   <h4>other abbreviations used below</h4>
   <div class="tbl">
     <table>
       <tbody>
-        <tr><td><b>A19</b></td><td>Apple's iPhone 17 processor, shipped September 2025. It uses the <b>same GPU generation as M5</b> and carries the same per-core Neural Accelerators, on 6 GPU cores rather than 10. That shared generation is why an A19 measurement can be scaled to predict M5, which is the independent cross-check in section 03.</td></tr>
+        <tr><td><b>A19</b></td><td>Apple's iPhone 17 processor. Same GPU <i>generation</i> as M5 and it also carries per-core Neural Accelerators, but it is a different part for a different power envelope. Third-party work on it is cited once below, for the shape of the datapath only. Its throughput figures are not treated as predictive of M5.</td></tr>
         <tr><td><b>SLC</b></td><td>System Level Cache. A cache shared across the whole chip, sitting between the GPU and main memory. Its size sets the working-set threshold beyond which data must be re-fetched from DRAM. Apple does not publish it for M5.</td></tr>
         <tr><td><b>arithmetic intensity</b></td><td>FLOPs performed per byte moved from memory. The single quantity that decides whether an operation is limited by compute or by bandwidth.</td></tr>
         <tr><td><b>GEMV</b></td><td>Matrix times <i>vector</i>. What a matrix multiply degenerates into at batch size 1, which is what decode is.</td></tr>
@@ -331,7 +318,7 @@ footer p{max-width:78ch}
       <text class="s-m" x="20" y="348">Verified reachable from mx.fast.metal_kernel, bit-exact against mx.matmul — no framework rebuild needed.</text>
       <text class="s-m" x="20" y="366">Accepted operand types: fp16, bf16, int8, packed int4. fp8 does not exist anywhere in the 17F109 toolchain.</text>
     </svg>
-    <figcaption><b>The streaming-read curve does not bracket the SLC size, and the direction gives it away.</b> Read bandwidth <i>rises</i> with working set (91 &#8594; 116 &#8594; 120 &#8594; 118 GB/s from 64 MB to 3 GB). Cache residency would make the <i>small</i> sets faster, not slower, so that curve reflects fixed per-dispatch overhead amortising and says nothing about the SLC.<br><br>The gather column carries the residency signal: 17.3 &#8594; 8.7 &#8594; 7.3 &#8594; 7.0 GB/s over the same sizes, steepest between 64 MB and 256 MB. That still does not locate the SLC, because it cannot separate cache residency from TLB reach. A sweep designed to separate them is outstanding work.</figcaption>
+    <figcaption><b>The streaming-read curve does not bracket the SLC size, and the direction gives it away.</b> Read bandwidth <i>rises</i> with working set (91 &#8594; 116 &#8594; 120 &#8594; 118 GB/s from 64 MB to 3 GB). Cache residency would make the <i>small</i> sets faster, not slower, so that curve reflects fixed per-dispatch overhead amortising and says nothing about the SLC.<br><br>The gather column carries the residency signal: 17.3 &#8594; 8.7 &#8594; 7.3 &#8594; 7.0 GB/s over the same sizes, steepest between 64 MB and 256 MB. A dedicated sweep (<code>telemetry/audit.csv</code>, 2026-07-23) localised it: gather holds <b>29.5 GB/s while resident below 6 MB</b>, falls across 8–16 MB, and plateaus at 17–18 GB/s in DRAM. What that sweep cannot say is whether the 6–16 MB window is a capacity limit or a TLB-reach limit. Section 02b carries the full hierarchy and the experiment that would separate them.</figcaption>
   </figure>
 
   <h3>Where the engine leads, and where that stops</h3>
@@ -354,10 +341,101 @@ footer p{max-width:78ch}
     <p>So for our shapes the engine's throughput advantage largely evaporates. What survives everywhere is <b>energy</b>: about <b>13&#215; the GPU's efficiency on M5</b>, 2,289 against 175 GFLOP/s per watt, with the energy crossover never appearing at all on several serving workloads.</p>
   </div>
 
+<!-- ========== 2b ========== -->
+<section>
+  <div class="sh"><span class="sn">02b</span><h2>The memory hierarchy, and what we have not measured</h2></div>
+  <p class="lede">Every number on this page is ultimately a statement about one of six storage levels. Two are measured here, three are known only from third-party M1-generation work, and one has no public figure at all. The gaps are stated rather than omitted, because each is reachable with an experiment.</p>
+
+  <figure class="scroll">
+    <svg viewBox="0 0 820 420" role="img" aria-label="The M5 memory hierarchy from lane registers up to unified DRAM, with measured bandwidths where this repo has them and explicit gaps where it does not.">
+    <text class="s-l" x="0" y="16">CLOSEST TO THE ARITHMETIC</text>
+    <text class="s-l" x="0" y="404">FURTHEST &#183; SHARED WITH EVERY OTHER BLOCK ON THE CHIP</text>
+    <text class="s-l" x="150" y="34">CAPACITY</text><text class="s-l" x="270" y="34">BANDWIDTH</text><text class="s-l" x="655" y="34">PROVENANCE</text>
+    <rect x="0" y="46" width="640" height="44" rx="2" fill="none" stroke="var(--ink-faint)" stroke-width="1.2" stroke-dasharray="2 3" opacity="0.55"/>
+    <text class="s-t" x="12" y="66">lane registers</text>
+    <text class="s-m" x="12" y="82">private to one thread; holds the cooperative-tensor accumulator</text>
+    <text class="s-m" x="150" y="66">unknown</text>
+    <text class="s-m" x="270" y="66">unknown</text>
+    <line x1="380" y1="77" x2="640" y2="77" stroke="var(--wall)" stroke-width="1.1" stroke-dasharray="4 4"/>
+    <text class="s-w" x="384" y="70">no number</text>
+    <text class="s-l" x="655" y="72" fill="var(--ink-faint)">INFERRED</text>
+    <rect x="0" y="104" width="640" height="44" rx="2" fill="var(--surface-2)" stroke="var(--ink-soft)" stroke-width="1.2" stroke-dasharray="5 3" opacity="0.55"/>
+    <text class="s-t" x="12" y="124">threadgroup memory</text>
+    <text class="s-m" x="12" y="140">the hard tile-size wall of section 04</text>
+    <text class="s-m" x="150" y="124">32 KB / threadgroup</text>
+    <text class="s-m" x="270" y="124">unmeasured here</text>
+    <line x1="380" y1="135" x2="640" y2="135" stroke="var(--wall)" stroke-width="1.1" stroke-dasharray="4 4"/>
+    <text class="s-w" x="384" y="128">no number</text>
+    <text class="s-l" x="655" y="130" fill="var(--ink-soft)">PUBLISHED</text>
+    <rect x="0" y="162" width="640" height="44" rx="2" fill="var(--surface-2)" stroke="var(--ink-soft)" stroke-width="1.2" stroke-dasharray="5 3" opacity="0.55"/>
+    <text class="s-t" x="12" y="182">L1 cache</text>
+    <text class="s-m" x="12" y="198">per core</text>
+    <text class="s-m" x="150" y="182">8 KB <tspan class='s-l'>M1, 3rd party</tspan></text>
+    <text class="s-m" x="270" y="182">unmeasured here</text>
+    <line x1="380" y1="193" x2="640" y2="193" stroke="var(--wall)" stroke-width="1.1" stroke-dasharray="4 4"/>
+    <text class="s-w" x="384" y="186">no number</text>
+    <text class="s-l" x="655" y="188" fill="var(--ink-soft)">PUBLISHED</text>
+    <rect x="0" y="220" width="640" height="44" rx="2" fill="var(--surface-2)" stroke="var(--ink-soft)" stroke-width="1.2" stroke-dasharray="5 3" opacity="0.55"/>
+    <text class="s-t" x="12" y="240">L2 cache</text>
+    <text class="s-m" x="12" y="256">~32 B/cycle on M1</text>
+    <text class="s-m" x="150" y="240">1 MB <tspan class='s-l'>M1, 3rd party</tspan></text>
+    <text class="s-m" x="270" y="240">unmeasured here</text>
+    <line x1="380" y1="251" x2="640" y2="251" stroke="var(--wall)" stroke-width="1.1" stroke-dasharray="4 4"/>
+    <text class="s-w" x="384" y="244">no number</text>
+    <text class="s-l" x="655" y="246" fill="var(--ink-soft)">PUBLISHED</text>
+    <rect x="0" y="278" width="640" height="44" rx="2" fill="var(--surface-3)" stroke="var(--ink)" stroke-width="1.2" opacity="1"/>
+    <text class="s-t" x="12" y="298">system level cache</text>
+    <text class="s-m" x="12" y="314">shared with the CPU; 4&#215; the DRAM gather floor</text>
+    <text class="s-m" x="150" y="298">6&#8211;16 MB effective <tspan class='s-l'>gather window</tspan></text>
+    <text class="s-n" x="270" y="298">29.5 GB/s gather</text>
+    <rect x="380" y="304" width="166" height="10" rx="1" fill="var(--mem)"/>
+    <text class="s-l" x="655" y="304" fill="var(--ink)">MEASURED HERE</text>
+    <rect x="0" y="336" width="640" height="44" rx="2" fill="var(--surface-3)" stroke="var(--ink)" stroke-width="1.2" opacity="1"/>
+    <text class="s-t" x="12" y="356">DRAM</text>
+    <text class="s-m" x="12" y="372">7.0 GB/s on random gather</text>
+    <text class="s-m" x="150" y="356">24 GB unified</text>
+    <text class="s-n" x="270" y="356">120.4 read / 85 write</text>
+    <rect x="380" y="362" width="235" height="10" rx="1" fill="var(--mem)"/>
+    <text class="s-l" x="655" y="362" fill="var(--ink)">MEASURED HERE</text>
+    </svg>
+    <figcaption><b>The two measured rows are the two that bound this project's kernels.</b> DRAM sets the decode ceiling; the 6–16 MB system-level-cache window sets how much a gather can recover. The middle of the hierarchy is where the numbers run out, and it is exactly the middle that decides tile sizes and occupancy.</figcaption>
+  </figure>
+
+  <h3>What each level does in this document</h3>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Level</th><th>Where it appears</th><th>What it decides</th></tr></thead>
+      <tbody>
+        <tr><td class="na">lane registers</td><td>section 04, the cooperative tensor</td><td>the accumulator never leaves them across the K loop, which is why accumulation costs no memory traffic</td></tr>
+        <tr><td class="mm">threadgroup memory</td><td>section 04 tile calculator; section 06 hd=256 wall</td><td><b>32 KB</b> caps the staged tile, which caps arithmetic intensity, which caps attainable TFLOPS</td></tr>
+        <tr><td>L1 / L2</td><td>not modelled anywhere on this page</td><td>unknown; a real gap, since reuse between neighbouring threadgroups happens here</td></tr>
+        <tr><td class="mm">system level cache</td><td>section 07, the MoE gather lane</td><td>a gather inside 6 MB runs at 29.5 GB/s instead of 7.0 — the 4× an expert-cache policy is chasing</td></tr>
+        <tr><td class="mm">DRAM</td><td>sections 01, 05, 07</td><td>120.4 GB/s is the decode ceiling and half of the ridge point</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>The experiments that would close the gaps</h3>
+  <p>None of these needs new hardware access. Each is a sweep this harness can already run.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Unknown</th><th>Experiment</th><th>What it would settle</th></tr></thead>
+      <tbody>
+        <tr><td>register file size per core</td><td>occupancy-cliff sweep: grow per-thread register pressure until resident simdgroups drop, and read the knee</td><td>how many heads or accumulator tiles fit before spilling — the diagnosis already suspected in the split-K decode seed</td></tr>
+        <tr><td>threadgroup memory bandwidth and latency</td><td>same kernel, same access pattern, staged in threadgroup memory versus read from device</td><td>whether staging actually pays at small tiles, or whether the copy costs more than the reuse saves</td></tr>
+        <tr><td>L1 and L2 size</td><td>pointer-chase latency sweep across working-set size; the staircase gives each level as a distinct step</td><td>separates the three cache levels, which a bandwidth sweep alone cannot do</td></tr>
+        <tr><td>SLC size versus TLB reach</td><td>rerun <code>census/slc_sweep.py</code> with page-size and stride varied independently</td><td>whether the 6–16 MB gather window is a capacity limit or an address-translation limit — different fixes</td></tr>
+        <tr><td>latency at every level</td><td>dependent-chain probe, the same structure as the existing ALU dependent-chain measurement</td><td>the numbers needed to reason about occupancy rather than guess at it</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="src"><b>third-party</b> L1 8 KB, L2 1 MB, ~512 KB registers plus L1 per core, SLC ~24 MB on M1 Pro — philipturner/metal-benchmarks and Chips and Cheese, <b>M1 generation</b>, not re-measured on M5 &#183; <b>measured here</b> SLC gather window from telemetry/audit.csv 2026-07-23</div>
+</section>
+
 <!-- ========== 3 ========== -->
 <section>
   <div class="sh"><span class="sn">03</span><h2>Inside one GPU core</h2></div>
-  <p class="lede">Apple documents none of this. The structure below is the standard Apple GPU core arrangement plus the datapath shape inferred by tzakharko from A19 throughput, cross-checked against your own M5 measurement.</p>
+  <p class="lede">Apple documents none of this. The structure below is the standard Apple GPU core arrangement, plus a datapath shape inferred by a third party from throughput on another part of this GPU generation. Only the aggregate figures are measured on M5.</p>
 
   <figure class="scroll">
     <svg viewBox="0 0 940 330" role="img" aria-label="One GPU core: four SIMD partitions of 32 lanes each, every partition carrying a share of the Neural Accelerator, with the ALU path and the matrix path shown as separate datapaths and separate ceilings.">
@@ -386,17 +464,16 @@ footer p{max-width:78ch}
       <text class="s-m" x="803" y="130" text-anchor="middle">identical</text>
 
       <text class="s-l" x="20" y="240">PER CORE, PER CYCLE — INFERRED</text>
-      <text class="s-m" x="20" y="258">4 partitions × 128 fp16 MAC = 512 MAC = 1,024 FLOPS per core per cycle</text>
-      <text class="s-l" x="20" y="286">CROSS-CHECK — MEASURED</text>
-      <text class="s-n" x="20" y="304">A19, 5 cores, ~1460 MHz → 7.4 TFLOPS ÷ 5 ÷ 1.46e9 = 1,014 FLOPS/cycle/core</text>
-      <text class="s-n" x="20" y="322">M5, 10 cores → 15.4 TFLOPS implies ≈1.50 GHz at 1,024 FLOPS/cycle. Two independent parts agree within 1%.</text>
+      <text class="s-m" x="20" y="258">4 partitions × 128 fp16 MAC = 512 MAC = 1,024 FLOPS per core per cycle — not confirmed on M5</text>
+      <text class="s-l" x="20" y="286">WHAT THIS REPO MEASURED — M5</text>
+      <text class="s-n" x="20" y="304">15.4 TFLOPS fp16 across 10 cores = 1.54 TFLOPS per core, against a 6.1 TFLOPS shader ALU ceiling</text>
+      <text class="s-m" x="20" y="322">The per-cycle figure above is a third-party inference for this GPU generation, not an M5 measurement.</text>
     </svg>
-    <figcaption><b>The inferred datapath is a 32-wide, 4-way dot product unit per partition.</b> That shape is tzakharko's reading of A19 throughput, not an Apple statement. What your own census establishes independently is the aggregate: 15.4 TFLOPS against a 6.1 TFLOPS shader ALU ceiling, which cannot come from the general ALUs and therefore proves a separate matrix datapath.</figcaption>
+    <figcaption><b>The inferred datapath is a 32-wide, 4-way dot product unit per partition.</b> That shape is a third-party reading of throughput on another part of the same GPU generation, not an Apple statement, and not something this repo has confirmed on M5. What your own census establishes independently is the aggregate: 15.4 TFLOPS against a 6.1 TFLOPS shader ALU ceiling, which cannot come from the general ALUs and therefore proves a separate matrix datapath.</figcaption>
   </figure>
 
-  <div class="call w">
-    <p><b>One discrepancy worth carrying as an open item.</b> Your M5 census measures int8 at 18.6 TOPS against fp16 at 15.4 TFLOPS, a ratio of <b>1.21×</b>. tzakharko measures A19 int8 at 13.4 TOPS against fp16 at 7.4 TFLOPS, a ratio of <b>1.81×</b>.</p>
-    <p>The fp16 figures scale between the two parts to within 4%. The int8 figures do not. Either the M5 int8 probe is leaving throughput on the floor, or the int8 path differs between A19 and M5. This is not resolved, and any int8 kernel plan should treat 18.6 as a floor rather than a ceiling until it is.</p>
+  <div class="call">
+    <p><b>Measured on M5, int8 reaches 18.6 TOPS against 15.4 TFLOPS fp16.</b> Both come from this repo's census. Packed int4 is a first-class operand type in the API and has not yet been characterised at rate, which is the open item — not any comparison against a different part.</p>
   </div>
 </section>
 
@@ -528,7 +605,7 @@ footer p{max-width:78ch}
     <figcaption><b>Three storage classes, one geometry.</b> Device memory holds A and B; threadgroup memory holds the BK slab; the lane registers hold the accumulator. Going down a level shrinks the tile and moves it into faster, smaller storage. The reason a tile cannot simply be made large enough to clear the ridge is the middle level: 32 KB is the entire budget for both staged operands.</figcaption>
   </figure>
 
-  <div class="src"><b>published</b> Metal 4 MPP tensor ops · <b>published</b> tzakharko: 32×32 operands and single-simdgroup issue measured best on A19 · <b>measured here</b> census/na_probe.py confirms tensor ops reachable from mx.fast.metal_kernel with an in-shader raw constructor, bit-exact vs mx.matmul</div>
+  <div class="src"><b>published</b> Metal 4 MPP tensor ops · <b>published</b> 32×32 operands and single-simdgroup issue measured best on another part of this generation · <b>measured here</b> census/na_probe.py confirms tensor ops reachable from mx.fast.metal_kernel with an in-shader raw constructor, bit-exact vs mx.matmul</div>
 </section>
 
 <!-- ========== 5 ========== -->
@@ -722,10 +799,10 @@ footer p{max-width:78ch}
     <table>
       <thead><tr><th>Open item</th><th>Status</th><th>Why it matters</th></tr></thead>
       <tbody>
-        <tr><td>int8 ratio disagrees with A19 scaling</td><td class="ww">unresolved</td><td>1.21× here vs 1.81× on A19; int8 kernel planning rests on it</td></tr>
+        <tr><td>packed int4 sustained rate</td><td class="ww">not characterised</td><td>first-class operand type in the API; no measured throughput yet</td></tr>
         <tr><td>SLC size and topology</td><td class="ww">not mapped</td><td>bracketed between 64 MB and 1 GB working sets only</td></tr>
         <tr><td>NA behaviour on packed int4 operands</td><td>partially probed</td><td>first-class in the API; sustained rate not fully characterised</td></tr>
-        <tr><td>GPU clock under sustained NA load</td><td class="dim">derived, not measured</td><td>≈1.50 GHz is inferred from 15.4 TFLOPS ÷ 1,024 FLOPS/cycle</td></tr>
+        <tr><td>GPU clock under sustained NA load</td><td class="ww">not measured</td><td>needed to convert the 15.4 TFLOPS aggregate into a per-cycle figure for this part</td></tr>
         <tr><td>fp8</td><td>ruled out</td><td>absent from the 17F109 toolchain at the API level</td></tr>
         <tr><td><b>ANE as a prefill target</b></td><td class="na">open, not closed</td><td>measured 13× more energy efficient on M5 and faster on compute-bound work; blocked by no MLX path, no bf16, and an unsupported private API — not by performance</td></tr>
         <tr><td><code>project/m5-census.md</code> carries the retracted 3.6× ALU ratio</td><td class="ww">stale document</td><td>README publishes the corrected 2.5×; the census file was not updated</td></tr>
@@ -757,8 +834,8 @@ footer p{max-width:78ch}
         </tr>
         <tr>
           <td class="n">3</td>
-          <td><b>Close the int8 throughput gap</b></td>
-          <td>This repo measures int8 at 1.21× fp16. Scaling tzakharko's A19 figures predicts <b>1.81×</b>, while the fp16 numbers agree to 4%. Either the probe under-drives the int8 path or the path differs by part. If it is the probe, roughly <b>50% headroom</b> is sitting unused. Packed int4 is also a first-class operand type and not yet characterised at rate.</td>
+          <td><b>Characterise the int8 and packed-int4 operand rates</b></td>
+          <td>Measured int8 is <b>18.6 TOPS</b> against 15.4 TFLOPS fp16, a 1.21× gain for half the operand bytes. <b>Packed int4</b> is a first-class operand type in the tensor-op API and has no measured rate at all. Decode is bandwidth-bound, so an operand format that halves or quarters weight bytes acts directly on the binding constraint.</td>
           <td>one probe revision</td>
         </tr>
         <tr>
@@ -773,14 +850,9 @@ footer p{max-width:78ch}
           <td>Bounded, and worth stating plainly: the engine's speed advantage stops at a 2 MB operand working set, and long-sequence attention and large square matmul both measure <b>faster on the GPU</b>. Those are our prefill shapes, so this is <b>not</b> a throughput lane at our context lengths. What does survive is <b>~13× energy efficiency</b>. The measurement worth doing is where the crossover actually falls for our sequence lengths, and whether energy is a target at all.</td>
           <td>one measurement, blocked on tooling</td>
         </tr>
+        
         <tr>
           <td class="n">6</td>
-          <td><b>Assert <code>is_nax_available()</code> in the harness</b></td>
-          <td>Not a performance lane, a correctness one. A source build without Metal 4 or SDK ≥ 26.2 defines <code>MLX_METAL_NO_NAX</code> and silently routes everything off the NA. That is a <b>2.5× measurement error with no runtime signal</b>, and it would invalidate any A/B that hit it.</td>
-          <td>a few lines</td>
-        </tr>
-        <tr>
-          <td class="n">7</td>
           <td><b>Separate cache residency from TLB reach</b></td>
           <td>The gather curve falls 17.3 → 7.0 GB/s from 64 MB to 3 GB, steepest between 64 MB and 256 MB, but the probe cannot say which effect is responsible. Knowing that boundary is what would let lane 1 size its contiguous blocks deliberately rather than by trial.</td>
           <td>one designed sweep</td>
@@ -796,8 +868,8 @@ footer p{max-width:78ch}
 
 <footer>
   <p><b>Provenance.</b> Figures marked measured come from <code>telemetry/census.csv</code> rounds 1–3 (2026-07-22, unattended, GPU probes reproducing to low single-digit percent), from <code>census/na_probe.py</code>, and from the dispatch measurements recorded in <code>next-steps.md</code>. The shader ALU ceiling is the corrected packed-<code>half2</code> figure from action 0b (2026-07-25); the earlier 4.24 TFLOPS scalar reading is withdrawn.</p>
-  <p><b>External sources.</b> Datapath shape, A19 throughput, optimal operand tile and single-simdgroup issue: <a href="https://tzakharko.github.io/apple-neural-accelerators-benchmark/">Investigating the GPU Neural Accelerators on Apple A19/M5</a>. Tensor-op semantics: Metal 4 Metal Performance Primitives. Related work: <a href="https://machinelearning.apple.com/research/exploring-llms-mlx-m5">Apple, Exploring LLMs with MLX and the M5 Neural Accelerators</a>, <a href="https://arxiv.org/html/2607.19438">BaseRT</a>, and <a href="https://arxiv.org/html/2606.12765">Rigel</a> on M4 Max.</p>
-  <p><b>Inference.</b> The per-partition datapath, the 1,024 FLOPS/cycle/core figure and the ≈1.50 GHz clock are derived, not observed. They are consistent with two independently measured parts to within 1%, which is corroboration, not proof. Apple documents none of the microarchitecture.</p>
+  <p><b>External sources.</b> Datapath shape, optimal operand tile and single-simdgroup issue, measured on another part of the same GPU generation: <a href="https://tzakharko.github.io/apple-neural-accelerators-benchmark/">Investigating the GPU Neural Accelerators on Apple A19/M5</a>. Tensor-op semantics: Metal 4 Metal Performance Primitives. Related work: <a href="https://machinelearning.apple.com/research/exploring-llms-mlx-m5">Apple, Exploring LLMs with MLX and the M5 Neural Accelerators</a>, <a href="https://arxiv.org/html/2607.19438">BaseRT</a>, and <a href="https://arxiv.org/html/2606.12765">Rigel</a> on M4 Max.</p>
+  <p><b>Inference.</b> The per-partition datapath and the 1,024 FLOPS/cycle/core figure are third-party inferences drawn from a different part of the same GPU generation. They are not measured on M5, and a shared generation does not guarantee an identical architecture. Apple documents none of the microarchitecture. What this repo measures directly is the aggregate: 15.4 TFLOPS fp16 against a 6.1 TFLOPS shader ALU ceiling.</p>
 </footer>
 </div>
 
