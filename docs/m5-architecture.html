@@ -156,13 +156,13 @@ footer p{max-width:78ch}
 
 <!-- ========== summary ========== -->
 <section>
-  <div class="sh"><span class="sn">TL;DR</span><h2>What this page knows</h2></div>
+  <div class="sh"><span class="sn">TL;DR</span><h2>Summary</h2></div>
   <p class="lede" style="margin-bottom:14px">Everything below is measured on one base M5 &#8212; ten GPU cores, 24 GB &#8212; or labelled when it is not. Five facts carry the rest.</p>
   <div class="tbl">
     <table>
       <tbody>
-        <tr><td class="na"><b>One ridge sorts everything.</b></td><td>15.4 TFLOPS of matrix hardware over 120.4 GB/s of memory puts the ridge at 128 FLOP/byte. Prefill clears it and belongs to the Neural Accelerators; decode sits 30&#8211;100&#215; below it and belongs to the memory system. Most kernel decisions on this chip are already made by that sentence.</td></tr>
-        <tr><td class="na"><b>The NA is real, and reachable.</b></td><td>Per-core matrix units, 2.5&#215; the shader ALUs, driven from ordinary Metal kernels &#8212; verified bit-exact from <code>mx.fast.metal_kernel</code>. NAX is Apple's own name for the same silicon inside MLX.</td></tr>
+        <tr><td class="na"><b>One ridge sorts everything.</b></td><td>15.4 TFLOPS of Neural Accelerator throughput over 120.4 GB/s of memory bandwidth puts the ridge at 128 FLOP/byte. Prefill clears it and belongs to the Neural Accelerators; decode sits 30&#8211;100&#215; below it and belongs to the memory system. Most kernel decisions on this chip are already made by that sentence.</td></tr>
+        <tr><td class="na"><b>The Neural Accelerator is real, and reachable.</b></td><td>One per GPU core, 2.5&#215; the shader ALUs, driven from ordinary Metal kernels &#8212; verified bit-exact from <code>mx.fast.metal_kernel</code>. NAX is Apple's own name for the same silicon inside MLX.</td></tr>
         <tr><td class="na"><b>Tiles are arithmetic, not art.</b></td><td>A matmul tile's intensity is BM&#183;BN/(BM+BN) &#8212; depth cancels. Reaching the ridge takes a 256&#215;256 tile, and the 32 KiB threadgroup budget is the wall that decides which head sizes get a fused kernel at all.</td></tr>
         <tr><td class="na"><b>The hierarchy is measured, top to bottom.</b></td><td>A ~30 / 54 / 80 / 200 ns latency ladder; a ~128 KiB per-core on-chip pool (three probes agree); threadgroup memory that is just L1 with a name; an SLC whose 4&#8211;8 MiB window &#8212; capacity, not TLB &#8212; is worth 4&#215; on scattered reads.</td></tr>
         <tr><td class="na"><b>The gaps are stated.</b></td><td>Where a number is missing or borrowed from another generation, the page says so, and section 10 ranks the experiments and kernels that would move real workloads next.</td></tr>
@@ -182,13 +182,13 @@ footer p{max-width:78ch}
       <tbody>
         <tr>
           <td class="na"><b>NA</b><br><span class="dim">Neural Accelerator</span></td>
-          <td><b>Hardware.</b> A matrix unit inside <b>each GPU core</b>, new in the M5 generation. Programmed from ordinary Metal shaders via Metal 4 tensor operations.</td>
+          <td><b>Hardware.</b> A matrix-multiply unit inside <b>each GPU core</b>, new in the M5 generation. Programmed from ordinary Metal shaders via Metal 4 tensor operations.</td>
           <td class="na">Yes — this is the fast path</td>
           <td>Everything. 15.4 TFLOPS fp16.</td>
         </tr>
         <tr>
           <td class="na"><b>NAX</b></td>
-          <td><b>Apple's name for the same thing, used in code.</b> MLX is written and maintained by Apple, and throughout MLX <b>NAX</b> names both the M5-generation matrix hardware and the kernel family that drives it — "NAX devices", "NAX kernels", <code>is_nax_available()</code>. It does not appear in the public Metal or MPP headers, which say "Neural Accelerator" and expose the hardware as Metal 4 tensor operations. Same silicon, two Apple vocabularies.</td>
+          <td><b>Apple's name for the same thing, used in code.</b> MLX is written and maintained by Apple, and throughout MLX <b>NAX</b> names both the M5-generation Neural Accelerator hardware and the kernel family that drives it — "NAX devices", "NAX kernels", <code>is_nax_available()</code>. It does not appear in the public Metal or MPP headers, which say "Neural Accelerator" and expose the hardware as Metal 4 tensor operations. Same silicon, two Apple vocabularies.</td>
           <td class="na">Yes — it is the fast path</td>
           <td>Used interchangeably with NA below.</td>
         </tr>
@@ -251,13 +251,13 @@ footer p{max-width:78ch}
   <div class="sh"><span class="sn">02</span><h2>The chip, and why the ANE is not on it</h2></div>
   <p class="lede">Only the GPU cores are programmable from MLX. The Apple Neural Engine gets two sentences and then stays out of the way.</p>
 
-  <p>The short version: the ANE is real silicon with a real direct route below Core ML (private, unsupported, exercised by tinygrad, <a href="https://github.com/eiln/ane">eiln/ane</a>, ANEForge, and documented end to end by <a href="https://arxiv.org/abs/2606.22283">Bryngelson</a>). It stays off this page because it is not on this project's path, and because it would not help the workload that matters here.</p>
+  <p>The short version: the ANE is real silicon with a real direct route below Core ML (private, unsupported, exercised by tinygrad, <a href="https://github.com/eiln/ane">eiln/ane</a>, ANEForge, and documented end to end by <a href="https://arxiv.org/abs/2606.22283">Bryngelson</a>). It stays off this page because it is not on this repo's path, and because it would not help the workload that matters here.</p>
 
   <div class="tbl">
     <table>
       <tbody>
-        <tr><td class="ww"><b>unreachable from this toolchain</b></td><td>MLX has zero ANE or Core ML references, and the engine has no bf16 at all &#8212; its datapath is fp16 end to end.</td></tr>
-        <tr><td class="ww"><b>loses the workload that matters</b></td><td>Decode is bandwidth-bound and dispatch-bound, the two regimes the engine loses: its standalone bandwidth is 24.1 GB/s, its ridge 424 FLOP/byte, and the GPU decodes 2.7&#215; faster at batch 16. Its genuine wins &#8212; convolution, short-sequence attention, mid-size matmul, ~13&#215; energy efficiency &#8212; stop at a 2 MB working set, below the shapes LLM prefill needs at these context lengths.</td></tr>
+        <tr><td class="ww"><b>unreachable from this toolchain</b></td><td>MLX has zero ANE or Core ML references, and the ANE has no bf16 at all &#8212; its datapath is fp16 end to end.</td></tr>
+        <tr><td class="ww"><b>loses the workload that matters</b></td><td>Decode is bandwidth-bound and dispatch-bound, the two regimes the ANE loses: the ANE's standalone bandwidth is 24.1 GB/s, its ridge 424 FLOP/byte, and the GPU decodes 2.7&#215; faster at batch 16. The ANE's genuine wins &#8212; convolution, short-sequence attention, mid-size matmul, ~13&#215; energy efficiency &#8212; stop at a 2 MB working set, below the shapes LLM prefill needs at these context lengths.</td></tr>
       </tbody>
     </table>
   </div>
@@ -330,7 +330,7 @@ footer p{max-width:78ch}
     <rect x="12" y="94" width="1056" height="36" rx="2" fill="var(--surface-3)" stroke="var(--ink)" stroke-width="1.2" opacity="1"/>
     <text class="s-t" x="24" y="117">threadgroup memory</text>
     <text class="s-m" x="220" y="117">10 pools &#183; 1 per core</text>
-    <text class="s-m" x="430" y="117">32 KiB/tg &#183; pool &#8776;128 KiB</text>
+    <text class="s-m" x="430" y="117">32 KiB/threadgroup &#183; pool &#8776;128 KiB</text>
     <text class="s-n" x="620" y="117">29.9 ns &#183; &#8805;617 GB/s agg</text>
     <text class="s-l" x="975" y="117" fill="var(--ink)">MEASURED</text>
     <rect x="12" y="140" width="1056" height="36" rx="2" fill="var(--surface-3)" stroke="var(--ink)" stroke-width="1.2" opacity="1"/>
@@ -364,14 +364,14 @@ footer p{max-width:78ch}
     <figcaption><b>Every row now carries a number from a three-round census on this machine</b> (<code>census/hierarchy_probe.py</code>, telemetry/hierarchy.csv, 2026-09-01; rounds agree to low single-digit percent except where noted in the log). The pointer-chase ladder: ~30 ns out to 128 KiB, ~54 ns at 256&#8211;512 KiB, ~80 ns at 1&#8211;4 MiB, ~200 ns in DRAM, plus a measured +47 ns/hop of address-translation cost by 128 MiB.<br><br><b>Threadgroups per core is set by allocation against a measured ~128 KiB pool</b>, not the ~60 KiB of the M1/M2 generation: fixed work is flat up to 8 KiB per threadgroup (16 resident) and steps down in close agreement with floor(128 KiB / allocation) &#8212; 32 KiB &#8594; ~4 resident per core. Three independent probes converge on the same figure: the chase knee at 128&#8594;256 KiB, the occupancy staircase, and per-threadgroup streams that run flat at one 128 KiB footprint per core and halve at two.<br><br><b>Threadgroup memory and L1 measure the same 29.9 ns.</b> Together with the shared ~128 KiB capacity, this is consistent with the unified dynamic on-chip pool Apple introduced in the M3 generation, where registers, threadgroup memory and L1 draw from one physical store.</figcaption>
   </figure>
 
-  <h3>What each level does in this document</h3>
+  <h3>What each level does in this page</h3>
   <div class="tbl">
     <table>
       <thead><tr><th>Level</th><th>Where it appears</th><th>What it decides</th></tr></thead>
       <tbody>
         <tr><td class="na">lane registers <span class="dim">&#215;10 files</span></td><td>section 04, the cooperative tensor</td><td>the accumulator never leaves them across the K loop, which is why accumulation costs no memory traffic</td></tr>
         <tr><td class="mm">threadgroup memory <span class="dim">&#215;10 pools</span></td><td>section 04 tile calculator; section 06 hd=256 wall</td><td><b>32 KB</b> caps the staged tile, which caps arithmetic intensity, which caps attainable TFLOPS</td></tr>
-        <tr><td>L1 <span class="dim">&#215;10</span> / L2 <span class="dim">&#215;1 shared</span></td><td>the ~30 ns and ~54 ns rungs of the measured ladder</td><td>L1 holds 128&#8211;256 KiB per core; the next level holds 0.5&#8211;1 MiB as seen from one core. Per-threadgroup streams contend only mildly there (26 &#8594; 8 GB/s per threadgroup as footprints grow past the core pool)</td></tr>
+        <tr><td>L1 <span class="dim">&#215;10</span> / L2 <span class="dim">&#215;1 shared</span></td><td>the ~30 ns and ~54 ns rungs of the measured ladder</td><td>L1 holds 128&#8211;256 KiB per core; the next level holds 0.5&#8211;1 MiB as seen from one core. Per-threadgroup streams contend only mildly there (26 &#8594; 8 GB/s per threadgroup as footprints grow past the per-core on-chip pool)</td></tr>
         <tr><td class="mm">system level cache <span class="dim">&#215;1</span></td><td>section 07, the MoE gather lane</td><td>a gather inside 6 MB runs at 29.5 GB/s instead of 7.0 — the 4× an expert-cache policy is chasing</td></tr>
         <tr><td class="mm">DRAM <span class="dim">&#215;1</span></td><td>sections 01, 05, 07</td><td>120.4 GB/s is the decode ceiling and half of the ridge point</td></tr>
       </tbody>
@@ -393,7 +393,7 @@ footer p{max-width:78ch}
       </tbody>
     </table>
   </div>
-  <p class="dim" style="font-size:13.5px">Still open after the night: whether the 0.5&#8211;1 MiB level is per-core or shared (a one-core chase cannot tell), the register file's absolute size (the knee is a bound; the compiler may spill before the file fills), and peak threadgroup-memory bandwidth (the 617 GB/s is loop-limited, a floor).</p>
+  <p class="dim" style="font-size:13.5px">Still open after the night: whether the 0.5&#8211;1 MiB level is per-core or shared (a one-core chase cannot tell), the register file's absolute size (the knee is a bound; the compiler may spill before the file fills), and peak threadgroup memory bandwidth (the 617 GB/s is loop-limited, a floor).</p>
   <div class="src"><b>measured on this machine</b> <code>MTLDevice.maxThreadgroupMemoryLength</code> = 32,768 B &#183; <code>architecture</code> = <code>applegpu_g17g</code> &#183; <code>supportsFamily(Apple10)</code> = true &#183; 24 GiB unified, 18,186 MiB recommended working set<br><b>third-party</b> L1 8 KB per core, L2 ~1 MB shared across all cores, ~512 KB registers plus L1 per core, SLC ~24 MB on M1 Pro — philipturner/metal-benchmarks and Chips and Cheese, <b>M1 generation</b>, not re-measured on M5 &#183; <b>measured here</b> SLC gather window from telemetry/audit.csv 2026-07-23</div>
 </section>
 
@@ -623,7 +623,7 @@ footer p{max-width:78ch}
 <!-- ========== 6 ========== -->
 <section>
   <div class="sh"><span class="sn">06</span><h2>The prefill path, with real tiles</h2></div>
-  <p class="lede">MLX ships two prefill attention families. On M5 the NA family is selected whenever <code>metal::is_nax_available()</code>, and it instantiates a fixed set of tile shapes. The shapes it does not instantiate are where the engineering is.</p>
+  <p class="lede">MLX ships two prefill attention kernel families. On M5 the NAX family is selected whenever <code>metal::is_nax_available()</code>, and it instantiates a fixed set of tile shapes. The shapes it does not instantiate are where the engineering is.</p>
 
   <figure class="scroll">
     <svg viewBox="0 0 940 340" role="img" aria-label="The NAX prefill attention tiling: a 64 by 32 query-key tile staged in threadgroup memory, and the head dimension 256 case which needs 64 kilobytes against a 32 kilobyte limit.">
@@ -715,7 +715,7 @@ footer p{max-width:78ch}
 
       <text class="s-l" x="20" y="278">WHY THE NA CANNOT HELP HERE</text>
       <text class="s-m" x="20" y="296">Every cached key is read once and contributes two FLOPs. Intensity stays near 1–4 FLOP/byte no matter how the kernel is tiled.</text>
-      <text class="s-m" x="20" y="312">Attention here is a matrix-vector product, and a 32×32 matrix unit fed a single row wastes 31 of its 32 rows.</text>
+      <text class="s-m" x="20" y="312">Attention here is a matrix-vector product, and a 32×32 Neural Accelerator operation fed a single row wastes 31 of its 32 rows.</text>
     </svg>
     <figcaption><b>Split-K is the only axis available.</b> With one query token there is no output tile to parallelize over, so the sequence itself is chunked, each threadgroup produces a partial softmax, and the partials are rescaled and combined. This is flash-decode, and it is why campaign #2 scores against the bandwidth roofline rather than the NA ceiling.</figcaption>
   </figure>
@@ -812,7 +812,7 @@ footer p{max-width:78ch}
         <tr>
           <td class="n">5</td>
           <td><b>Locate the ANE crossover for our shapes</b></td>
-          <td>Bounded, and worth stating plainly: the engine's speed advantage stops at a 2 MB operand working set, and long-sequence attention and large square matmul both measure <b>faster on the GPU</b>. Those are our prefill shapes, so this is <b>not</b> a throughput lane at our context lengths. What does survive is <b>~13× energy efficiency</b>. The measurement worth doing is where the crossover actually falls for our sequence lengths, and whether energy is a target at all.</td>
+          <td>Bounded, and worth stating plainly: the ANE's speed advantage stops at a 2 MB operand working set, and long-sequence attention and large square matmul both measure <b>faster on the GPU</b>. Those are our prefill shapes, so this is <b>not</b> a throughput lane at our context lengths. What does survive is <b>~13× energy efficiency</b>. The measurement worth doing is where the crossover actually falls for our sequence lengths, and whether energy is a target at all.</td>
           <td>one measurement, blocked on tooling</td>
         </tr>
         
@@ -832,7 +832,7 @@ footer p{max-width:78ch}
 </section>
 
 <footer>
-  <p><b>Provenance.</b> Hierarchy latencies, capacities, the per-core pool and the TLB separation come from <code>census/hierarchy_probe.py</code> (3 rounds, 2026-09-01, <code>telemetry/hierarchy.csv</code>). Other measured figures come from <code>telemetry/census.csv</code> rounds 1–3 (2026-07-22, unattended, GPU probes reproducing to low single-digit percent), from <code>census/na_probe.py</code>, and from the dispatch measurements recorded in <code>next-steps.md</code>. The shader ALU ceiling is the corrected packed-<code>half2</code> figure from action 0b (2026-07-25); the earlier 4.24 TFLOPS scalar reading is withdrawn.</p>
+  <p><b>Provenance.</b> Hierarchy latencies, capacities, the per-core on-chip pool and the TLB separation come from <code>census/hierarchy_probe.py</code> (3 rounds, 2026-09-01, <code>telemetry/hierarchy.csv</code>). Other measured figures come from <code>telemetry/census.csv</code> rounds 1–3 (2026-07-22, unattended, GPU probes reproducing to low single-digit percent), from <code>census/na_probe.py</code>, and from the dispatch measurements recorded in <code>next-steps.md</code>. The shader ALU ceiling is the corrected packed-<code>half2</code> figure from action 0b (2026-07-25); the earlier 4.24 TFLOPS scalar reading is withdrawn.</p>
   <p><b>External sources.</b> Datapath shape, optimal operand tile and single-simdgroup issue, measured on another part of the same GPU generation: <a href="https://tzakharko.github.io/apple-neural-accelerators-benchmark/">Investigating the GPU Neural Accelerators on Apple A19/M5</a>. Tensor-op semantics: Metal 4 Metal Performance Primitives. Related work: <a href="https://machinelearning.apple.com/research/exploring-llms-mlx-m5">Apple, Exploring LLMs with MLX and the M5 Neural Accelerators</a>, <a href="https://arxiv.org/html/2607.19438">BaseRT</a>, and <a href="https://arxiv.org/html/2606.12765">Rigel</a> on M4 Max.</p>
   <p><b>Inference.</b> The per-partition datapath and the 1,024 FLOPS/cycle/core figure are third-party inferences drawn from a different part of the same GPU generation. They are not measured on M5, and a shared generation does not guarantee an identical architecture. Apple documents none of the microarchitecture. What this repo measures directly is the aggregate: 15.4 TFLOPS fp16 against a 6.1 TFLOPS shader ALU ceiling.</p>
 </footer>
@@ -882,7 +882,7 @@ const T=(x,y,s,c,an)=>{const e=S("text",{x,y,class:c||"s-m"});if(an)e.setAttribu
         <tr><td>attainable</td><td class="n" style="font-weight:700${fits?'':';opacity:.4'}">${att.toFixed(1)} TF</td>
             <td${fits?'':' style="opacity:.55"'}>${pct.toFixed(0)}% of the 15.4 TFLOPS NA peak${fits?'':' &#8212; <b style="color:var(--wall);opacity:1">unreachable: this tile does not fit</b>'}</td></tr>
       </tbody></table></div>
-      <div style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 4px">occupancy against the measured ~128 KiB per-core pool: <b style="color:${fits?(Math.floor(131072/staged)>1?'var(--mem)':'var(--warn)'):'var(--wall)'}">${fits?Math.floor(131072/staged)+" resident threadgroup"+(Math.floor(131072/staged)>1?"s":"")+" per core":"0 — does not fit"}</b>${fits&&Math.floor(131072/staged)===1?" — nothing to hide memory latency behind":""}</div>
+      <div style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 4px">occupancy against the measured ~128 KiB per-core on-chip pool: <b style="color:${fits?(Math.floor(131072/staged)>1?'var(--mem)':'var(--warn)'):'var(--wall)'}">${fits?Math.floor(131072/staged)+" resident threadgroup"+(Math.floor(131072/staged)>1?"s":"")+" per core":"0 — does not fit"}</b>${fits&&Math.floor(131072/staged)===1?" — nothing to hide memory latency behind":""}</div>
       <div style="height:26px;background:var(--surface-2);border:1px solid var(--rule);border-radius:2px;overflow:hidden;margin-top:4px">
         <div style="height:100%;width:${Math.min(100,pct).toFixed(1)}%;background:${!fits?'var(--wall)':(ai>=RIDGE?'var(--na)':'var(--mem)')};opacity:${fits?1:.35}"></div>
       </div>`;
