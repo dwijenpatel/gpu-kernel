@@ -318,7 +318,7 @@ footer p{max-width:78ch}
       <text class="s-m" x="20" y="348">Verified reachable from mx.fast.metal_kernel, bit-exact against mx.matmul — no framework rebuild needed.</text>
       <text class="s-m" x="20" y="366">Accepted operand types: fp16, bf16, int8, packed int4. fp8 does not exist anywhere in the 17F109 toolchain.</text>
     </svg>
-    <figcaption><b>The streaming-read curve does not bracket the SLC size, and the direction gives it away.</b> Read bandwidth <i>rises</i> with working set (91 &#8594; 116 &#8594; 120 &#8594; 118 GB/s from 64 MB to 3 GB). Cache residency would make the <i>small</i> sets faster, not slower, so that curve reflects fixed per-dispatch overhead amortising and says nothing about the SLC.<br><br>The gather column carries the residency signal: 17.3 &#8594; 8.7 &#8594; 7.3 &#8594; 7.0 GB/s over the same sizes, steepest between 64 MB and 256 MB. A dedicated sweep (<code>telemetry/audit.csv</code>, 2026-07-23) localised it: gather holds <b>29.5 GB/s while resident below 6 MB</b>, falls across 8–16 MB, and plateaus at 17–18 GB/s in DRAM. What that sweep cannot say is whether the 6–16 MB window is a capacity limit or a TLB-reach limit. Section 02b carries the full hierarchy and the experiment that would separate them.</figcaption>
+    <figcaption><b>The streaming-read curve does not bracket the SLC size, and the direction gives it away.</b> Read bandwidth <i>rises</i> with working set (91 &#8594; 116 &#8594; 120 &#8594; 118 GB/s from 64 MB to 3 GB). Cache residency would make the <i>small</i> sets faster, not slower, so that curve reflects fixed per-dispatch overhead amortising and says nothing about the SLC.<br><br>The gather column carries the residency signal: 17.3 &#8594; 8.7 &#8594; 7.3 &#8594; 7.0 GB/s over the same sizes, steepest between 64 MB and 256 MB. A dedicated sweep (<code>telemetry/audit.csv</code>, 2026-07-23) localised it: gather holds <b>29.5 GB/s while resident below 6 MB</b>, falls across 8–16 MB, and plateaus at 17–18 GB/s in DRAM. The hierarchy census (section 02b) has since separated the two: the cliff is cache capacity, at 4&#8211;8 MiB effective, and address translation adds measurable cost only from ~64 MiB.</figcaption>
   </figure>
 
   <h3>Where the engine leads, and where that stops</h3>
@@ -347,58 +347,50 @@ footer p{max-width:78ch}
   <p class="lede">Every number on this page is ultimately a statement about one of six storage levels. Two are measured here, three are known only from third-party M1-generation work, and one has no public figure at all. The gaps are stated rather than omitted, because each is reachable with an experiment.</p>
 
   <figure class="scroll">
-    <svg viewBox="0 0 1080 352" role="img" aria-label="The M5 memory hierarchy from lane registers to unified DRAM, with the count of each structure on a ten-core base M5, its capacity, its bandwidth where measured, and the provenance of each figure.">
+    <svg viewBox="0 0 1080 352" role="img" aria-label="The M5 memory hierarchy from lane registers to unified DRAM, with the count of each structure, its measured capacity, its measured latency and bandwidth, and the provenance of each figure.">
     <text class="s-l" x="12" y="16">CLOSEST TO THE ARITHMETIC</text>
-    <text class="s-l" x="220" y="40">HOW MANY EXIST</text><text class="s-l" x="430" y="40">CAPACITY</text><text class="s-l" x="620" y="40">BANDWIDTH</text><text class="s-l" x="975" y="40">SOURCE</text>
-    <rect x="12" y="48" width="1056" height="36" rx="2" fill="none" stroke="var(--ink-faint)" stroke-width="1.2" stroke-dasharray="2 3" opacity="0.6"/>
+    <text class="s-l" x="220" y="40">HOW MANY EXIST</text><text class="s-l" x="430" y="40">CAPACITY</text><text class="s-l" x="620" y="40">LATENCY / BANDWIDTH</text><text class="s-l" x="975" y="40">SOURCE</text>
+    <rect x="12" y="48" width="1056" height="36" rx="2" fill="var(--surface-2)" stroke="var(--ink-soft)" stroke-width="1.2" stroke-dasharray="5 3" opacity="0.75"/>
     <text class="s-t" x="24" y="71">lane registers</text>
     <text class="s-m" x="220" y="71">10 files &#183; 1 per core</text>
-    <text class="s-m" x="430" y="71">~208 KiB each <tspan class='s-l'>M1/M2 gen</tspan></text>
-    <text class="s-m" x="620" y="71">unknown</text>
-    <line x1="760" y1="66" x2="960" y2="66" stroke="var(--wall)" stroke-width="1.1" stroke-dasharray="4 4"/>
-    <text class="s-w" x="764" y="63">no number</text>
-    <text class="s-l" x="975" y="71" fill="var(--ink-faint)">INFERRED</text>
-    <rect x="12" y="94" width="1056" height="36" rx="2" fill="var(--surface-2)" stroke="var(--ink-soft)" stroke-width="1.2" stroke-dasharray="5 3" opacity="0.6"/>
+    <text class="s-m" x="430" y="71">96 live floats/thread clean</text>
+    <text class="s-n" x="620" y="71">unknown</text>
+    <text class="s-l" x="975" y="71" fill="var(--ink-soft)">MEASURED KNEE</text>
+    <rect x="12" y="94" width="1056" height="36" rx="2" fill="var(--surface-3)" stroke="var(--ink)" stroke-width="1.2" opacity="1"/>
     <text class="s-t" x="24" y="117">threadgroup memory</text>
     <text class="s-m" x="220" y="117">10 pools &#183; 1 per core</text>
-    <text class="s-m" x="430" y="117">32 KiB per threadgroup</text>
-    <text class="s-m" x="620" y="117">unmeasured</text>
-    <line x1="760" y1="112" x2="960" y2="112" stroke="var(--wall)" stroke-width="1.1" stroke-dasharray="4 4"/>
-    <text class="s-w" x="764" y="109">no number</text>
-    <text class="s-l" x="975" y="117" fill="var(--ink-soft)">MIXED</text>
-    <rect x="12" y="140" width="1056" height="36" rx="2" fill="var(--surface-2)" stroke="var(--ink-soft)" stroke-width="1.2" stroke-dasharray="5 3" opacity="0.6"/>
+    <text class="s-m" x="430" y="117">32 KiB/tg &#183; pool &#8776;128 KiB</text>
+    <text class="s-n" x="620" y="117">29.9 ns &#183; &#8805;617 GB/s agg</text>
+    <text class="s-l" x="975" y="117" fill="var(--ink)">MEASURED</text>
+    <rect x="12" y="140" width="1056" height="36" rx="2" fill="var(--surface-3)" stroke="var(--ink)" stroke-width="1.2" opacity="1"/>
     <text class="s-t" x="24" y="163">L1 cache</text>
     <text class="s-m" x="220" y="163">10 &#183; 1 per core</text>
-    <text class="s-m" x="430" y="163">8 KiB each <tspan class='s-l'>M1 gen</tspan></text>
-    <text class="s-m" x="620" y="163">unmeasured</text>
-    <line x1="760" y1="158" x2="960" y2="158" stroke="var(--wall)" stroke-width="1.1" stroke-dasharray="4 4"/>
-    <text class="s-w" x="764" y="155">no number</text>
-    <text class="s-l" x="975" y="163" fill="var(--ink-soft)">PUBLISHED</text>
-    <rect x="12" y="186" width="1056" height="36" rx="2" fill="var(--surface-2)" stroke="var(--ink-soft)" stroke-width="1.2" stroke-dasharray="5 3" opacity="0.6"/>
+    <text class="s-m" x="430" y="163">128&#8211;256 KiB</text>
+    <text class="s-n" x="620" y="163">~30 ns/hop</text>
+    <text class="s-l" x="975" y="163" fill="var(--ink)">MEASURED</text>
+    <rect x="12" y="186" width="1056" height="36" rx="2" fill="var(--surface-3)" stroke="var(--ink)" stroke-width="1.2" opacity="1"/>
     <text class="s-t" x="24" y="209">L2 cache</text>
-    <text class="s-m" x="220" y="209">1 &#183; shared by all 10 cores</text>
-    <text class="s-m" x="430" y="209">~1 MiB, part-specific</text>
-    <text class="s-m" x="620" y="209">unmeasured</text>
-    <line x1="760" y1="204" x2="960" y2="204" stroke="var(--wall)" stroke-width="1.1" stroke-dasharray="4 4"/>
-    <text class="s-w" x="764" y="201">no number</text>
-    <text class="s-l" x="975" y="209" fill="var(--ink-soft)">PUBLISHED</text>
+    <text class="s-m" x="220" y="209">1 &#183; shared <tspan class='s-l'>3rd-party</tspan></text>
+    <text class="s-m" x="430" y="209">0.5&#8211;1 MiB seen from 1 core</text>
+    <text class="s-n" x="620" y="209">~54 ns/hop</text>
+    <text class="s-l" x="975" y="209" fill="var(--ink)">MEASURED</text>
     <rect x="12" y="232" width="1056" height="36" rx="2" fill="var(--surface-3)" stroke="var(--ink)" stroke-width="1.2" opacity="1"/>
     <text class="s-t" x="24" y="255">system level cache</text>
     <text class="s-m" x="220" y="255">1</text>
-    <text class="s-m" x="430" y="255">6&#8211;16 MiB effective</text>
-    <text class="s-n" x="620" y="255">29.5 GB/s gather</text>
+    <text class="s-m" x="430" y="255">4&#8211;8 MiB effective</text>
+    <text class="s-n" x="620" y="255">~80 ns &#183; 29.5 GB/s gather</text>
     <rect x="760" y="245" width="128" height="10" rx="1" fill="var(--mem)"/>
     <text class="s-l" x="975" y="255" fill="var(--ink)">MEASURED</text>
     <rect x="12" y="278" width="1056" height="36" rx="2" fill="var(--surface-3)" stroke="var(--ink)" stroke-width="1.2" opacity="1"/>
     <text class="s-t" x="24" y="301">DRAM</text>
     <text class="s-m" x="220" y="301">1</text>
     <text class="s-m" x="430" y="301">24 GiB</text>
-    <text class="s-n" x="620" y="301">120.4 GB/s read</text>
+    <text class="s-n" x="620" y="301">120.4 GB/s &#183; ~200 ns</text>
     <rect x="760" y="291" width="181" height="10" rx="1" fill="var(--mem)"/>
     <text class="s-l" x="975" y="301" fill="var(--ink)">MEASURED</text>
     <text class="s-l" x="12" y="344">FURTHEST &#183; SHARED WITH EVERY OTHER BLOCK ON THE CHIP</text>
     </svg>
-    <figcaption><b>Threadgroups per core is not a fixed property of the machine — it is set by what each threadgroup allocates.</b> The pool published for the M1/M2 generation is ~60 KiB per core against the 32 KiB per-threadgroup cap, giving: 32 KiB → 1 resident threadgroup per core, 16 KiB → 3, 8 KiB → 7, 4 KiB → 15 (registers and thread slots permitting). A kernel that spends the full budget on one big tile runs one threadgroup per core, with nothing to hide its memory latency behind. The M5 pool size is unconfirmed; the allocation-sweep experiment below would measure it.<br><br><b>The other asymmetry:</b> ten private L1 caches feed one shared L2, so reuse between neighbouring threadgroups contends at a single structure whose M5 size is unknown, while per-core reuse does not.<br><br><b>The two measured rows are the two that bound this project's kernels.</b> DRAM sets the decode ceiling; the 6–16 MiB system-level-cache window sets how much a gather can recover.</figcaption>
+    <figcaption><b>Every row now carries a number from a three-round census on this machine</b> (<code>census/hierarchy_probe.py</code>, telemetry/hierarchy.csv, 2026-09-01; rounds agree to low single-digit percent except where noted in the log). The pointer-chase ladder: ~30 ns out to 128 KiB, ~54 ns at 256&#8211;512 KiB, ~80 ns at 1&#8211;4 MiB, ~200 ns in DRAM, plus a measured +47 ns/hop of address-translation cost by 128 MiB.<br><br><b>Threadgroups per core is set by allocation against a measured ~128 KiB pool</b>, not the ~60 KiB of the M1/M2 generation: fixed work is flat up to 8 KiB per threadgroup (16 resident) and steps down in close agreement with floor(128 KiB / allocation) &#8212; 32 KiB &#8594; ~4 resident per core. Three independent probes converge on the same figure: the chase knee at 128&#8594;256 KiB, the occupancy staircase, and per-threadgroup streams that run flat at one 128 KiB footprint per core and halve at two.<br><br><b>Threadgroup memory and L1 measure the same 29.9 ns.</b> Together with the shared ~128 KiB capacity, this is consistent with the unified dynamic on-chip pool Apple introduced in the M3 generation, where registers, threadgroup memory and L1 draw from one physical store.</figcaption>
   </figure>
 
   <h3>What each level does in this document</h3>
@@ -408,29 +400,29 @@ footer p{max-width:78ch}
       <tbody>
         <tr><td class="na">lane registers <span class="dim">&#215;10 files</span></td><td>section 04, the cooperative tensor</td><td>the accumulator never leaves them across the K loop, which is why accumulation costs no memory traffic</td></tr>
         <tr><td class="mm">threadgroup memory <span class="dim">&#215;10 pools</span></td><td>section 04 tile calculator; section 06 hd=256 wall</td><td><b>32 KB</b> caps the staged tile, which caps arithmetic intensity, which caps attainable TFLOPS</td></tr>
-        <tr><td>L1 <span class="dim">&#215;10</span> / L2 <span class="dim">&#215;1 shared</span></td><td>not modelled anywhere on this page</td><td>unknown, and the shared L2 is the real gap: every threadgroup on all 10 cores contends for one structure of unknown size</td></tr>
+        <tr><td>L1 <span class="dim">&#215;10</span> / L2 <span class="dim">&#215;1 shared</span></td><td>the ~30 ns and ~54 ns rungs of the measured ladder</td><td>L1 holds 128&#8211;256 KiB per core; the next level holds 0.5&#8211;1 MiB as seen from one core. Per-threadgroup streams contend only mildly there (26 &#8594; 8 GB/s per threadgroup as footprints grow past the core pool)</td></tr>
         <tr><td class="mm">system level cache <span class="dim">&#215;1</span></td><td>section 07, the MoE gather lane</td><td>a gather inside 6 MB runs at 29.5 GB/s instead of 7.0 — the 4× an expert-cache policy is chasing</td></tr>
         <tr><td class="mm">DRAM <span class="dim">&#215;1</span></td><td>sections 01, 05, 07</td><td>120.4 GB/s is the decode ceiling and half of the ridge point</td></tr>
       </tbody>
     </table>
   </div>
 
-  <h3>The experiments that would close the gaps</h3>
-  <p>None of these needs new hardware access. Each is a sweep this harness can already run.</p>
+  <h3>The experiments, run (2026-09-01)</h3>
+  <p>Seven probes, three rounds each, spaced, burn-in discarded, under the machine-wide GPU lock: <code>census/hierarchy_probe.py</code>, results in <code>telemetry/hierarchy.csv</code>.</p>
   <div class="tbl">
     <table>
-      <thead><tr><th>Unknown</th><th>Experiment</th><th>What it would settle</th></tr></thead>
+      <thead><tr><th>Question</th><th>Probe</th><th>Answer</th></tr></thead>
       <tbody>
-        <tr><td>register file size per core</td><td>occupancy-cliff sweep: grow per-thread register pressure until resident simdgroups drop, and read the knee</td><td>how many heads or accumulator tiles fit before spilling — the diagnosis already suspected in the split-K decode seed</td></tr>
-        <tr><td>threadgroup memory bandwidth and latency</td><td>same kernel, same access pattern, staged in threadgroup memory versus read from device</td><td>whether staging actually pays at small tiles, or whether the copy costs more than the reuse saves</td></tr>
-        <tr><td>L1 and L2 size</td><td>pointer-chase latency sweep across working-set size; the staircase gives each level as a distinct step</td><td>separates the three cache levels, which a bandwidth sweep alone cannot do</td></tr>
-        <tr><td>physical threadgroup memory per core</td><td>raise per-threadgroup allocation from 4 KiB to the 32 KiB ceiling and watch where resident threadgroups per core drop</td><td>how much latency hiding survives a large tile — the occupancy half of the tile-size decision in section 04</td></tr>
-        <tr><td>shared-L2 contention</td><td>same kernel at 1, 2, 5 and 10 concurrent threadgroups, holding per-threadgroup work fixed</td><td>whether cross-threadgroup reuse actually pays on 10 cores or saturates one shared structure</td></tr>
-        <tr><td>SLC size versus TLB reach</td><td>rerun <code>census/slc_sweep.py</code> with page-size and stride varied independently</td><td>whether the 6–16 MB gather window is a capacity limit or an address-translation limit — different fixes</td></tr>
-        <tr><td>latency at every level</td><td>dependent-chain probe, the same structure as the existing ALU dependent-chain measurement</td><td>the numbers needed to reason about occupancy rather than guess at it</td></tr>
+        <tr><td>latency at every level</td><td>single-thread pointer chase, 2 KiB &#8594; 128 MiB</td><td class="na">~30 / ~54 / ~80 / ~200 ns ladder with knees at 128&#8211;256 KiB, 0.5&#8211;1 MiB, 4&#8211;8 MiB</td></tr>
+        <tr><td>threadgroup memory vs device</td><td>identical chase staged in threadgroup memory</td><td class="na">29.85 ns &#8212; equal to L1; strided reads 617 vs 567 GB/s aggregate, a 9% edge</td></tr>
+        <tr><td>physical pool per core</td><td>fixed work vs allocation, 1&#8594;32 KiB</td><td class="na">&#8776;128 KiB; flat to 8 KiB, then steps matching floor(128/alloc)</td></tr>
+        <tr><td>register pressure</td><td>independent FMA streams, 4&#8594;160 live floats/thread</td><td class="na">clean to 96 floats/thread; 1.35&#215; cost at 128, 2.7&#215; at 160 &#8212; a knee, not a file size</td></tr>
+        <tr><td>shared-level contention</td><td>private streams &#215; 1&#8594;20 threadgroups</td><td class="na">flat at one 128 KiB footprint per core; halves at two; 512 KiB footprints degrade 11.4 &#8594; 7.8 GB/s per threadgroup by 10</td></tr>
+        <tr><td>SLC capacity vs TLB reach</td><td>full-random vs page-local chase at equal footprint</td><td class="na">the 4&#8594;8 MiB cliff is <b>capacity</b>: both curves climb it. Translation adds +11 ns at 64 MiB, +47 ns at 128 MiB</td></tr>
       </tbody>
     </table>
   </div>
+  <p class="dim" style="font-size:13.5px">Still open after the night: whether the 0.5&#8211;1 MiB level is per-core or shared (a one-core chase cannot tell), the register file's absolute size (the knee is a bound; the compiler may spill before the file fills), and peak threadgroup-memory bandwidth (the 617 GB/s is loop-limited, a floor).</p>
   <div class="src"><b>measured on this machine</b> <code>MTLDevice.maxThreadgroupMemoryLength</code> = 32,768 B &#183; <code>architecture</code> = <code>applegpu_g17g</code> &#183; <code>supportsFamily(Apple10)</code> = true &#183; 24 GiB unified, 18,186 MiB recommended working set<br><b>third-party</b> L1 8 KB per core, L2 ~1 MB shared across all cores, ~512 KB registers plus L1 per core, SLC ~24 MB on M1 Pro — philipturner/metal-benchmarks and Chips and Cheese, <b>M1 generation</b>, not re-measured on M5 &#183; <b>measured here</b> SLC gather window from telemetry/audit.csv 2026-07-23</div>
 </section>
 
@@ -802,7 +794,7 @@ footer p{max-width:78ch}
       <thead><tr><th>Open item</th><th>Status</th><th>Why it matters</th></tr></thead>
       <tbody>
         <tr><td>packed int4 sustained rate</td><td class="ww">not characterised</td><td>first-class operand type in the API; no measured throughput yet</td></tr>
-        <tr><td>SLC size and topology</td><td class="ww">not mapped</td><td>bracketed between 64 MB and 1 GB working sets only</td></tr>
+        <tr><td>SLC effective size</td><td class="na">measured</td><td>4&#8211;8 MiB at ~80 ns from the chase ladder; capacity, not TLB, per the page-local control</td></tr>
         <tr><td>NA behaviour on packed int4 operands</td><td>partially probed</td><td>first-class in the API; sustained rate not fully characterised</td></tr>
         <tr><td>GPU clock under sustained NA load</td><td class="ww">not measured</td><td>needed to convert the 15.4 TFLOPS aggregate into a per-cycle figure for this part</td></tr>
         <tr><td>fp8</td><td>ruled out</td><td>absent from the 17F109 toolchain at the API level</td></tr>
@@ -855,8 +847,8 @@ footer p{max-width:78ch}
         
         <tr>
           <td class="n">6</td>
-          <td><b>Separate cache residency from TLB reach</b></td>
-          <td>The gather curve falls 17.3 → 7.0 GB/s from 64 MB to 3 GB, steepest between 64 MB and 256 MB, but the probe cannot say which effect is responsible. Knowing that boundary is what would let lane 1 size its contiguous blocks deliberately rather than by trial.</td>
+          <td><b>Separate cache residency from TLB reach &#8212; DONE</b></td>
+          <td>the gather window is capacity; translation costs appear only from ~64 MiB, so lane 1 should size contiguous blocks against the 4&#8211;8 MiB SLC window</td>
           <td>one designed sweep</td>
         </tr>
       </tbody>
@@ -869,7 +861,7 @@ footer p{max-width:78ch}
 </section>
 
 <footer>
-  <p><b>Provenance.</b> Figures marked measured come from <code>telemetry/census.csv</code> rounds 1–3 (2026-07-22, unattended, GPU probes reproducing to low single-digit percent), from <code>census/na_probe.py</code>, and from the dispatch measurements recorded in <code>next-steps.md</code>. The shader ALU ceiling is the corrected packed-<code>half2</code> figure from action 0b (2026-07-25); the earlier 4.24 TFLOPS scalar reading is withdrawn.</p>
+  <p><b>Provenance.</b> Hierarchy latencies, capacities, the per-core pool and the TLB separation come from <code>census/hierarchy_probe.py</code> (3 rounds, 2026-09-01, <code>telemetry/hierarchy.csv</code>). Other measured figures come from <code>telemetry/census.csv</code> rounds 1–3 (2026-07-22, unattended, GPU probes reproducing to low single-digit percent), from <code>census/na_probe.py</code>, and from the dispatch measurements recorded in <code>next-steps.md</code>. The shader ALU ceiling is the corrected packed-<code>half2</code> figure from action 0b (2026-07-25); the earlier 4.24 TFLOPS scalar reading is withdrawn.</p>
   <p><b>External sources.</b> Datapath shape, optimal operand tile and single-simdgroup issue, measured on another part of the same GPU generation: <a href="https://tzakharko.github.io/apple-neural-accelerators-benchmark/">Investigating the GPU Neural Accelerators on Apple A19/M5</a>. Tensor-op semantics: Metal 4 Metal Performance Primitives. Related work: <a href="https://machinelearning.apple.com/research/exploring-llms-mlx-m5">Apple, Exploring LLMs with MLX and the M5 Neural Accelerators</a>, <a href="https://arxiv.org/html/2607.19438">BaseRT</a>, and <a href="https://arxiv.org/html/2606.12765">Rigel</a> on M4 Max.</p>
   <p><b>Inference.</b> The per-partition datapath and the 1,024 FLOPS/cycle/core figure are third-party inferences drawn from a different part of the same GPU generation. They are not measured on M5, and a shared generation does not guarantee an identical architecture. Apple documents none of the microarchitecture. What this repo measures directly is the aggregate: 15.4 TFLOPS fp16 against a 6.1 TFLOPS shader ALU ceiling.</p>
 </footer>
@@ -919,7 +911,7 @@ const T=(x,y,s,c,an)=>{const e=S("text",{x,y,class:c||"s-m"});if(an)e.setAttribu
         <tr><td>attainable</td><td class="n" style="font-weight:700${fits?'':';opacity:.4'}">${att.toFixed(1)} TF</td>
             <td${fits?'':' style="opacity:.55"'}>${pct.toFixed(0)}% of the 15.4 TFLOPS NA peak${fits?'':' &#8212; <b style="color:var(--wall);opacity:1">unreachable: this tile does not fit</b>'}</td></tr>
       </tbody></table></div>
-      <div style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 4px">occupancy, if the per-core pool is ~60 KiB as on M1/M2: <b style="color:${fits?(Math.floor(61440/staged)>1?'var(--mem)':'var(--warn)'):'var(--wall)'}">${fits?Math.floor(61440/staged)+" resident threadgroup"+(Math.floor(61440/staged)>1?"s":"")+" per core":"0 — does not fit"}</b>${fits&&Math.floor(61440/staged)===1?" — nothing to hide memory latency behind":""}</div>
+      <div style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 4px">occupancy against the measured ~128 KiB per-core pool: <b style="color:${fits?(Math.floor(131072/staged)>1?'var(--mem)':'var(--warn)'):'var(--wall)'}">${fits?Math.floor(131072/staged)+" resident threadgroup"+(Math.floor(131072/staged)>1?"s":"")+" per core":"0 — does not fit"}</b>${fits&&Math.floor(131072/staged)===1?" — nothing to hide memory latency behind":""}</div>
       <div style="height:26px;background:var(--surface-2);border:1px solid var(--rule);border-radius:2px;overflow:hidden;margin-top:4px">
         <div style="height:100%;width:${Math.min(100,pct).toFixed(1)}%;background:${!fits?'var(--wall)':(ai>=RIDGE?'var(--na)':'var(--mem)')};opacity:${fits?1:.35}"></div>
       </div>`;
