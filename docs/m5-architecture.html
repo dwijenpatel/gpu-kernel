@@ -248,10 +248,48 @@ footer p{max-width:78ch}
   <p class="lede">Only the GPU cores are programmable from MLX. The Apple Neural Engine is excluded from this page for two independent reasons, and the second one survives even if the first is ever fixed.</p>
 
   <div class="call w">
-    <p><b>Reason one — it is unreachable.</b> MLX compiles to Metal shaders. The ANE has no Metal interface and no MLX backend; it executes Core ML graphs only. There is no kernel-level path to it, so a project whose unit of work is a hand-written or searched Metal kernel cannot target it at all.</p>
-    <p><b>Reason two — it would not help decode anyway.</b> The ANE is an arithmetic accelerator, and it shares the same unified memory at the same 120.4 GB/s. Decode is limited by bytes, not FLOPs, at an arithmetic intensity of 1 to 4 against a ridge of 128. Adding arithmetic throughput to a problem starved of bandwidth changes nothing. Section 01 makes this argument in full.</p>
-    <p>For <i>prefill</i>, which is compute-bound, more matrix throughput would in principle help. That is what makes reason one binding rather than academic: the silicon might be useful, and it is simply not addressable.</p>
+    <p><b>Correction, 2026-08-31.</b> An earlier version of this page said the ANE is "reachable only through Core ML" and that "there is no kernel-level path to it". <b>That was wrong</b>, and it was wrong because I repeated a local glossary entry without checking it. A direct route below Core ML is documented in detail and has been exercised by several independent projects.</p>
   </div>
+
+  <h3>What direct access actually exists</h3>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Project</th><th>Route</th><th>Requirements</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://github.com/geohot/tinygrad">tinygrad</a> <span class="dim">2020–21</span></td><td>Recovered the HWX program format and the <code>AppleH11ANEInterface</code> IOKit path; dispatched single operators from macOS.</td><td class="ww">Apple entitlement signed into the interpreter, plus relaxed SIP</td></tr>
+        <tr><td><a href="https://github.com/eiln/ane">eiln/ane</a></td><td>Reverse-engineered <b>Linux</b> kernel driver plus <code>anecc</code> compiler tooling. Part of the Asahi effort.</td><td>Linux only; no XNU port</td></tr>
+        <tr><td><a href="https://arxiv.org/abs/2606.17090">ANEForge</a></td><td>Python framework for direct computation, bypassing Core ML.</td><td>Private APIs</td></tr>
+        <tr><td>maderix / M4 series</td><td><code>_ANEClient</code> / <code>_ANECompiler</code> private APIs and the MIL format, to run custom graphs.</td><td>Private APIs</td></tr>
+        <tr><td><a href="https://github.com/hollance/neural-engine">hollance/neural-engine</a></td><td>Long-maintained catalogue of what the engine will and will not run.</td><td>Documentation</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>The most thorough account is <a href="https://arxiv.org/abs/2606.22283">Bryngelson's 302-page study</a> (June 2026), which measures the M1 and the M5 directly. Its chapter 6 is titled "Dispatching without Core ML", and it states that the unentitled path is <b>performance-complete</b>: no entitlement is required. What the direct route is instead is <i>private, unsupported, and version-fragile across OS updates</i>.</p>
+
+  <h3>So why is it still out of scope here?</h3>
+  <p>Four reasons, all of them measured rather than assumed, and none of them the reason I originally gave.</p>
+
+  <div class="tbl">
+    <table>
+      <tbody>
+        <tr><td class="ww"><b>1 · no MLX path</b></td><td>Verified locally: MLX contains <b>zero</b> references to the ANE, Core ML or <code>_ANEClient</code>, and its backends are <code>cpu</code>, <code>cuda</code>, <code>gpu</code>, <code>metal</code>. Reaching the engine means leaving this project's entire toolchain, not writing a different kernel.</td></tr>
+        <tr><td class="ww"><b>2 · no bf16, at all</b></td><td>The program I/O dtype enumeration has eleven codes covering fp16, fp32 and the integer widths. <b>bf16 is not among them</b>, and declaring a bf16 input or output fails to compile. The datapath is fp16 end to end.</td></tr>
+        <tr><td class="ww"><b>3 · decode is dispatch-bound on it</b></td><td>On the direct path each operation is a separate dispatch. A token through a transformer stack issues <b>40 to 50 dispatches</b>, each paying a per-eval floor of about <b>0.23 ms</b> measured on M1. That alone is roughly 10 ms per token before any arithmetic.</td></tr>
+        <tr><td class="ww"><b>4 · three projections lose precision</b></td><td>Under cancellation in fp16, the <b>value</b>, <b>output</b> and <b>down</b> projections fail and need a wider anchor off-engine. Query, key, gate, up and the output embedding survive. Any decoder on the engine is necessarily a hybrid.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="call b">
+    <p><b>The reason I originally gave was the weakest one, and it was also wrong in an interesting direction.</b> I said the ANE "shares the same unified memory at the same 120.4 GB/s". It shares the DRAM, but its own standalone-activation bandwidth is measured at <b>24.1 GB/s</b> — far <i>below</i> the GPU, not equal to it. The engine is worse for bandwidth-bound work than I claimed, not equivalent.</p>
+    <p>The conclusion survives, with better evidence: Bryngelson's chapter 14 opens "Autoregressive decode is bandwidth-bound and dispatch-bound, the two regimes the engine loses, <b>so it belongs on the GPU at every batch size</b>." At a batch of 16 the GPU measures about <b>2.7× faster</b> and <b>4.6× more energy efficient</b> on decode.</p>
+  </div>
+
+  <h3>Where the engine would win, if it were reachable</h3>
+  <p>This is the part worth taking seriously rather than dismissing. The same study measures the engine <b>ahead</b> of the GPU on compute-bound work: about 3.8× faster and 9× more efficient on a 256-channel 3×3 convolution, and on M5 about <b>13× the energy efficiency</b> (2,289 GFLOP/s per watt against 175 on the GPU). Its explicit recommendation is to send <b>prefill, encoder and vision front ends to the engine</b> and autoregressive decode to the GPU.</p>
+  <p>Prefill is exactly the compute-bound half of this project. The blockers are the four above, not a performance argument. That makes the ANE a genuine open question for a prefill path rather than a closed one, and it is recorded as such in section 09.</p>
+
 
   <figure class="scroll">
     <svg viewBox="0 0 940 380" role="img" aria-label="Base M5 layout scoped to the GPU: 24 GB unified memory feeds a system level cache and then ten GPU cores, each carrying a Neural Accelerator. The Apple Neural Engine is drawn outside the reachable path.">
@@ -419,6 +457,22 @@ footer p{max-width:78ch}
     <div class="wt">roofline · base M5 · log-log</div>
     <div id="roof"></div>
   </div>
+
+  <h3>The same ridge, measured independently on a larger M5</h3>
+  <p>Bryngelson measures all three processors on an M5 part. The absolute roofs are about twice this repo's base-M5 figures, consistent with a larger M5 configuration, but <b>the GPU ridge agrees to within 5%</b> — which is the number this whole page turns on.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Device</th><th class="n">Compute roof</th><th class="n">Bandwidth roof</th><th class="n">Ridge</th></tr></thead>
+      <tbody>
+        <tr><td>ANE <span class="dim">measured, their part</span></td><td class="n">10.2 TFLOP/s matmul<br><span class="dim">18.8 conv</span></td><td class="n">24.1 GB/s <span class="dim">standalone</span></td><td class="n ww">424</td></tr>
+        <tr><td>GPU <span class="dim">measured, their part</span></td><td class="n">30.9 TFLOP/s</td><td class="n">229.7 GB/s</td><td class="n na">134</td></tr>
+        <tr><td>CPU <span class="dim">measured, their part</span></td><td class="n">1.9 TFLOP/s</td><td class="n">130.4 GB/s</td><td class="n">15</td></tr>
+        <tr class="hi"><td><b>GPU — this repo, base M5</b></td><td class="n">15.4 TFLOP/s</td><td class="n">120.4 GB/s</td><td class="n">128</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="dim" style="font-size:13.5px">Their GPU roofs are 2.00× and 1.91× ours. Both scaled together, so the ridge barely moved. That is the signature of a bigger part rather than a different measurement convention, and it means the compute-versus-bandwidth boundary is a property of the M5 design rather than of one machine.</p>
+  <p><b>Note the ANE ridge: 424 FLOP/byte, roughly three times the GPU's.</b> A layer must reach three times the arithmetic intensity to be compute-bound on the engine. Decode, at 1 to 4 FLOP/byte, is further from saturating the ANE than it is from saturating the GPU.</p>
 
   <div class="tbl">
     <table>
@@ -590,6 +644,7 @@ footer p{max-width:78ch}
         <tr><td>NA behaviour on packed int4 operands</td><td>partially probed</td><td>first-class in the API; sustained rate not fully characterised</td></tr>
         <tr><td>GPU clock under sustained NA load</td><td class="dim">derived, not measured</td><td>≈1.50 GHz is inferred from 15.4 TFLOPS ÷ 1,024 FLOPS/cycle</td></tr>
         <tr><td>fp8</td><td>ruled out</td><td>absent from the 17F109 toolchain at the API level</td></tr>
+        <tr><td><b>ANE as a prefill target</b></td><td class="na">open, not closed</td><td>measured 13× more energy efficient on M5 and faster on compute-bound work; blocked by no MLX path, no bf16, and an unsupported private API — not by performance</td></tr>
         <tr><td><code>project/m5-census.md</code> carries the retracted 3.6× ALU ratio</td><td class="ww">stale document</td><td>README publishes the corrected 2.5×; the census file was not updated</td></tr>
       </tbody>
     </table>
