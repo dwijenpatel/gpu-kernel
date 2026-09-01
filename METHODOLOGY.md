@@ -564,6 +564,7 @@ config that crashed will now refuse for a different reason.
 
 | date | change | what forced it |
 |---|---|---|
+| 2026-09-01 | a third-party hardware constant is generation-scoped: label the generation on it, and re-measure before it enters a design calculation; prefer 2-3 independent probes that must converge before naming a capacity | the M1/M2 ~60 KiB threadgroup pool was used to derive M5 tile occupancy ("32 KiB -> 1 resident"); the measured M5 pool is ~128 KiB (chase knee + occupancy staircase + stream collapse all agree), so the derived penalty was overstated 4x |
 | 2026-07-22 | dependent-chain timing replaces single-call | headroom inflated 20 to 65 points |
 | 2026-07-23 | static screen + dead-man switch | full system freeze from an unbounded kernel |
 | 2026-07-24 | sigma-gated promotion, spaced re-verification | winner's curse produced a champion worse than its seed |
