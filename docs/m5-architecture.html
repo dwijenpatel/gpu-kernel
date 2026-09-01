@@ -1,0 +1,620 @@
+<title>M5 Tensor Path</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Public+Sans:wght@400;500;600&display=swap">
+
+<style>
+:root{
+  --ground:#EFEFEC; --surface:#FFFFFF; --surface-2:#E5E5E0; --surface-3:#D8D8D2;
+  --ink:#16161A; --ink-soft:#5B5B63; --ink-faint:#8A8A93;
+  --rule:#CFCFC9; --rule-soft:#E1E1DC;
+  --na:#8A5A05; --na-wash:#8A5A0514; --na-mid:#8A5A0540;
+  --mem:#0B6B66; --mem-wash:#0B6B6614; --mem-mid:#0B6B6640;
+  --wall:#9B1C1C; --wall-wash:#9B1C1C12;
+  --shadow:0 1px 2px #16161A0F;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --ground:#101013; --surface:#191920; --surface-2:#22222A; --surface-3:#2C2C36;
+  --ink:#E6E6EA; --ink-soft:#9C9CA8; --ink-faint:#73737F;
+  --rule:#2F2F39; --rule-soft:#24242C;
+  --na:#E8B96A; --na-wash:#E8B96A1C; --na-mid:#E8B96A4D;
+  --mem:#5FD6C8; --mem-wash:#5FD6C81C; --mem-mid:#5FD6C84D;
+  --wall:#F08A8A; --wall-wash:#F08A8A16;
+  --shadow:0 1px 2px #00000047;
+}}
+:root[data-theme="dark"]{
+  --ground:#101013; --surface:#191920; --surface-2:#22222A; --surface-3:#2C2C36;
+  --ink:#E6E6EA; --ink-soft:#9C9CA8; --ink-faint:#73737F;
+  --rule:#2F2F39; --rule-soft:#24242C;
+  --na:#E8B96A; --na-wash:#E8B96A1C; --na-mid:#E8B96A4D;
+  --mem:#5FD6C8; --mem-wash:#5FD6C81C; --mem-mid:#5FD6C84D;
+  --wall:#F08A8A; --wall-wash:#F08A8A16;
+  --shadow:0 1px 2px #00000047;
+}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);
+  font-family:"Public Sans",-apple-system,sans-serif;font-size:16px;line-height:1.6;
+  -webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:0 26px 110px}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+p{max-width:74ch}
+:focus-visible{outline:2px solid var(--na);outline-offset:3px}
+
+header{padding:64px 0 30px;border-bottom:3px solid var(--ink);margin-bottom:14px}
+.kick{font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.2em;
+  text-transform:uppercase;color:var(--na);font-weight:700;margin:0 0 18px}
+h1{font-family:Chivo,sans-serif;font-weight:900;font-size:clamp(2.6rem,7vw,4.6rem);
+  line-height:.94;letter-spacing:-.03em;margin:0 0 18px}
+.dek{font-size:1.16rem;color:var(--ink-soft);max-width:62ch;margin:0 0 6px}
+.dek b{color:var(--ink);font-weight:600}
+
+/* provenance */
+.pvkey{display:flex;gap:20px;flex-wrap:wrap;padding:12px 0 0;
+  font-family:"JetBrains Mono",monospace;font-size:11.5px;color:var(--ink-soft);
+  border-bottom:1px solid var(--rule);padding-bottom:14px;margin-bottom:44px}
+.pvkey span{display:flex;align-items:center;gap:7px}
+.sw{width:22px;height:12px;border-radius:2px;display:inline-block}
+.sw.m{background:var(--surface-3);border:1.4px solid var(--ink)}
+.sw.p{background:transparent;border:1.4px dashed var(--ink-soft)}
+.sw.i{background:transparent;border:1.4px dotted var(--ink-faint)}
+.tag{font-family:"JetBrains Mono",monospace;font-size:9.5px;letter-spacing:.1em;
+  text-transform:uppercase;padding:1px 6px;border-radius:2px;vertical-align:2px;margin-left:7px}
+.tag.m{background:var(--ink);color:var(--ground)}
+.tag.p{border:1px solid var(--ink-soft);color:var(--ink-soft)}
+.tag.i{border:1px dotted var(--ink-faint);color:var(--ink-faint);font-style:italic}
+
+section{margin:0 0 78px}
+.sh{display:flex;align-items:baseline;gap:14px;border-top:2px solid var(--ink);padding-top:13px;margin-bottom:10px}
+.sn{font-family:"JetBrains Mono",monospace;font-size:12px;font-weight:700;color:var(--na);letter-spacing:.1em}
+h2{font-family:Chivo,sans-serif;font-weight:800;font-size:1.72rem;letter-spacing:-.02em;margin:0}
+.lede{color:var(--ink-soft);max-width:72ch;margin:0 0 24px;font-size:1.02rem}
+h3{font-family:Chivo,sans-serif;font-weight:700;font-size:1.08rem;margin:34px 0 8px;letter-spacing:-.01em}
+h4{font-family:"JetBrains Mono",monospace;font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--ink-faint);font-weight:600;margin:26px 0 8px}
+
+figure{margin:24px 0;background:var(--surface);border:1px solid var(--rule);border-radius:3px;
+  padding:22px;box-shadow:var(--shadow)}
+figcaption{margin-top:15px;padding-top:12px;border-top:1px solid var(--rule-soft);
+  font-size:13.6px;color:var(--ink-soft)}
+figcaption b{color:var(--ink);font-weight:600}
+svg{display:block;max-width:100%;height:auto}
+.scroll{overflow-x:auto}
+.scroll svg{min-width:700px}
+
+.s-t{font-family:"Public Sans",sans-serif;font-size:12.5px;font-weight:600;fill:var(--ink)}
+.s-m{font-family:"JetBrains Mono",monospace;font-size:10.5px;fill:var(--ink-soft)}
+.s-n{font-family:"JetBrains Mono",monospace;font-size:10.5px;fill:var(--na);font-weight:500}
+.s-b{font-family:"JetBrains Mono",monospace;font-size:10.5px;fill:var(--mem);font-weight:500}
+.s-l{font-family:"JetBrains Mono",monospace;font-size:9px;letter-spacing:.12em;fill:var(--ink-faint)}
+.s-w{font-family:"JetBrains Mono",monospace;font-size:10.5px;fill:var(--wall);font-weight:600}
+
+.tbl{overflow-x:auto;border:1px solid var(--rule);border-radius:3px;background:var(--surface);margin:22px 0}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:13.6px}
+th,td{text-align:left;padding:9px 14px;border-bottom:1px solid var(--rule-soft);vertical-align:top}
+th{font-family:"JetBrains Mono",monospace;font-size:9.5px;letter-spacing:.11em;text-transform:uppercase;
+  color:var(--ink-faint);font-weight:600;border-bottom:1px solid var(--rule)}
+tbody tr:last-child td{border-bottom:none}
+td.n,th.n{font-family:"JetBrains Mono",monospace;font-variant-numeric:tabular-nums;text-align:right}
+td code{font-size:12.4px}
+.na{color:var(--na);font-weight:600}
+.mm{color:var(--mem);font-weight:600}
+.ww{color:var(--wall);font-weight:600}
+.dim{color:var(--ink-faint)}
+
+.spec{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:1px;
+  background:var(--rule);border:1px solid var(--rule);border-radius:3px;overflow:hidden;margin:22px 0}
+.spec div{background:var(--surface);padding:12px 14px}
+.spec dt{font-family:"JetBrains Mono",monospace;font-size:9.5px;letter-spacing:.11em;
+  text-transform:uppercase;color:var(--ink-faint);margin-bottom:4px}
+.spec dd{margin:0;font-family:"JetBrains Mono",monospace;font-size:1.2rem;font-weight:700;
+  font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.spec dd small{display:block;font-size:.58em;font-weight:400;color:var(--ink-soft);margin-top:3px;letter-spacing:0}
+
+.call{border-left:4px solid var(--na);background:var(--na-wash);padding:18px 22px;
+  border-radius:0 3px 3px 0;margin:24px 0}
+.call.w{border-left-color:var(--wall);background:var(--wall-wash)}
+.call.b{border-left-color:var(--mem);background:var(--mem-wash)}
+.call p{margin:0;max-width:70ch}
+.call p+p{margin-top:9px}
+.call b{font-weight:700}
+
+.widget{background:var(--surface);border:1px solid var(--rule);border-radius:3px;padding:20px;
+  margin:24px 0;box-shadow:var(--shadow)}
+.wt{font-family:"JetBrains Mono",monospace;font-size:10px;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--ink-faint);margin-bottom:14px}
+.ctrl{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.ctrl label{font-family:"JetBrains Mono",monospace;font-size:10.5px;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--ink-faint)}
+.btn{font:inherit;font-size:12.5px;font-family:"JetBrains Mono",monospace;padding:5px 11px;
+  border:1px solid var(--rule);background:var(--surface);color:var(--ink);border-radius:2px;cursor:pointer}
+.btn:hover{border-color:var(--na)}
+.btn[aria-pressed="true"]{background:var(--ink);color:var(--ground);border-color:var(--ink)}
+
+.src{font-family:"JetBrains Mono",monospace;font-size:11.5px;color:var(--ink-faint);
+  border-left:2px solid var(--rule);padding-left:14px;margin:16px 0;line-height:1.85}
+.src b{color:var(--ink-soft);font-weight:500}
+
+footer{border-top:2px solid var(--ink);padding-top:24px;margin-top:70px;font-size:13.4px;color:var(--ink-faint)}
+footer a{color:var(--mem)}
+footer p{max-width:78ch}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+<header>
+  <p class="kick">Base M5 · 10-core GPU · 24 GB unified</p>
+  <h1>The M5 Tensor Path</h1>
+  <p class="dek">Where a tensor operation actually goes on this chip, how it is split across cores, partitions and simdgroups, and why <b>prefill and decode land on opposite sides of the same ridge point</b>.</p>
+</header>
+
+<div class="pvkey">
+  <span><i class="sw m"></i> measured in this repo</span>
+  <span><i class="sw p"></i> published or read from source</span>
+  <span><i class="sw i"></i> inferred — derived, not observed</span>
+</div>
+
+<!-- ========== 1 ========== -->
+<section>
+  <div class="sh"><span class="sn">01</span><h2>The one number that decides everything</h2></div>
+  <p class="lede">Your census measured two ceilings independently. Their ratio is the ridge point, and it sorts every operation in an LLM into one of two regimes before any kernel is written.</p>
+
+  <div class="spec">
+    <div><dt>NA fp16 peak</dt><dd>15.4<small>TFLOPS · measured, n=4096</small></dd></div>
+    <div><dt>sustained read</dt><dd>120.4<small>GB/s · measured, ≥1 GB set</small></dd></div>
+    <div><dt>ridge point</dt><dd>128<small>FLOP/byte · 15.4e12 ÷ 120.4e9</small></dd></div>
+    <div><dt>shader ALU fp16</dt><dd>6.1<small>TFLOPS · packed half2</small></dd></div>
+    <div><dt>NA advantage</dt><dd>2.5×<small>over the ALU path</small></dd></div>
+    <div><dt>random gather</dt><dd>7.0<small>GB/s · 17× under stream</small></dd></div>
+  </div>
+
+  <p>An operation needs <b>128 FLOPs of arithmetic for every byte it moves</b> to saturate the Neural Accelerators. Below that, it is waiting on memory and the NA idles no matter how the kernel is written.</p>
+
+  <div class="call">
+    <p><b>Prefill clears the ridge. Decode is not close.</b></p>
+    <p>A batch-1 decode GEMV does two FLOPs per weight. At fp16 that is <code>2 FLOP / 2 B = 1.0 FLOP/byte</code>. At 4-bit weights it is <code>2 FLOP / 0.5 B = 4.0 FLOP/byte</code>. Against a ridge of 128, decode sits <b>32× to 128× to the left of it</b>.</p>
+    <p>Attainable compute at that intensity is <code>120.4 GB/s × 4 = 0.48 TFLOPS</code>, which is <b>3.1% of the NA peak</b>. During decode the Neural Accelerators are structurally idle. No kernel recovers that; the arithmetic intensity of the problem forbids it.</p>
+  </div>
+
+  <div class="src"><b>source</b> project/m5-census.md · telemetry/census.csv rounds 1–3 (2026-07-22) · ALU figure from action 0b (2026-07-25), which retracted the earlier 4.24 scalar-half reading</div>
+</section>
+
+<!-- ========== 2 ========== -->
+<section>
+  <div class="sh"><span class="sn">02</span><h2>The chip, scoped to what MLX can reach</h2></div>
+  <p class="lede">Only the GPU cores are programmable from MLX. The ANE is a separate accelerator reachable only through Core ML, and conflating the two makes every prefill ceiling wrong.</p>
+
+  <figure class="scroll">
+    <svg viewBox="0 0 940 380" role="img" aria-label="Base M5 layout scoped to the GPU: 24 GB unified memory feeds a system level cache and then ten GPU cores, each carrying a Neural Accelerator. The Apple Neural Engine is drawn outside the reachable path.">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L9,5 L0,9 z" fill="currentColor"/></marker>
+      </defs>
+      <rect x="20" y="24" width="900" height="60" rx="3" fill="var(--mem-wash)" stroke="var(--mem)" stroke-width="1.6"/>
+      <text class="s-t" x="470" y="48" text-anchor="middle">unified memory · 24 GB LPDDR5</text>
+      <text class="s-b" x="470" y="68" text-anchor="middle">read 120.4 GB/s · write 85 GB/s · copy 122 GB/s · random gather 7.0 GB/s</text>
+      <text class="s-l" x="26" y="18">MEASURED</text>
+
+      <line x1="470" y1="84" x2="470" y2="110" stroke="var(--mem)" stroke-width="1.6" marker-end="url(#ar)"/>
+      <rect x="230" y="110" width="480" height="34" rx="3" fill="var(--surface-2)" stroke="var(--ink-faint)" stroke-width="1.3" stroke-dasharray="5 3"/>
+      <text class="s-t" x="470" y="132" text-anchor="middle">system level cache</text>
+      <text class="s-l" x="716" y="132">SIZE NOT MAPPED · CENSUS GAP</text>
+
+      <line x1="470" y1="144" x2="470" y2="172" stroke="var(--mem)" stroke-width="1.6" marker-end="url(#ar)"/>
+      <rect x="20" y="172" width="620" height="130" rx="3" fill="none" stroke="var(--ink)" stroke-width="1.6"/>
+      <text class="s-l" x="28" y="190">GPU · 10 CORES · PROGRAMMABLE FROM MLX</text>
+      <g>
+        <rect x="32" y="200" width="112" height="46" rx="2" fill="var(--na-wash)" stroke="var(--na)" stroke-width="1.3"/>
+        <text class="s-t" x="88" y="219" text-anchor="middle">core 0</text>
+        <text class="s-n" x="88" y="236" text-anchor="middle">ALU + NA</text>
+        <rect x="152" y="200" width="112" height="46" rx="2" fill="var(--na-wash)" stroke="var(--na)" stroke-width="1.3"/>
+        <text class="s-t" x="208" y="219" text-anchor="middle">core 1</text>
+        <text class="s-n" x="208" y="236" text-anchor="middle">ALU + NA</text>
+        <rect x="272" y="200" width="112" height="46" rx="2" fill="var(--na-wash)" stroke="var(--na)" stroke-width="1.3"/>
+        <text class="s-t" x="328" y="219" text-anchor="middle">core 2</text>
+        <text class="s-n" x="328" y="236" text-anchor="middle">ALU + NA</text>
+        <rect x="392" y="200" width="236" height="46" rx="2" fill="var(--surface-2)" stroke="var(--ink-faint)" stroke-width="1.1" stroke-dasharray="4 3"/>
+        <text class="s-t" x="510" y="228" text-anchor="middle" fill="var(--ink-faint)">cores 3 … 9</text>
+      </g>
+      <text class="s-n" x="32" y="268">each core: 1.54 TFLOPS fp16 matrix</text>
+      <text class="s-m" x="32" y="284">10 × 1.54 = 15.4 TFLOPS measured at n=4096</text>
+
+      <rect x="670" y="172" width="250" height="130" rx="3" fill="none" stroke="var(--wall)" stroke-width="1.4" stroke-dasharray="6 4"/>
+      <text class="s-l" x="678" y="190">NOT ON THIS PATH</text>
+      <text class="s-t" x="795" y="222" text-anchor="middle">Apple Neural Engine</text>
+      <text class="s-w" x="795" y="242" text-anchor="middle">Core ML only</text>
+      <text class="s-m" x="795" y="262" text-anchor="middle">not addressable from</text>
+      <text class="s-m" x="795" y="277" text-anchor="middle">Metal or MLX kernels</text>
+
+      <text class="s-m" x="20" y="330">Matrix work reaches the NA through Metal 4 tensor ops: mpp::tensor_ops::matmul2d over metal::tensor operands.</text>
+      <text class="s-m" x="20" y="348">Verified reachable from mx.fast.metal_kernel, bit-exact against mx.matmul — no framework rebuild needed.</text>
+      <text class="s-m" x="20" y="366">Accepted operand types: fp16, bf16, int8, packed int4. fp8 does not exist anywhere in the 17F109 toolchain.</text>
+    </svg>
+    <figcaption><b>The SLC size is still an open census gap.</b> Bandwidth was measured by working-set size (91 GB/s at 64 MB rising to 120 GB/s at 1 GB), which brackets it but does not locate it. A finer size sweep is the outstanding probe.</figcaption>
+  </figure>
+</section>
+
+<!-- ========== 3 ========== -->
+<section>
+  <div class="sh"><span class="sn">03</span><h2>Inside one GPU core</h2></div>
+  <p class="lede">Apple documents none of this. The structure below is the standard Apple GPU core arrangement plus the datapath shape inferred by tzakharko from A19 throughput, cross-checked against your own M5 measurement.</p>
+
+  <figure class="scroll">
+    <svg viewBox="0 0 940 330" role="img" aria-label="One GPU core: four SIMD partitions of 32 lanes each, every partition carrying a share of the Neural Accelerator, with the ALU path and the matrix path shown as separate datapaths and separate ceilings.">
+      <rect x="20" y="20" width="900" height="196" rx="4" fill="none" stroke="var(--ink)" stroke-width="1.8"/>
+      <text class="s-l" x="28" y="38">ONE GPU CORE OF TEN</text>
+      <g>
+        <rect x="34" y="48" width="212" height="152" rx="3" fill="var(--surface-2)" stroke="var(--ink-faint)" stroke-width="1.1"/>
+        <text class="s-t" x="140" y="70" text-anchor="middle">partition 0</text>
+        <text class="s-m" x="140" y="87" text-anchor="middle">32 lanes · one simdgroup</text>
+        <rect x="48" y="98" width="184" height="38" rx="2" fill="var(--surface)" stroke="var(--ink-faint)" stroke-width="1"/>
+        <text class="s-m" x="140" y="122" text-anchor="middle">general ALUs</text>
+        <rect x="48" y="144" width="184" height="44" rx="2" fill="var(--na-wash)" stroke="var(--na)" stroke-width="1.5"/>
+        <text class="s-t" x="140" y="163" text-anchor="middle" fill="var(--na)">Neural Accelerator</text>
+        <text class="s-n" x="140" y="180" text-anchor="middle">128 fp16 MAC / cycle</text>
+      </g>
+      <g opacity=".55">
+        <rect x="256" y="48" width="212" height="152" rx="3" fill="var(--surface-2)" stroke="var(--ink-faint)" stroke-width="1.1"/>
+        <text class="s-t" x="362" y="70" text-anchor="middle">partition 1</text>
+        <rect x="478" y="48" width="212" height="152" rx="3" fill="var(--surface-2)" stroke="var(--ink-faint)" stroke-width="1.1"/>
+        <text class="s-t" x="584" y="70" text-anchor="middle">partition 2</text>
+        <rect x="700" y="48" width="206" height="152" rx="3" fill="var(--surface-2)" stroke="var(--ink-faint)" stroke-width="1.1"/>
+        <text class="s-t" x="803" y="70" text-anchor="middle">partition 3</text>
+      </g>
+      <text class="s-m" x="362" y="130" text-anchor="middle">identical</text>
+      <text class="s-m" x="584" y="130" text-anchor="middle">identical</text>
+      <text class="s-m" x="803" y="130" text-anchor="middle">identical</text>
+
+      <text class="s-l" x="20" y="240">PER CORE, PER CYCLE — INFERRED</text>
+      <text class="s-m" x="20" y="258">4 partitions × 128 fp16 MAC = 512 MAC = 1,024 FLOPS per core per cycle</text>
+      <text class="s-l" x="20" y="286">CROSS-CHECK — MEASURED</text>
+      <text class="s-n" x="20" y="304">A19, 5 cores, ~1460 MHz → 7.4 TFLOPS ÷ 5 ÷ 1.46e9 = 1,014 FLOPS/cycle/core</text>
+      <text class="s-n" x="20" y="322">M5, 10 cores → 15.4 TFLOPS implies ≈1.50 GHz at 1,024 FLOPS/cycle. Two independent parts agree within 1%.</text>
+    </svg>
+    <figcaption><b>The inferred datapath is a 32-wide, 4-way dot product unit per partition.</b> That shape is tzakharko's reading of A19 throughput, not an Apple statement. What your own census establishes independently is the aggregate: 15.4 TFLOPS against a 6.1 TFLOPS shader ALU ceiling, which cannot come from the general ALUs and therefore proves a separate matrix datapath.</figcaption>
+  </figure>
+
+  <div class="call w">
+    <p><b>One discrepancy worth carrying as an open item.</b> Your M5 census measures int8 at 18.6 TOPS against fp16 at 15.4 TFLOPS, a ratio of <b>1.21×</b>. tzakharko measures A19 int8 at 13.4 TOPS against fp16 at 7.4 TFLOPS, a ratio of <b>1.81×</b>.</p>
+    <p>The fp16 figures scale between the two parts to within 4%. The int8 figures do not. Either the M5 int8 probe is leaving throughput on the floor, or the int8 path differs between A19 and M5. This is not resolved, and any int8 kernel plan should treat 18.6 as a floor rather than a ceiling until it is.</p>
+  </div>
+</section>
+
+<!-- ========== 4 ========== -->
+<section>
+  <div class="sh"><span class="sn">04</span><h2>How a matmul is actually split</h2></div>
+  <p class="lede">Five levels, from the MLX call down to the silicon. The two that matter for kernel design are the threadgroup, because its memory budget is a hard wall, and the simdgroup, because that is the scope the NA instruction is issued at.</p>
+
+  <figure class="scroll">
+    <svg viewBox="0 0 940 452" role="img" aria-label="The decomposition of a matrix multiply from an MLX call down through the dispatch grid, threadgroups, simdgroups, cooperative tensors and finally the Neural Accelerator instruction.">
+      <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,1 L9,5 L0,9 z" fill="var(--ink-faint)"/></marker></defs>
+
+      <g>
+        <rect x="20" y="20" width="250" height="50" rx="3" fill="var(--surface-2)" stroke="var(--ink)" stroke-width="1.3"/>
+        <text class="s-t" x="34" y="42">mx.matmul(A, B)</text>
+        <text class="s-m" x="34" y="60">output C is M × N</text>
+        <text class="s-m" x="286" y="50">the whole output matrix</text>
+      </g>
+      <line x1="145" y1="70" x2="145" y2="96" stroke="var(--ink-faint)" stroke-width="1.3" marker-end="url(#ar2)"/>
+      <g>
+        <rect x="20" y="96" width="250" height="50" rx="3" fill="var(--surface-2)" stroke="var(--ink)" stroke-width="1.3"/>
+        <text class="s-t" x="34" y="118">dispatch grid</text>
+        <text class="s-m" x="34" y="136">one threadgroup per output tile</text>
+        <text class="s-m" x="286" y="126">tiles are independent — this is the parallelism across the 10 cores</text>
+      </g>
+      <line x1="145" y1="146" x2="145" y2="172" stroke="var(--ink-faint)" stroke-width="1.3" marker-end="url(#ar2)"/>
+      <g>
+        <rect x="20" y="172" width="250" height="66" rx="3" fill="var(--mem-wash)" stroke="var(--mem)" stroke-width="1.6"/>
+        <text class="s-t" x="34" y="194">threadgroup</text>
+        <text class="s-b" x="34" y="212">≤ 1024 threads · resident on one core</text>
+        <text class="s-w" x="34" y="230">32 KB threadgroup memory — HARD WALL</text>
+        <text class="s-m" x="286" y="196">stages A and B tiles out of device memory</text>
+        <text class="s-m" x="286" y="214">this staging is why prefill can reach the ridge:</text>
+        <text class="s-m" x="286" y="232">each staged byte is reused across the whole tile</text>
+      </g>
+      <line x1="145" y1="238" x2="145" y2="264" stroke="var(--ink-faint)" stroke-width="1.3" marker-end="url(#ar2)"/>
+      <g>
+        <rect x="20" y="264" width="250" height="50" rx="3" fill="var(--surface-2)" stroke="var(--ink)" stroke-width="1.3"/>
+        <text class="s-t" x="34" y="286">simdgroup · 32 lanes</text>
+        <text class="s-m" x="34" y="304">one per partition, 4 per core</text>
+        <text class="s-m" x="286" y="286">the scope matmul2d is issued at</text>
+        <text class="s-m" x="286" y="304">published guidance: a single simdgroup performs best</text>
+      </g>
+      <line x1="145" y1="314" x2="145" y2="340" stroke="var(--ink-faint)" stroke-width="1.3" marker-end="url(#ar2)"/>
+      <g>
+        <rect x="20" y="340" width="250" height="56" rx="3" fill="var(--na-wash)" stroke="var(--na)" stroke-width="1.6"/>
+        <text class="s-t" x="34" y="362" fill="var(--na)">cooperative tensor</text>
+        <text class="s-n" x="34" y="380">destination lives in lane registers</text>
+        <text class="s-m" x="286" y="358">the output tile is partitioned across the 32 lanes'</text>
+        <text class="s-m" x="286" y="376">private registers — no threadgroup memory round trip</text>
+        <text class="s-m" x="286" y="394">accumulation stays resident across the K loop</text>
+      </g>
+      <line x1="145" y1="396" x2="145" y2="418" stroke="var(--na)" stroke-width="1.6" marker-end="url(#ar2)"/>
+      <rect x="20" y="418" width="250" height="30" rx="3" fill="var(--na)" stroke="var(--na)" stroke-width="1.3"/>
+      <text class="s-t" x="145" y="438" text-anchor="middle" fill="var(--ground)">Neural Accelerator · ~32×32 native</text>
+      <text class="s-m" x="286" y="438">published: optimal operand tile ≈ 32×32</text>
+    </svg>
+    <figcaption><b>The cooperative tensor is the mechanism the question was really about.</b> A <code>matmul2d</code> is issued by all 32 lanes of a simdgroup together, and its destination is distributed across those lanes' registers rather than written to memory. The K loop accumulates in place. Tensor operands may live in device or threadgroup memory; the accumulator does not leave the register file.</figcaption>
+  </figure>
+
+  <div class="src"><b>published</b> Metal 4 MPP tensor ops · <b>published</b> tzakharko: 32×32 operands and single-simdgroup issue measured best on A19 · <b>measured here</b> census/na_probe.py confirms tensor ops reachable from mx.fast.metal_kernel with an in-shader raw constructor, bit-exact vs mx.matmul</div>
+</section>
+
+<!-- ========== 5 ========== -->
+<section>
+  <div class="sh"><span class="sn">05</span><h2>Prefill and decode on the same roofline</h2></div>
+  <p class="lede">Both regimes, plotted against the ridge your census measured. Hover any point to read it.</p>
+
+  <div class="widget">
+    <div class="wt">roofline · base M5 · log-log</div>
+    <div id="roof"></div>
+  </div>
+
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Regime</th><th class="n">Arithmetic intensity</th><th>Bound by</th><th class="n">Attainable</th><th class="n">NA utilisation</th></tr></thead>
+      <tbody>
+        <tr><td>Prefill attention <span class="dim">hd=64/128, long L</span></td><td class="n">&gt; 128</td><td class="na">compute · the NA</td><td class="n">13.4–13.7 TFLOPS</td><td class="n na">87–89%</td></tr>
+        <tr><td>Prefill attention <span class="dim">hd=256, MLX fallback</span></td><td class="n">&gt; 128</td><td class="na">compute · but untiled</td><td class="n">5.3–6.7 TFLOPS</td><td class="n">34–44%</td></tr>
+        <tr><td>Decode attention <span class="dim">GQA, 32k KV</span></td><td class="n">&lt; 8</td><td class="mm">memory · KV streaming</td><td class="n">—</td><td class="n mm">64% of BW roof</td></tr>
+        <tr><td>Decode GEMV <span class="dim">int4 weights, B=1</span></td><td class="n">4.0</td><td class="mm">memory · weight streaming</td><td class="n">0.48 TFLOPS</td><td class="n ww">3.1%</td></tr>
+        <tr><td>Decode GEMV <span class="dim">fp16 weights, B=1</span></td><td class="n">1.0</td><td class="mm">memory · weight streaming</td><td class="n">0.12 TFLOPS</td><td class="n ww">0.8%</td></tr>
+        <tr><td>MoE expert gather</td><td class="n">&lt; 1</td><td class="ww">memory · random access</td><td class="n">7 GB/s floor</td><td class="n ww">≈0%</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="call b">
+    <p><b>This is the whole answer to "how does it parallelize efficiently".</b> It parallelizes two completely different ways, because the two phases are limited by different silicon.</p>
+    <p><b>Prefill</b> has thousands of query positions to work on at once. Tiles are large, staged bytes get reused many times over, arithmetic intensity clears 128, and the job is to keep 40 Neural Accelerators fed. Parallelism is over output tiles.</p>
+    <p><b>Decode</b> has one query position. There is nothing to batch over, every weight is read once and used twice, and the job is to move bytes. Parallelism is over the reduction — split-K across the KV length — not over output. The NA cannot help.</p>
+  </div>
+</section>
+
+<!-- ========== 6 ========== -->
+<section>
+  <div class="sh"><span class="sn">06</span><h2>The prefill path, with real tiles</h2></div>
+  <p class="lede">MLX ships two prefill attention families. On M5 the NA family is selected whenever <code>metal::is_nax_available()</code>, and it instantiates a fixed set of tile shapes. The shapes it does not instantiate are where the engineering is.</p>
+
+  <figure class="scroll">
+    <svg viewBox="0 0 940 340" role="img" aria-label="The NAX prefill attention tiling: a 64 by 32 query-key tile staged in threadgroup memory, and the head dimension 256 case which needs 64 kilobytes against a 32 kilobyte limit.">
+      <text class="s-l" x="20" y="16">SDPA_FULL_SELF_ATTENTION_NAX · INSTANTIATED TILES</text>
+      <rect x="20" y="26" width="420" height="150" rx="3" fill="var(--na-wash)" stroke="var(--na)" stroke-width="1.5"/>
+      <text class="s-t" x="34" y="50">bq = 64 query rows</text>
+      <text class="s-t" x="34" y="70">bk = 32 key columns</text>
+      <text class="s-t" x="34" y="90">bd ∈ { 64, 128 } head width</text>
+      <text class="s-m" x="34" y="116">Q tile 64 × bd staged in threadgroup memory</text>
+      <text class="s-m" x="34" y="134">K tile 32 × bd staged, looped over the sequence</text>
+      <text class="s-m" x="34" y="152">scores 64 × 32 held as a cooperative tensor</text>
+      <text class="s-n" x="34" y="170">at bd=128: (64+32) × 128 × 2 B = 24.0 KB — fits</text>
+
+      <rect x="470" y="26" width="450" height="150" rx="3" fill="var(--wall-wash)" stroke="var(--wall)" stroke-width="1.6" stroke-dasharray="6 4"/>
+      <text class="s-l" x="484" y="46">THE hd=256 WALL</text>
+      <text class="s-t" x="484" y="70">same tile at bd = 256</text>
+      <text class="s-w" x="484" y="94">(64 + 32) × 256 × 2 B = 48.0 KB</text>
+      <text class="s-w" x="484" y="114">against a 32 KB threadgroup memory limit</text>
+      <text class="s-m" x="484" y="140">MLX therefore does not instantiate bd=256 on the NA path,</text>
+      <text class="s-m" x="484" y="158">and hd=256 falls back to two separate mx.matmul calls plus softmax</text>
+
+      <text class="s-l" x="20" y="212">WHAT HAPPENS AT hd=256 TODAY — MEASURED</text>
+      <rect x="20" y="222" width="290" height="76" rx="3" fill="var(--surface-2)" stroke="var(--ink)" stroke-width="1.2"/>
+      <text class="s-t" x="34" y="244">unfused fallback</text>
+      <text class="s-m" x="34" y="262">two mx.matmul on the NA + softmax</text>
+      <text class="s-n" x="34" y="282">6.73 / 5.31 TFLOPS · 44% / 34%</text>
+
+      <rect x="326" y="222" width="290" height="76" rx="3" fill="var(--wall-wash)" stroke="var(--wall)" stroke-width="1.3"/>
+      <text class="s-t" x="340" y="244">fused simdgroup kernel, bd=256</text>
+      <text class="s-m" x="340" y="262">correct, but computes on general ALUs</text>
+      <text class="s-w" x="340" y="282">2.52 / 2.44 TFLOPS · 0.37× — a regression</text>
+
+      <rect x="632" y="222" width="288" height="76" rx="3" fill="var(--na-wash)" stroke="var(--na)" stroke-width="1.5"/>
+      <text class="s-t" x="646" y="244">campaign #3 seed · NA-path flash</text>
+      <text class="s-m" x="646" y="262">retiled to fit 32 KB, stays on the NA</text>
+      <text class="s-n" x="646" y="282">1.3× over the fallback, causal prefill</text>
+
+      <text class="s-m" x="20" y="324">The lesson is transferable: fusing into slower silicon loses to not fusing on faster silicon. A win at hd=256 has to stay on the NA path.</text>
+    </svg>
+    <figcaption><b>Threadgroup memory is the binding constraint on tile choice, not registers or occupancy.</b> The NA's preferred 64×32 tile is fixed by MLX; the head width is what pushes the staged footprint past 32 KB. Retiling to roughly bq=32/bk=8 brings hd=256 back under the limit, which is the work campaign #3 exists to search.</figcaption>
+  </figure>
+
+  <div class="src"><b>measured</b> next-steps.md §NAX dispatch — MLX v0.32.0 built from source, patch retained at docs/mlx-hd256-attempt.patch · <b>read from source</b> MLX excludes hd=80 from the NA path by name (<code>q.shape(3) != 80</code>) for the same reason</div>
+</section>
+
+<!-- ========== 7 ========== -->
+<section>
+  <div class="sh"><span class="sn">07</span><h2>The decode path, where the bytes go</h2></div>
+  <p class="lede">One query token per pass. The parallelism has to come from somewhere other than the output, because there is only one row of output.</p>
+
+  <figure class="scroll">
+    <svg viewBox="0 0 940 316" role="img" aria-label="Decode: a single query token attends over the whole cached key-value history, which is split across threadgroups along the sequence and then reduced.">
+      <rect x="20" y="24" width="120" height="52" rx="3" fill="var(--na-wash)" stroke="var(--na)" stroke-width="1.5"/>
+      <text class="s-t" x="80" y="46" text-anchor="middle">one query</text>
+      <text class="s-n" x="80" y="64" text-anchor="middle">1 × hd</text>
+      <text class="s-l" x="20" y="18">DECODE · B=1</text>
+
+      <text class="s-l" x="176" y="18">KV CACHE · READ IN FULL, EVERY SINGLE TOKEN</text>
+      <g>
+        <rect x="176" y="24" width="176" height="52" rx="2" fill="var(--mem-wash)" stroke="var(--mem)" stroke-width="1.4"/>
+        <text class="s-b" x="264" y="54" text-anchor="middle">KV chunk 0</text>
+        <rect x="360" y="24" width="176" height="52" rx="2" fill="var(--mem-wash)" stroke="var(--mem)" stroke-width="1.4"/>
+        <text class="s-b" x="448" y="54" text-anchor="middle">KV chunk 1</text>
+        <rect x="544" y="24" width="176" height="52" rx="2" fill="var(--mem-wash)" stroke="var(--mem)" stroke-width="1.4"/>
+        <text class="s-b" x="632" y="54" text-anchor="middle">KV chunk 2</text>
+        <rect x="728" y="24" width="192" height="52" rx="2" fill="var(--surface-2)" stroke="var(--ink-faint)" stroke-width="1.1" stroke-dasharray="4 3"/>
+        <text class="s-m" x="824" y="54" text-anchor="middle">… to 32k and beyond</text>
+      </g>
+      <g stroke="var(--mem)" stroke-width="1.4" fill="none">
+        <path d="M264 76 L264 104"/><path d="M448 76 L448 104"/><path d="M632 76 L632 104"/><path d="M824 76 L824 104"/>
+      </g>
+      <text class="s-l" x="176" y="122">SPLIT-K · ONE THREADGROUP PER CHUNK — THIS IS THE PARALLELISM</text>
+      <g>
+        <rect x="176" y="130" width="176" height="42" rx="2" fill="var(--surface-2)" stroke="var(--ink)" stroke-width="1.2"/>
+        <text class="s-m" x="264" y="156" text-anchor="middle">partial max, sum, out</text>
+        <rect x="360" y="130" width="176" height="42" rx="2" fill="var(--surface-2)" stroke="var(--ink)" stroke-width="1.2"/>
+        <text class="s-m" x="448" y="156" text-anchor="middle">partial max, sum, out</text>
+        <rect x="544" y="130" width="176" height="42" rx="2" fill="var(--surface-2)" stroke="var(--ink)" stroke-width="1.2"/>
+        <text class="s-m" x="632" y="156" text-anchor="middle">partial max, sum, out</text>
+        <rect x="728" y="130" width="192" height="42" rx="2" fill="var(--surface-2)" stroke="var(--ink-faint)" stroke-width="1.1" stroke-dasharray="4 3"/>
+        <text class="s-m" x="824" y="156" text-anchor="middle">…</text>
+      </g>
+      <g stroke="var(--ink-faint)" stroke-width="1.2" fill="none">
+        <path d="M264 172 L264 190 L500 190"/><path d="M448 172 L448 190"/><path d="M632 172 L632 190 L500 190"/><path d="M824 172 L824 190 L500 190"/>
+      </g>
+      <line x1="500" y1="190" x2="500" y2="210" stroke="var(--ink-faint)" stroke-width="1.4"/>
+      <rect x="380" y="210" width="240" height="40" rx="3" fill="var(--na-wash)" stroke="var(--na)" stroke-width="1.4"/>
+      <text class="s-t" x="500" y="235" text-anchor="middle">rescale and combine partials</text>
+
+      <text class="s-l" x="20" y="278">WHY THE NA CANNOT HELP HERE</text>
+      <text class="s-m" x="20" y="296">Every cached key is read once and contributes two FLOPs. Intensity stays near 1–4 FLOP/byte no matter how the kernel is tiled.</text>
+      <text class="s-m" x="20" y="312">Attention here is a matrix-vector product, and a 32×32 matrix unit fed a single row wastes 31 of its 32 rows.</text>
+    </svg>
+    <figcaption><b>Split-K is the only axis available.</b> With one query token there is no output tile to parallelize over, so the sequence itself is chunked, each threadgroup produces a partial softmax, and the partials are rescaled and combined. This is flash-decode, and it is why campaign #2 scores against the bandwidth roofline rather than the NA ceiling.</figcaption>
+  </figure>
+
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Decode shape</th><th class="n">% of bandwidth roofline</th><th>Note</th></tr></thead>
+      <tbody>
+        <tr><td>Qwen GQA, 32k KV</td><td class="n mm">64%</td><td>the long-context regime where attention dominates decode</td></tr>
+        <tr><td>gpt-oss hd=64, many heads</td><td class="n">49%</td><td>short heads, launch overhead a larger share</td></tr>
+        <tr><td>MoE FFN, MLX path</td><td class="n ww">38–45%</td><td>expert gather runs against the 7 GB/s random-access floor</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="call">
+    <p><b>The MoE gather is the largest single structural loss on this chip.</b> Streaming reads sustain 120 GB/s; random gathers collapse to 7 GB/s, a 17× cliff. Any kernel that turns scattered expert reads into contiguous streams of a megabyte or more is recovering that factor directly, and that is worth more than any arithmetic change available in decode.</p>
+  </div>
+</section>
+
+<!-- ========== 8 ========== -->
+<section>
+  <div class="sh"><span class="sn">08</span><h2>Which kernel family runs</h2></div>
+  <p class="lede">Read from MLX source and confirmed by building v0.32.0 with an instrumented dispatch.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Condition</th><th>Family selected</th><th>Runs on</th><th class="n">Ceiling</th></tr></thead>
+      <tbody>
+        <tr><td><code>is_nax_available()</code> and hd ∈ {64,128}</td><td class="na">sdpa_full_self_attention_nax</td><td class="na">Neural Accelerators</td><td class="n na">15.4 TFLOPS</td></tr>
+        <tr><td>hd = 80 <span class="dim">excluded by name</span></td><td>simdgroup fallback</td><td>general ALUs</td><td class="n">6.1 TFLOPS</td></tr>
+        <tr><td>hd = 256 <span class="dim">not instantiated</span></td><td>two <code>mx.matmul</code> + softmax</td><td class="na">Neural Accelerators</td><td class="n">15.4, reaches 34–44%</td></tr>
+        <tr><td>no NA <span class="dim">M4 and earlier</span></td><td>simdgroup fallback</td><td>general ALUs</td><td class="n">n/a on this part</td></tr>
+        <tr><td>decode, any hd</td><td><code>mx.fast.sdpa</code> decode path</td><td class="mm">bandwidth-bound</td><td class="n mm">120.4 GB/s</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="call w">
+    <p><b>The counterintuitive row is the third one.</b> The "unfused fallback" at hd=256 is not a slow path. It is two large matmuls that run on the Neural Accelerators. A fused simdgroup kernel that replaces it measured <b>0.37×</b> — correct, and 2.7× slower — because it trades NA silicon for ALU silicon. Fusion is not automatically a win when the operands sit on different datapaths.</p>
+  </div>
+</section>
+
+<!-- ========== 9 ========== -->
+<section>
+  <div class="sh"><span class="sn">09</span><h2>What is still unknown</h2></div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Open item</th><th>Status</th><th>Why it matters</th></tr></thead>
+      <tbody>
+        <tr><td>int8 ratio disagrees with A19 scaling</td><td class="ww">unresolved</td><td>1.21× here vs 1.81× on A19; int8 kernel planning rests on it</td></tr>
+        <tr><td>SLC size and topology</td><td class="ww">not mapped</td><td>bracketed between 64 MB and 1 GB working sets only</td></tr>
+        <tr><td>NA behaviour on packed int4 operands</td><td>partially probed</td><td>first-class in the API; sustained rate not fully characterised</td></tr>
+        <tr><td>GPU clock under sustained NA load</td><td class="dim">derived, not measured</td><td>≈1.50 GHz is inferred from 15.4 TFLOPS ÷ 1,024 FLOPS/cycle</td></tr>
+        <tr><td>fp8</td><td>ruled out</td><td>absent from the 17F109 toolchain at the API level</td></tr>
+        <tr><td><code>project/m5-census.md</code> carries the retracted 3.6× ALU ratio</td><td class="ww">stale document</td><td>README publishes the corrected 2.5×; the census file was not updated</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<footer>
+  <p><b>Provenance.</b> Figures marked measured come from <code>telemetry/census.csv</code> rounds 1–3 (2026-07-22, unattended, GPU probes reproducing to low single-digit percent), from <code>census/na_probe.py</code>, and from the dispatch measurements recorded in <code>next-steps.md</code>. The shader ALU ceiling is the corrected packed-<code>half2</code> figure from action 0b (2026-07-25); the earlier 4.24 TFLOPS scalar reading is withdrawn.</p>
+  <p><b>External sources.</b> Datapath shape, A19 throughput, optimal operand tile and single-simdgroup issue: <a href="https://tzakharko.github.io/apple-neural-accelerators-benchmark/">Investigating the GPU Neural Accelerators on Apple A19/M5</a>. Tensor-op semantics: Metal 4 Metal Performance Primitives. Related work: <a href="https://machinelearning.apple.com/research/exploring-llms-mlx-m5">Apple, Exploring LLMs with MLX and the M5 Neural Accelerators</a>, <a href="https://arxiv.org/html/2607.19438">BaseRT</a>, and <a href="https://arxiv.org/html/2606.12765">Rigel</a> on M4 Max.</p>
+  <p><b>Inference.</b> The per-partition datapath, the 1,024 FLOPS/cycle/core figure and the ≈1.50 GHz clock are derived, not observed. They are consistent with two independently measured parts to within 1%, which is corroboration, not proof. Apple documents none of the microarchitecture.</p>
+</footer>
+</div>
+
+<script>
+"use strict";
+const NS="http://www.w3.org/2000/svg";
+const S=(t,a={})=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e;};
+const T=(x,y,s,c,an)=>{const e=S("text",{x,y,class:c||"s-m"});if(an)e.setAttribute("text-anchor",an);e.textContent=s;return e;};
+
+/* roofline */
+(function(){
+  const host=document.getElementById("roof"); if(!host) return;
+  const PEAK=15.4, BW=120.4, RIDGE=PEAK*1e12/(BW*1e9);
+  const W=900,H=430,L=76,R=210,Tp=26,B=52;
+  const xlo=Math.log10(0.25), xhi=Math.log10(4096);
+  const ylo=Math.log10(0.05),  yhi=Math.log10(24);
+  const X=ai=>L+(Math.log10(ai)-xlo)/(xhi-xlo)*(W-L-R);
+  const Y=tf=>Tp+(1-(Math.log10(tf)-ylo)/(yhi-ylo))*(H-Tp-B);
+  const roof=ai=>Math.min(PEAK, BW*ai/1000);
+
+  const s=S("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":
+    "Roofline for base M5. The memory roof rises at 120.4 gigabytes per second until the ridge at 128 FLOP per byte, then flattens at 15.4 teraFLOPS. Prefill points sit right of the ridge near the compute roof; decode points sit far left on the memory roof."});
+
+  [0.25,1,4,16,64,128,512,4096].forEach(v=>{
+    s.appendChild(S("line",{x1:X(v),y1:Tp,x2:X(v),y2:H-B,stroke:"var(--rule-soft)","stroke-width":1}));
+    s.appendChild(T(X(v),H-B+18,v>=1?String(v):v.toFixed(2),"s-m","middle"));
+  });
+  [0.05,0.5,5,15.4].forEach(v=>{
+    s.appendChild(S("line",{x1:L,y1:Y(v),x2:W-R,y2:Y(v),stroke:"var(--rule-soft)","stroke-width":1}));
+    s.appendChild(T(L-8,Y(v)+4,v>=1?v.toFixed(1):v.toFixed(2),"s-m","end"));
+  });
+  s.appendChild(T((L+W-R)/2,H-B+38,"arithmetic intensity — FLOP per byte","s-t","middle"));
+  const yl=S("text",{x:18,y:(Tp+H-B)/2,class:"s-t","text-anchor":"middle",
+    transform:`rotate(-90 18 ${(Tp+H-B)/2})`}); yl.textContent="attainable TFLOPS"; s.appendChild(yl);
+
+  let d="";
+  for(let i=0;i<=200;i++){
+    const ai=Math.pow(10, xlo+(xhi-xlo)*i/200);
+    d+=(i?"L":"M")+X(ai).toFixed(1)+" "+Y(Math.max(0.05,roof(ai))).toFixed(1);
+  }
+  s.appendChild(S("path",{d,fill:"none",stroke:"var(--ink)","stroke-width":2.2}));
+  s.appendChild(S("line",{x1:X(RIDGE),y1:Tp,x2:X(RIDGE),y2:H-B,stroke:"var(--na)","stroke-width":1.6,"stroke-dasharray":"6 4"}));
+  s.appendChild(T(X(RIDGE)+7,Tp+14,"ridge 128 FLOP/byte","s-n"));
+  s.appendChild(T(L+8,Y(BW*0.6/1000)-8,"memory roof · 120.4 GB/s","s-b"));
+  s.appendChild(T(W-R-8,Y(PEAK)-9,"NA roof · 15.4 TFLOPS","s-n","end"));
+
+  const PTS=[
+    {n:"prefill attn hd=128",ai:400,tf:13.5,k:"na",d:"87–89% of the NA ceiling · near-optimal, deprioritized"},
+    {n:"prefill attn hd=256 fallback",ai:400,tf:6.73,k:"na",d:"two mx.matmul + softmax · 44% · campaign #3 target"},
+    {n:"prefill hd=256 fused simdgroup",ai:400,tf:2.52,k:"w",d:"0.37× regression · runs on ALUs, not the NA"},
+    {n:"decode GEMV int4",ai:4,tf:BW*4/1000,k:"m",d:"2 FLOP per 0.5 B · 3.1% of NA peak · on the memory roof"},
+    {n:"decode GEMV fp16",ai:1,tf:BW*1/1000,k:"m",d:"2 FLOP per 2 B · 0.8% of NA peak"},
+    {n:"MoE expert gather",ai:1,tf:7*1/1000,k:"w",d:"7 GB/s random-access floor · 17× below streaming"}
+  ];
+  const tip=S("g",{opacity:0});
+  const tb=S("rect",{x:0,y:0,width:0,height:0,rx:3,fill:"var(--surface)",stroke:"var(--ink)","stroke-width":1.2});
+  const t1=S("text",{class:"s-t"}),t2=S("text",{class:"s-m"}),t3=S("text",{class:"s-m"});
+  tip.append(tb,t1,t2,t3);
+
+  PTS.forEach(p=>{
+    const col=p.k==="na"?"var(--na)":p.k==="m"?"var(--mem)":"var(--wall)";
+    const c=S("circle",{cx:X(p.ai),cy:Y(p.tf),r:6.5,fill:col,stroke:"var(--surface)","stroke-width":1.6});
+    c.style.cursor="pointer";
+    c.addEventListener("mouseenter",()=>{
+      t1.textContent=p.n; t2.textContent=`${p.ai} FLOP/byte · ${p.tf<1?p.tf.toFixed(2):p.tf.toFixed(1)} TFLOPS`;
+      t3.textContent=p.d;
+      const w=Math.max(t1.textContent.length*7.2,t3.textContent.length*6.1)+22;
+      const px=Math.min(X(p.ai)+14,W-R-w+150), py=Math.max(Tp+4,Y(p.tf)-52);
+      tb.setAttribute("x",px);tb.setAttribute("y",py);tb.setAttribute("width",w);tb.setAttribute("height",62);
+      t1.setAttribute("x",px+11);t1.setAttribute("y",py+20);
+      t2.setAttribute("x",px+11);t2.setAttribute("y",py+37);
+      t3.setAttribute("x",px+11);t3.setAttribute("y",py+53);
+      tip.setAttribute("opacity",1);
+    });
+    c.addEventListener("mouseleave",()=>tip.setAttribute("opacity",0));
+    s.appendChild(c);
+  });
+  s.appendChild(tip);
+
+  const lg=[["var(--na)","compute-bound · prefill"],["var(--mem)","memory-bound · decode"],["var(--wall)","below the roof"]];
+  lg.forEach((l,i)=>{
+    s.appendChild(S("circle",{cx:W-R+14,cy:Tp+56+i*22,r:5.5,fill:l[0]}));
+    s.appendChild(T(W-R+28,Tp+60+i*22,l[1],"s-m"));
+  });
+  host.appendChild(s);
+})();
+</script>
