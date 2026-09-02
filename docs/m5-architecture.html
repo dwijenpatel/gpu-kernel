@@ -164,18 +164,18 @@ footer p{max-width:78ch}
 <div class="pvkey">
   <span><i class="sw m"></i> measured in this repo</span>
   <span><i class="sw p"></i> published or read from source</span>
-  <span><i class="sw i"></i> inferred — derived, not observed</span>
+  <span><i class="sw i"></i> inferred: derived, not observed</span>
 </div>
 
 <!-- ========== summary ========== -->
 <section>
   <div class="sh"><span class="sn">TL;DR</span><h2>Summary</h2></div>
-  <p class="lede" style="margin-bottom:14px">This page does one thing in two halves. <b>Part I pins down the M5's hardware by direct measurement</b> &#8212; the chip layout, the full memory hierarchy from lane registers to DRAM, the inside of a GPU core, and how a matrix multiply is physically split across it. <b>Part II applies those numbers to LLM inference</b> &#8212; why prefill and decode are different problems, which kernels run where, and which optimizations the measurements say will pay. Every figure is measured on one base M5 (ten GPU cores, 24 GB) or labelled when it is not.</p>
+  <p class="lede" style="margin-bottom:14px">This page does one thing in two halves. <b>Part I pins down the M5's hardware by direct measurement</b>: the chip layout, the full memory hierarchy from lane registers to DRAM, the inside of a GPU core, and how a matrix multiply is physically split across it. <b>Part II applies those numbers to LLM inference</b>: why prefill and decode are different problems, which kernels run where, and which optimizations the measurements say will pay. Every figure is measured on one base M5 (ten GPU cores, 24 GB) or labelled when it is not.</p>
   <div class="tbl">
     <table>
       <tbody>
         <tr><td class="na"><b>Part I &#183; the hardware</b></td><td>A ~30 / 54 / 80 / 200 ns latency ladder; a ~128 KiB per-core on-chip pool that three independent probes agree on; threadgroup memory that is L1 with a name; an <span class="t" tabindex="0" data-def="System Level Cache: a cache shared across the whole chip, between the GPU and main memory. Measured here at 4&#8211;8 MiB effective for GPU access.">SLC</span> whose 4&#8211;8 MiB window is capacity, not TLB; per-core Neural Accelerators at 15.4 TFLOPS fp16, driven bit-exact from ordinary Metal kernels.</td></tr>
-        <tr><td class="na"><b>Part II &#183; the LLM</b></td><td>15.4 TFLOPS over 120.4 GB/s puts the ridge at 128 FLOP/byte. Prefill clears it and belongs to the Neural Accelerators; decode sits 30&#8211;100&#215; below it and belongs to the memory system. Tile intensity is BM&#183;BN/(BM+BN) &#8212; arithmetic, not art &#8212; and the ranked lanes at the end follow from the numbers in Part I.</td></tr>
+        <tr><td class="na"><b>Part II &#183; the LLM</b></td><td>15.4 TFLOPS over 120.4 GB/s puts the ridge at 128 FLOP/byte. Prefill clears it and belongs to the Neural Accelerators; decode sits 32&#8211;128&#215; below it and belongs to the memory system. Tile intensity is BM&#183;BN/(BM+BN). The ranked lanes at the end follow from the numbers in Part I.</td></tr>
       </tbody>
     </table>
   </div>
@@ -187,7 +187,7 @@ footer p{max-width:78ch}
 <!-- ========== 2 ========== -->
 <section>
   <div class="sh"><span class="sn">01</span><h2>M5 overview</h2></div>
-  <p class="lede">The compute blocks on the chip, scoped to what a Metal kernel can reach &#8212; then the two nonstandard blocks that make Apple silicon different, and which of them actually matters for LLMs.</p>
+  <p class="lede">The compute blocks on the chip, scoped to what a Metal kernel can reach, then the two nonstandard blocks that make Apple silicon different, and which of them matters for LLMs.</p>
 
   <p>The <b>CPU cores</b> appear in the figure because they share the SLC and DRAM, and they compete for both. They are separate silicon, reached by ordinary code rather than Metal kernels, so they stay out of scope beyond that.</p>
   <figure class="scroll">
@@ -239,14 +239,14 @@ footer p{max-width:78ch}
       <text class="s-m" x="32" y="376">Out of scope for this page beyond the roofline comparison in section 06.</text>
 
       <text class="s-m" x="20" y="414">Matrix work reaches the NA through Metal 4 tensor ops: mpp::tensor_ops::matmul2d over metal::tensor operands.</text>
-      <text class="s-m" x="20" y="432">Verified reachable from mx.fast.metal_kernel, bit-exact against mx.matmul — no framework rebuild needed.</text>
+      <text class="s-m" x="20" y="432">Verified reachable from mx.fast.metal_kernel, bit-exact against mx.matmul; no framework rebuild needed.</text>
       <text class="s-m" x="20" y="450">Accepted operand types: fp16, bf16, int8, packed int4. fp8 does not exist anywhere in the 17F109 toolchain.</text>
     </svg>
     <figcaption><b>The path a tensor takes.</b> Weights and activations live in the 24 GB of unified memory. Reads pass through the system level cache and land in the ten GPU cores, and each core carries a Neural Accelerator that does the matrix arithmetic. The CPU cores draw from the same system level cache and the same DRAM, but they run ordinary code rather than Metal kernels. The Apple Neural Engine sits beside all of this and takes no part in the path. Section 02 measures every level of this picture.</figcaption>
   </figure>
 
   <h3>The nonstandard silicon: NAX and the ANE</h3>
-  <p>CPU cores, GPU cores and a cache hierarchy are standard architecture; every laptop has them. Apple silicon adds two kinds of specialized machine-learning hardware that are not standard, and telling them apart is where this page earns its keep &#8212; one of them is the reason an M5 runs LLMs as fast as it does, and the other cannot help this workload at all.</p>
+  <p>CPU cores, GPU cores and a cache hierarchy are standard architecture; every laptop has them. Apple silicon adds two kinds of specialized machine-learning hardware that are not standard. One of them is the reason an M5 runs LLMs as fast as it does. The other cannot help this workload at all.</p>
 
   <div class="tbl">
     <table>
@@ -255,7 +255,7 @@ footer p{max-width:78ch}
         <tr>
           <td class="na"><b>NAX</b><br><span class="dim">the matrix-multiply unit inside each GPU core</span></td>
           <td>A dedicated matrix unit inside <b>each GPU core</b>, new in the M5 generation, programmed from ordinary Metal shaders via Metal 4 tensor operations. Apple&#x27;s public headers call it the Neural Accelerator (NA); Apple&#x27;s MLX code calls it NAX. Both names mean the same silicon, and this page uses them interchangeably.</td>
-          <td><b>This is the performance story of the chip.</b> 15.4 TFLOPS fp16 &#8212; 2.5&#215; what the shader ALUs can do &#8212; reachable from a custom kernel bit-exact, verified here. Every prefill number in Part II rests on it.</td>
+          <td><b>This is the performance story of the chip.</b> 15.4 TFLOPS fp16, 2.5&#215; what the shader ALUs can do, reachable from a custom kernel bit-exact, verified here. Every prefill number in Part II rests on it.</td>
         </tr>
         <tr>
           <td class="ww"><b>ANE</b><br><span class="dim">the Apple Neural Engine, a separate machine-learning block beside the GPU</span></td>
@@ -322,7 +322,7 @@ footer p{max-width:78ch}
     <text class="s-l" x="975" y="301" fill="var(--ink)">MEASURED</text>
     <text class="s-l" x="12" y="344">FURTHEST &#183; SHARED WITH EVERY OTHER BLOCK ON THE CHIP</text>
     </svg>
-    <figcaption><b>Every row now carries a number from a three-round census on this machine</b> (<code>census/hierarchy_probe.py</code>, telemetry/hierarchy.csv, 2026-09-01; rounds agree to low single-digit percent except where noted in the log). The pointer-chase ladder: ~30 ns out to 128 KiB, ~54 ns at 256&#8211;512 KiB, ~80 ns at 1&#8211;4 MiB, ~200 ns in DRAM, plus a measured +47 ns/hop of address-translation cost by 128 MiB.<br><br><b>Threadgroups per core is set by allocation against a measured ~128 KiB pool</b>, not the ~60 KiB of the M1/M2 generation: fixed work is flat up to 8 KiB per threadgroup (16 resident) and steps down in close agreement with floor(128 KiB / allocation) &#8212; 32 KiB &#8594; ~4 resident per core. Three independent probes converge on the same figure: the chase knee at 128&#8594;256 KiB, the occupancy staircase, and per-threadgroup streams that run flat at one 128 KiB footprint per core and halve at two.<br><br><b>Threadgroup memory and L1 measure the same 29.9 ns.</b> Together with the shared ~128 KiB capacity, this is consistent with the unified dynamic on-chip pool Apple introduced in the M3 generation, where registers, threadgroup memory and L1 draw from one physical store.</figcaption>
+    <figcaption><b>Every row now carries a number from a three-round census on this machine</b> (<code>census/hierarchy_probe.py</code>, telemetry/hierarchy.csv, 2026-09-01; rounds agree to low single-digit percent except where noted in the log). The pointer-chase ladder: ~30 ns out to 128 KiB, ~54 ns at 256&#8211;512 KiB, ~80 ns at 1&#8211;4 MiB, ~200 ns in DRAM, plus a measured +47 ns/hop of address-translation cost by 128 MiB.<br><br><b>Threadgroups per core is set by allocation against a measured ~128 KiB pool</b>, not the ~60 KiB of the M1/M2 generation: fixed work is flat up to 8 KiB per threadgroup (16 resident) and steps down in close agreement with floor(128 KiB / allocation): 32 KiB &#8594; ~4 resident per core. Three independent probes converge on the same figure: the chase knee at 128&#8594;256 KiB, the occupancy staircase, and per-threadgroup streams that run flat at one 128 KiB footprint per core and halve at two.<br><br><b>Threadgroup memory and L1 measure the same 29.9 ns.</b> Together with the shared ~128 KiB capacity, this is consistent with the unified dynamic on-chip pool Apple introduced in the M3 generation, where registers, threadgroup memory and L1 draw from one physical store.</figcaption>
   </figure>
 
   <h3>What each level does in this page</h3>
@@ -333,7 +333,7 @@ footer p{max-width:78ch}
         <tr><td class="na">lane registers <span class="dim">&#215;10 files</span></td><td>section 04, the cooperative tensor</td><td>the accumulator never leaves them across the K loop, which is why accumulation costs no memory traffic</td></tr>
         <tr><td class="mm">threadgroup memory <span class="dim">&#215;10 pools</span></td><td>section 04 tile calculator; section 07 hd=256 wall</td><td><b>32 KB</b> caps the staged tile, which caps <span class="t" tabindex="0" data-def="Arithmetic intensity: FLOPs performed per byte moved from memory. The single quantity that decides whether an operation is limited by compute or by bandwidth.">arithmetic intensity</span>, which caps attainable TFLOPS</td></tr>
         <tr><td>L1 <span class="dim">&#215;10</span> / L2 <span class="dim">&#215;1 shared</span></td><td>the ~30 ns and ~54 ns rungs of the measured ladder</td><td>L1 holds 128&#8211;256 KiB per core; the next level holds 0.5&#8211;1 MiB as seen from one core. Per-threadgroup streams contend only mildly there (26 &#8594; 8 GB/s per threadgroup as footprints grow past the per-core on-chip pool)</td></tr>
-        <tr><td class="mm">system level cache <span class="dim">&#215;1</span></td><td>section 08, the MoE gather lane</td><td>a gather inside 6 MB runs at 29.5 GB/s instead of 7.0 — the 4× an expert-cache policy is chasing</td></tr>
+        <tr><td class="mm">system level cache <span class="dim">&#215;1</span></td><td>section 08, the MoE gather lane</td><td>a gather inside 6 MB runs at 29.5 GB/s instead of 7.0; that 4&#215; is the gain an expert-cache policy recovers</td></tr>
         <tr><td class="mm">DRAM <span class="dim">&#215;1</span></td><td>sections 05 and 08</td><td>120.4 GB/s is the decode ceiling and half of the ridge point</td></tr>
       </tbody>
     </table>
@@ -346,9 +346,9 @@ footer p{max-width:78ch}
       <thead><tr><th>Question</th><th>Probe</th><th>Answer</th></tr></thead>
       <tbody>
         <tr><td>latency at every level</td><td>single-thread pointer chase, 2 KiB &#8594; 128 MiB</td><td class="na">~30 / ~54 / ~80 / ~200 ns ladder with knees at 128&#8211;256 KiB, 0.5&#8211;1 MiB, 4&#8211;8 MiB</td></tr>
-        <tr><td>threadgroup memory vs device</td><td>identical chase staged in threadgroup memory</td><td class="na">29.85 ns &#8212; equal to L1; strided reads 617 vs 567 GB/s aggregate, a 9% edge</td></tr>
+        <tr><td>threadgroup memory vs device</td><td>identical chase staged in threadgroup memory</td><td class="na">29.85 ns, equal to L1; strided reads 617 vs 567 GB/s aggregate, a 9% edge</td></tr>
         <tr><td>physical pool per core</td><td>fixed work vs allocation, 1&#8594;32 KiB</td><td class="na">&#8776;128 KiB; flat to 8 KiB, then steps matching floor(128/alloc)</td></tr>
-        <tr><td>register pressure</td><td>independent FMA streams, 4&#8594;160 live floats/thread</td><td class="na">clean to 96 floats/thread; 1.35&#215; cost at 128, 2.7&#215; at 160 &#8212; a knee, not a file size</td></tr>
+        <tr><td>register pressure</td><td>independent FMA streams, 4&#8594;160 live floats/thread</td><td class="na">clean to 96 floats/thread; 1.35&#215; cost at 128, 2.7&#215; at 160: a knee, not a file size</td></tr>
         <tr><td>shared-level contention</td><td>private streams &#215; 1&#8594;20 threadgroups</td><td class="na">flat at one 128 KiB footprint per core; halves at two; 512 KiB footprints degrade 11.4 &#8594; 7.8 GB/s per threadgroup by 10</td></tr>
         <tr><td>SLC capacity vs TLB reach</td><td>full-random vs page-local chase at equal footprint</td><td class="na">the 4&#8594;8 MiB cliff is <b>capacity</b>: both curves climb it. Translation adds +11 ns at 64 MiB, +47 ns at 128 MiB</td></tr>
       </tbody>
@@ -361,31 +361,31 @@ footer p{max-width:78ch}
     <div class="ct">Latency at every level of the memory hierarchy</div>
     <div class="cs">Probes P1 and P7. One GPU thread chases a random cyclic pointer chain (128-byte nodes) through a working set of each size; the time per hop is the latency of the level the set fits in. The dashed control runs the same chase but confines each step to a 16 KiB page, which keeps address translation cheap.</div>
     <div id="ladderChart"></div>
-    <figcaption><b>What to read off:</b> four plateaus &#8212; ~30 ns out to 128 KiB, ~54 ns at 256&#8211;512 KiB, ~80 ns at 1&#8211;4 MiB, ~200 ns in DRAM. Where the solid line rises above the dashed one, from ~64 MiB, the extra cost is the TLB, not the cache.</figcaption>
+    <figcaption><b>What to read off:</b> four plateaus: ~30 ns out to 128 KiB, ~54 ns at 256&#8211;512 KiB, ~80 ns at 1&#8211;4 MiB, ~200 ns in DRAM. Where the solid line rises above the dashed one, from ~64 MiB, the extra cost is the TLB, not the cache.</figcaption>
   </figure>
 
   <figure>
     <div class="ct">The per-core on-chip pool, sized by an occupancy staircase</div>
     <div class="cs">Probe P4. 400 threadgroups of one simdgroup each run an identical fixed-length dependent FMA chain; the only variable is how much threadgroup memory each allocates. More allocation means fewer threadgroups resident per core at once, so the fixed work takes proportionally longer.</div>
     <div id="poolChart"></div>
-    <figcaption><b>What to read off:</b> flat to 8 KiB, then steps. The steps land where floor(128&nbsp;KiB / allocation) drops &#8212; the dashed model line &#8212; which sizes the pool at &#8776;128 KiB per core.</figcaption>
+    <figcaption><b>What to read off:</b> flat to 8 KiB, then steps. The steps land where floor(128&nbsp;KiB / allocation) drops (the dashed model line), which sizes the pool at &#8776;128 KiB per core.</figcaption>
   </figure>
 
   <figure>
     <div class="ct">The register knee</div>
-    <div class="cs">Probe P5. Each thread carries N independent FMA accumulators &#8212; N live registers by construction &#8212; and the cost per FMA slot is measured against N.</div>
+    <div class="cs">Probe P5. Each thread carries N independent FMA accumulators, which is N live registers by construction, and the cost per FMA slot is measured against N.</div>
     <div id="regChart"></div>
     <figcaption><b>What to read off:</b> cost falls as independent streams hide the pipeline latency, bottoms at <b>96 live floats per thread</b>, then rises 1.35&#215; at 128 and 2.7&#215; at 160 as register demand cuts residency or spills. The knee is a measured bound, not a file size: the compiler may spill before the physical file fills.</figcaption>
   </figure>
 
   <p class="dim" style="font-size:13.5px">Still open after the night: whether the 0.5&#8211;1 MiB level is per-core or shared (a one-core chase cannot tell), the register file's absolute size (the knee is a bound; the compiler may spill before the file fills), and peak threadgroup memory bandwidth (the 617 GB/s is loop-limited, a floor).</p>
-  <div class="src"><b>measured on this machine</b> <code>MTLDevice.maxThreadgroupMemoryLength</code> = 32,768 B &#183; <code>architecture</code> = <code>applegpu_g17g</code> &#183; <code>supportsFamily(Apple10)</code> = true &#183; 24 GiB unified, 18,186 MiB recommended working set<br><b>third-party</b> L1 8 KB per core, L2 ~1 MB shared across all cores, ~512 KB registers plus L1 per core, SLC ~24 MB on M1 Pro — philipturner/metal-benchmarks and Chips and Cheese, <b>M1 generation</b>, not re-measured on M5 &#183; <b>measured here</b> SLC gather window (telemetry/audit.csv, 2026-07-23) and the full hierarchy census (telemetry/hierarchy.csv, 2026-09-01), which supersedes the M1-generation figures where they disagree</div>
+  <div class="src"><b>measured on this machine</b> <code>MTLDevice.maxThreadgroupMemoryLength</code> = 32,768 B &#183; <code>architecture</code> = <code>applegpu_g17g</code> &#183; <code>supportsFamily(Apple10)</code> = true &#183; 24 GiB unified, 18,186 MiB recommended working set<br><b>third-party</b> L1 8 KB per core, L2 ~1 MB shared across all cores, ~512 KB registers plus L1 per core, SLC ~24 MB on M1 Pro, per philipturner/metal-benchmarks and Chips and Cheese, <b>M1 generation</b>, not re-measured on M5 &#183; <b>measured here</b> SLC gather window (telemetry/audit.csv, 2026-07-23) and the full hierarchy census (telemetry/hierarchy.csv, 2026-09-01), which supersedes the M1-generation figures where they disagree</div>
 </section>
 
 <!-- ========== 3 ========== -->
 <section>
   <div class="sh"><span class="sn">03</span><h2>Inside one GPU core</h2></div>
-  <p class="lede">One GPU core, not to be confused with a CPU core &#8212; they are separate blocks that share only the SLC and DRAM. Apple documents none of this. The structure below is the standard Apple GPU core arrangement, plus a datapath shape inferred by a third party from throughput on another part of this GPU generation. Only the aggregate figures are measured on M5.</p>
+  <p class="lede">One GPU core, not to be confused with a CPU core: they are separate blocks that share only the SLC and DRAM. Apple documents none of this. The structure below is the standard Apple GPU core arrangement, plus a datapath shape inferred by a third party from throughput on another part of this GPU generation. Only the aggregate figures are measured on M5.</p>
 
   <figure class="scroll">
     <svg viewBox="0 0 940 330" role="img" aria-label="One GPU core: four SIMD partitions of 32 lanes each, every partition carrying a share of the Neural Accelerator, with the ALU path and the matrix path shown as separate datapaths and separate ceilings.">
@@ -413,9 +413,9 @@ footer p{max-width:78ch}
       <text class="s-m" x="584" y="130" text-anchor="middle">identical</text>
       <text class="s-m" x="803" y="130" text-anchor="middle">identical</text>
 
-      <text class="s-l" x="20" y="240">PER CORE, PER CYCLE — INFERRED</text>
-      <text class="s-m" x="20" y="258">4 partitions × 128 fp16 MAC = 512 MAC = 1,024 FLOPS per core per cycle — not confirmed on M5</text>
-      <text class="s-l" x="20" y="286">WHAT THIS REPO MEASURED — M5</text>
+      <text class="s-l" x="20" y="240">PER CORE, PER CYCLE · INFERRED</text>
+      <text class="s-m" x="20" y="258">4 partitions × 128 fp16 MAC = 512 MAC = 1,024 FLOPS per core per cycle; not confirmed on M5</text>
+      <text class="s-l" x="20" y="286">WHAT THIS REPO MEASURED · M5</text>
       <text class="s-n" x="20" y="304">15.4 TFLOPS fp16 across 10 cores = 1.54 TFLOPS per core, against a 6.1 TFLOPS shader ALU ceiling</text>
       <text class="s-m" x="20" y="322">The per-cycle figure above is a third-party inference for this GPU generation, not an M5 measurement.</text>
     </svg>
@@ -423,13 +423,13 @@ footer p{max-width:78ch}
   </figure>
 
   <div class="call">
-    <p><b>Measured on M5, int8 reaches 18.6 TOPS against 15.4 TFLOPS fp16.</b> Both come from this repo's census. Packed int4 is a first-class operand type in the API and has not yet been characterised at rate, which is the open item — not any comparison against a different part.</p>
+    <p><b>Measured on M5, int8 reaches 18.6 TOPS against 15.4 TFLOPS fp16.</b> Both come from this repo's census. Packed int4 is a first-class operand type in the API and has not yet been characterised at rate. That rate is the open item, not any comparison against a different part.</p>
   </div>
 </section>
 
 <!-- ========== 4 ========== -->
 <section>
-  <div class="sh"><span class="sn">04</span><h2>How a matmul is actually split</h2></div>
+  <div class="sh"><span class="sn">04</span><h2>How a matmul is split</h2></div>
   <p class="lede">C = A · B, with C of shape M × N. The decomposition is the same at every level: <b>a horizontal band of A meets a vertical band of B, and their intersection is a tile of C</b>. That shape recurses four times, and the only things that change are the tile sizes and where the operands live.</p>
 
   <figure class="scroll">
@@ -473,7 +473,7 @@ footer p{max-width:78ch}
       <text class="s-n" x="40" y="462">solid A band = every byte of A this threadgroup will ever read &#183; darker = the BK chunk staged right now</text>
       <text class="s-b" x="40" y="478">solid B band = every byte of B this threadgroup will ever read &#183; darker = the BK chunk staged right now</text>
     </svg>
-    <figcaption><b>The bands are the whole story.</b> A threadgroup that owns one BM × BN tile of C reads only those BM rows of A and those BN columns of B — nothing else in either matrix. Those bands are far too large for the 32 KB of threadgroup memory, so the kernel walks them in chunks of BK, staging one <code>BM × BK</code> piece of A and one <code>BK × BN</code> piece of B at a time and accumulating into the tile.</figcaption>
+    <figcaption><b>The bands are the whole story.</b> A threadgroup that owns one BM × BN tile of C reads only those BM rows of A and those BN columns of B, and nothing else in either matrix. Those bands are far too large for the 32 KB of threadgroup memory, so the kernel walks them in chunks of BK, staging one <code>BM × BK</code> piece of A and one <code>BK × BN</code> piece of B at a time and accumulating into the tile.</figcaption>
   </figure>
 
   <h3>Why the tile size is the whole design</h3>
@@ -563,7 +563,7 @@ footer p{max-width:78ch}
 
 <!-- ========== 1 ========== -->
 <section>
-  <div class="sh"><span class="sn">05</span><h2>The one number that decides everything</h2></div>
+  <div class="sh"><span class="sn">05</span><h2>The ridge point</h2></div>
   <p class="lede">This repo’s census measured two ceilings independently. Their ratio is the ridge point, and it sorts every operation in an LLM into one of two regimes before any kernel is written.</p>
 
   <div class="spec">
@@ -597,7 +597,7 @@ footer p{max-width:78ch}
   </div>
 
   <h3>The same ridge, measured independently on a larger M5</h3>
-  <p>Bryngelson measures all three processors on an M5 part. The absolute roofs are about twice this repo's base-M5 figures, consistent with a larger M5 configuration, but <b>the GPU ridge agrees to within 5%</b> — which is the number this whole page turns on.</p>
+  <p>Bryngelson measures all three processors on an M5 part. The absolute roofs are about twice this repo's base-M5 figures, consistent with a larger M5 configuration, but <b>the GPU ridge agrees to within 5%</b>, and the ridge is the number every conclusion in Part II rests on.</p>
   <div class="tbl">
     <table>
       <thead><tr><th>Device</th><th class="n">Compute roof</th><th class="n">Bandwidth roof</th><th class="n">Ridge</th></tr></thead>
@@ -605,7 +605,7 @@ footer p{max-width:78ch}
         <tr><td>ANE <span class="dim">measured, their part</span></td><td class="n">10.2 TFLOP/s matmul<br><span class="dim">18.8 conv</span></td><td class="n">24.1 GB/s <span class="dim">standalone</span></td><td class="n ww">424</td></tr>
         <tr><td>GPU <span class="dim">measured, their part</span></td><td class="n">30.9 TFLOP/s</td><td class="n">229.7 GB/s</td><td class="n na">134</td></tr>
         <tr><td>CPU <span class="dim">measured, their part</span></td><td class="n">1.9 TFLOP/s</td><td class="n">130.4 GB/s</td><td class="n">15</td></tr>
-        <tr class="hi"><td><b>GPU — this repo, base M5</b></td><td class="n">15.4 TFLOP/s</td><td class="n">120.4 GB/s</td><td class="n">128</td></tr>
+        <tr class="hi"><td><b>GPU · this repo, base M5</b></td><td class="n">15.4 TFLOP/s</td><td class="n">120.4 GB/s</td><td class="n">128</td></tr>
       </tbody>
     </table>
   </div>
@@ -621,22 +621,22 @@ footer p{max-width:78ch}
         <tr><td>Decode attention <span class="dim">GQA, 32k KV</span></td><td class="n">&lt; 8</td><td class="mm">memory · KV streaming</td><td class="n">—</td><td class="n mm">64% of BW roof</td></tr>
         <tr><td>Decode GEMV <span class="dim">int4 weights, B=1</span></td><td class="n">4.0</td><td class="mm">memory · weight streaming</td><td class="n">0.48 TFLOPS</td><td class="n ww">3.1%</td></tr>
         <tr><td>Decode GEMV <span class="dim">fp16 weights, B=1</span></td><td class="n">1.0</td><td class="mm">memory · weight streaming</td><td class="n">0.12 TFLOPS</td><td class="n ww">0.8%</td></tr>
-        <tr><td>MoE expert gather</td><td class="n">&lt; 1</td><td class="ww">memory · random access</td><td class="n">7 GB/s floor</td><td class="n ww">≈0%</td></tr>
+        <tr><td>MoE expert gather</td><td class="n">&lt; 1</td><td class="ww">memory · random access</td><td class="n">7.0 GB/s floor</td><td class="n ww">≈0%</td></tr>
       </tbody>
     </table>
   </div>
 
   <div class="call b">
-    <p><b>This is the whole answer to "how does it parallelize efficiently".</b> It parallelizes two completely different ways, because the two phases are limited by different silicon.</p>
-    <p><b>Prefill</b> has thousands of query positions to work on at once. Tiles are large, staged bytes get reused many times over, arithmetic intensity clears 128, and the job is to keep 40 Neural Accelerators fed. Parallelism is over output tiles.</p>
-    <p><b>Decode</b> has one query position. There is nothing to batch over, every weight is read once and used twice, and the job is to move bytes. Parallelism is over the reduction — split-K across the KV length — not over output. The NA cannot help.</p>
+    <p><b>The two phases parallelize in two different ways, because they are limited by different silicon.</b></p>
+    <p><b>Prefill</b> has thousands of query positions to work on at once. Tiles are large, staged bytes get reused many times over, arithmetic intensity clears 128, and the job is to keep the ten Neural Accelerators fed. Parallelism is over output tiles.</p>
+    <p><b>Decode</b> has one query position. There is nothing to batch over, every weight is read once and used twice, and the job is to move bytes. Parallelism is over the reduction, split-K across the KV length, not over the output. The NA cannot help.</p>
   </div>
 </section>
 
 <!-- ========== 6 ========== -->
 <section>
   <div class="sh"><span class="sn">07</span><h2>The prefill path, with real tiles</h2></div>
-  <p class="lede">MLX ships two prefill attention kernel families. On M5 the NAX family is selected whenever <code>metal::is_nax_available()</code>, and it instantiates a fixed set of <span class="t" tabindex="0" data-term="bq / bk / bd" data-def="bq, bk and bd are the query, key and head-width tile sizes a kernel is compiled for; hd is the head dimension of the attention operation itself.">tile shapes</span>. The shapes it does not instantiate are where the engineering is.</p>
+  <p class="lede">MLX ships two prefill attention kernel families. On M5 the NAX family is selected whenever <code>metal::is_nax_available()</code>, and it instantiates a fixed set of <span class="t" tabindex="0" data-term="bq / bk / bd" data-def="bq, bk and bd are the query, key and head-width tile sizes a kernel is compiled for; hd is the head dimension of the attention operation itself.">tile shapes</span>. The shapes it does not instantiate are the open work.</p>
 
   <figure class="scroll">
     <svg viewBox="0 0 940 340" role="img" aria-label="The NAX prefill attention tiling: a 64 by 32 query-key tile staged in threadgroup memory, and the head dimension 256 case which needs 64 kilobytes against a 32 kilobyte limit.">
@@ -648,7 +648,7 @@ footer p{max-width:78ch}
       <text class="s-m" x="34" y="116">Q tile 64 × bd staged in threadgroup memory</text>
       <text class="s-m" x="34" y="134">K tile 32 × bd staged, looped over the sequence</text>
       <text class="s-m" x="34" y="152">scores 64 × 32 held as a cooperative tensor</text>
-      <text class="s-n" x="34" y="170">at bd=128: (64+32) × 128 × 2 B = 24.0 KB — fits</text>
+      <text class="s-n" x="34" y="170">at bd=128: (64+32) × 128 × 2 B = 24.0 KB: fits</text>
 
       <rect x="470" y="26" width="450" height="150" rx="3" fill="var(--wall-wash)" stroke="var(--wall)" stroke-width="1.6" stroke-dasharray="6 4"/>
       <text class="s-l" x="484" y="46">THE hd=256 WALL</text>
@@ -658,7 +658,7 @@ footer p{max-width:78ch}
       <text class="s-m" x="484" y="140">MLX therefore does not instantiate bd=256 on the NA path,</text>
       <text class="s-m" x="484" y="158">and hd=256 falls back to two separate mx.matmul calls plus softmax</text>
 
-      <text class="s-l" x="20" y="212">WHAT HAPPENS AT hd=256 TODAY — MEASURED</text>
+      <text class="s-l" x="20" y="212">WHAT HAPPENS AT hd=256 TODAY · MEASURED</text>
       <rect x="20" y="222" width="290" height="76" rx="3" fill="var(--surface-2)" stroke="var(--ink)" stroke-width="1.2"/>
       <text class="s-t" x="34" y="244">unfused fallback</text>
       <text class="s-m" x="34" y="262">two mx.matmul on the NA + softmax</text>
@@ -667,7 +667,7 @@ footer p{max-width:78ch}
       <rect x="326" y="222" width="290" height="76" rx="3" fill="var(--wall-wash)" stroke="var(--wall)" stroke-width="1.3"/>
       <text class="s-t" x="340" y="244">fused simdgroup kernel, bd=256</text>
       <text class="s-m" x="340" y="262">correct, but computes on general ALUs</text>
-      <text class="s-w" x="340" y="282">2.52 / 2.44 TFLOPS · 0.37× — a regression</text>
+      <text class="s-w" x="340" y="282">2.52 / 2.44 TFLOPS · 0.37×: a regression</text>
 
       <rect x="632" y="222" width="288" height="76" rx="3" fill="var(--na-wash)" stroke="var(--na)" stroke-width="1.5"/>
       <text class="s-t" x="646" y="244">campaign #3 seed · NA-path flash</text>
@@ -679,12 +679,12 @@ footer p{max-width:78ch}
     <figcaption><b>Threadgroup memory is the binding constraint on tile choice, not registers or occupancy.</b> The NA's preferred 64×32 tile is fixed by MLX; the head width is what pushes the staged footprint past 32 KB. Retiling to roughly bq=32/bk=8 brings hd=256 back under the limit, which is the work campaign #3 exists to search.</figcaption>
   </figure>
 
-  <div class="src"><b>measured</b> next-steps.md §NAX dispatch — MLX v0.32.0 built from source, patch retained at docs/mlx-hd256-attempt.patch · <b>read from source</b> MLX excludes hd=80 from the NA path by name (<code>q.shape(3) != 80</code>) for the same reason</div>
+  <div class="src"><b>measured</b> next-steps.md §NAX dispatch · MLX v0.32.0 built from source, patch retained at docs/mlx-hd256-attempt.patch · <b>read from source</b> MLX excludes hd=80 from the NA path by name (<code>q.shape(3) != 80</code>) for the same reason</div>
 </section>
 
 <!-- ========== 7 ========== -->
 <section>
-  <div class="sh"><span class="sn">08</span><h2>The decode path, where the bytes go</h2></div>
+  <div class="sh"><span class="sn">08</span><h2>The decode path</h2></div>
   <p class="lede">One query token per pass. The parallelism has to come from somewhere other than the output, because there is only one row of output.</p>
 
   <figure class="scroll">
@@ -708,7 +708,7 @@ footer p{max-width:78ch}
       <g stroke="var(--mem)" stroke-width="1.4" fill="none">
         <path d="M264 76 L264 104"/><path d="M448 76 L448 104"/><path d="M632 76 L632 104"/><path d="M824 76 L824 104"/>
       </g>
-      <text class="s-l" x="176" y="122">SPLIT-K · ONE THREADGROUP PER CHUNK — THIS IS THE PARALLELISM</text>
+      <text class="s-l" x="176" y="122">SPLIT-K · ONE THREADGROUP PER CHUNK · THE ONLY PARALLEL AXIS</text>
       <g>
         <rect x="176" y="130" width="176" height="42" rx="2" fill="var(--surface-2)" stroke="var(--ink)" stroke-width="1.2"/>
         <text class="s-m" x="264" y="156" text-anchor="middle">partial max, sum, out</text>
@@ -739,13 +739,13 @@ footer p{max-width:78ch}
       <tbody>
         <tr><td>Qwen GQA, 32k KV</td><td class="n mm">64%</td><td>the long-context regime where attention dominates decode</td></tr>
         <tr><td>gpt-oss hd=64, many heads</td><td class="n">49%</td><td>short heads, launch overhead a larger share</td></tr>
-        <tr><td>MoE FFN, MLX path</td><td class="n ww">38–45%</td><td>expert gather runs against the 7 GB/s random-access floor</td></tr>
+        <tr><td>MoE FFN, MLX path</td><td class="n ww">38–45%</td><td>expert gather runs against the 7.0 GB/s random-access floor</td></tr>
       </tbody>
     </table>
   </div>
 
   <div class="call">
-    <p><b>The MoE gather is the largest single structural loss on this chip.</b> Streaming reads sustain 120 GB/s; random gathers collapse to 7 GB/s, a 17× cliff. Any kernel that turns scattered expert reads into contiguous streams of a megabyte or more is recovering that factor directly, and that is worth more than any arithmetic change available in decode.</p>
+    <p><b>The MoE gather is the largest single structural loss on this chip.</b> Streaming reads sustain 120.4 GB/s; random gathers collapse to 7.0 GB/s, a 17× cliff. Any kernel that turns scattered expert reads into contiguous streams of a megabyte or more is recovering that factor directly, and that is worth more than any arithmetic change available in decode.</p>
   </div>
 </section>
 
@@ -766,7 +766,7 @@ footer p{max-width:78ch}
     </table>
   </div>
   <div class="call w">
-    <p><b>The counterintuitive row is the third one.</b> The "unfused fallback" at hd=256 is not a slow path. It is two large matmuls that run on the Neural Accelerators. A fused simdgroup kernel that replaces it measured <b>0.37×</b> — correct, and 2.7× slower — because it trades NA silicon for ALU silicon. Fusion is not automatically a win when the operands sit on different datapaths.</p>
+    <p><b>The counterintuitive row is the third one.</b> The "unfused fallback" at hd=256 is not a slow path. It is two large matmuls that run on the Neural Accelerators. A fused simdgroup kernel that replaces it measured <b>0.37×</b>: correct, and 2.7× slower, because it trades NA silicon for ALU silicon. Fusion is not automatically a win when the operands sit on different datapaths.</p>
   </div>
 </section>
 
@@ -781,7 +781,7 @@ footer p{max-width:78ch}
         <tr><td>SLC effective size</td><td class="na">measured</td><td>4&#8211;8 MiB at ~80 ns from the chase ladder; capacity, not TLB, per the page-local control</td></tr>
         <tr><td>GPU clock under sustained NA load</td><td class="ww">not measured</td><td>needed to convert the 15.4 TFLOPS aggregate into a per-cycle figure for this part</td></tr>
         <tr><td>fp8</td><td>ruled out</td><td>absent from the 17F109 toolchain at the API level</td></tr>
-        <tr><td><b>ANE as a prefill target</b></td><td class="na">open, not closed</td><td>measured 13× more energy efficient on M5 and faster on compute-bound work; blocked by no MLX path, no bf16, and an unsupported private API — not by performance</td></tr>
+        <tr><td><b>ANE as a prefill target</b></td><td class="na">open, not closed</td><td>measured 13× more energy efficient on M5 and faster on compute-bound work; blocked by no MLX path, no bf16, and an unsupported private API, not by performance</td></tr>
       </tbody>
     </table>
   </div>
@@ -799,13 +799,13 @@ footer p{max-width:78ch}
         <tr>
           <td class="n na">1</td>
           <td><b>Contiguous expert gather for MoE</b></td>
-          <td>Random gather measures <b>7.0 GB/s</b> against <b>120.4 GB/s</b> streaming — a <b>17× cliff</b>, the largest structural loss on the chip. Decode is bandwidth-bound, so this sits directly on the critical path. MoE decode currently runs at 38–45% of the bandwidth roofline.</td>
+          <td>Random gather measures <b>7.0 GB/s</b> against <b>120.4 GB/s</b> streaming: a <b>17× cliff</b>, the largest structural loss on the chip. Decode is bandwidth-bound, so this sits directly on the critical path. MoE decode currently runs at 38–45% of the bandwidth roofline.</td>
           <td>kernel work; the target shape is already known</td>
         </tr>
         <tr>
           <td class="n na">2</td>
           <td><b>Audit MLX's GEMM tile sizes against the intensity bound</b></td>
-          <td>Section 04 derives <code>AI = BM·BN/(BM+BN)</code>, so a square tile must be <b>256×256</b> to reach the 128 FLOP/byte ridge. A 128×128 tile caps out at AI 64, which is <b>50% of peak by tiling alone</b>. If MLX ships smaller tiles than the bound allows, prefill GEMMs are leaving throughput on the floor for a reason that is arithmetic, not engineering.</td>
+          <td>Section 04 derives <code>AI = BM·BN/(BM+BN)</code>, so a square tile must be <b>256×256</b> to reach the 128 FLOP/byte ridge. A 128×128 tile caps out at AI 64, which is <b>50% of peak by tiling alone</b>. If MLX ships smaller tiles than the bound allows, prefill GEMMs lose throughput for a reason that is arithmetic, not engineering.</td>
           <td>a source read plus one sweep</td>
         </tr>
         <tr>
@@ -829,16 +829,16 @@ footer p{max-width:78ch}
         
         <tr>
           <td class="n">6</td>
-          <td><b>Separate cache residency from TLB reach &#8212; DONE</b></td>
+          <td><b>Separate cache residency from TLB reach · DONE</b></td>
           <td>the gather window is capacity; translation costs appear only from ~64 MiB, so lane 1 should size contiguous blocks against the 4&#8211;8 MiB SLC window</td>
-          <td>done — census probe P7, 2026-09-01</td>
+          <td>done: census probe P7, 2026-09-01</td>
         </tr>
       </tbody>
     </table>
   </div>
 
   <div class="call b">
-    <p><b>The two lanes worth starting with are 1 and 2, and they are opposite halves of the same picture.</b> Lane 1 moves bytes on the bandwidth-bound side where decode lives. Lane 2 moves arithmetic intensity on the compute-bound side where prefill lives. Everything else on this list is either already running, cheap insurance, or a measurement that narrows a question rather than moving a number.</p>
+    <p><b>The two lanes worth starting with are 1 and 2, and they are opposite halves of the same picture.</b> Lane 1 moves bytes on the bandwidth-bound side where decode lives. Lane 2 moves arithmetic intensity on the compute-bound side where prefill lives. Everything else on this list is either already running, a low-cost check, or a measurement that narrows a question rather than moving a number.</p>
   </div>
 </section>
 
@@ -888,13 +888,13 @@ const T=(x,y,s,c,an)=>{const e=S("text",{x,y,class:c||"s-m"});if(an)e.setAttribu
       <div class="tbl"><table><tbody>
         <tr><td>staged per BK step</td><td class="n" style="color:${fits?'var(--mem)':'var(--wall)'};font-weight:700">
             ${(staged/1024).toFixed(1)} KB</td>
-            <td>${fits?'fits the 32 KB budget':'<b style="color:var(--wall)">EXCEEDS 32 KB — will not compile</b>'}</td></tr>
+            <td>${fits?'fits the 32 KB budget':'<b style="color:var(--wall)">EXCEEDS 32 KB: will not compile</b>'}</td></tr>
         <tr><td>arithmetic intensity</td><td class="n" style="font-weight:700">${ai.toFixed(0)}</td>
             <td>FLOP/byte &#183; ridge is ${RIDGE.toFixed(0)} ${ai>=RIDGE?'<b style="color:var(--na)">&#8594; compute-bound</b>':'<b style="color:var(--mem)">&#8594; bandwidth-bound</b>'}</td></tr>
         <tr><td>attainable</td><td class="n" style="font-weight:700${fits?'':';opacity:.4'}">${att.toFixed(1)} TF</td>
-            <td${fits?'':' style="opacity:.55"'}>${pct.toFixed(0)}% of the 15.4 TFLOPS NA peak${fits?'':' &#8212; <b style="color:var(--wall);opacity:1">unreachable: this tile does not fit</b>'}</td></tr>
+            <td${fits?'':' style="opacity:.55"'}>${pct.toFixed(0)}% of the 15.4 TFLOPS NA peak${fits?'':' · <b style="color:var(--wall);opacity:1">unreachable: this tile does not fit</b>'}</td></tr>
       </tbody></table></div>
-      <div style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 4px">occupancy against the measured ~128 KiB per-core on-chip pool: <b style="color:${fits?(Math.floor(131072/staged)>1?'var(--mem)':'var(--warn)'):'var(--wall)'}">${fits?Math.floor(131072/staged)+" resident threadgroup"+(Math.floor(131072/staged)>1?"s":"")+" per core":"0 — does not fit"}</b>${fits&&Math.floor(131072/staged)===1?" — nothing to hide memory latency behind":""}</div>
+      <div style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 4px">occupancy against the measured ~128 KiB per-core on-chip pool: <b style="color:${fits?(Math.floor(131072/staged)>1?'var(--mem)':'var(--warn)'):'var(--wall)'}">${fits?Math.floor(131072/staged)+" resident threadgroup"+(Math.floor(131072/staged)>1?"s":"")+" per core":"0: does not fit"}</b>${fits&&Math.floor(131072/staged)===1?"; nothing to hide memory latency behind":""}</div>
       <div style="height:26px;background:var(--surface-2);border:1px solid var(--rule);border-radius:2px;overflow:hidden;margin-top:4px">
         <div style="height:100%;width:${Math.min(100,pct).toFixed(1)}%;background:${!fits?'var(--wall)':(ai>=RIDGE?'var(--na)':'var(--mem)')};opacity:${fits?1:.35}"></div>
       </div>`;
@@ -938,7 +938,7 @@ const T2=T;
     [[2,"2K"],[32,"32K"],[256,"256K"],[2048,"2M"],[16384,"16M"],[131072,"128M"]].forEach(([v,l])=>
       sv.appendChild(T2(A.x(v,2,131072),H-B+18,l,"s-m","middle")));
     sv.appendChild(T2((L+W-R)/2,H-B+38,"working set (KiB, log)","s-t","middle"));
-    {const yl=S("text",{x:16,y:(18+H-B)/2,class:"s-t","text-anchor":"middle",transform:"rotate(-90 16 "+((18+H-B)/2)+")"});yl.textContent="latency \u2014 ns per hop";sv.appendChild(yl);}
+    {const yl=S("text",{x:16,y:(18+H-B)/2,class:"s-t","text-anchor":"middle",transform:"rotate(-90 16 "+((18+H-B)/2)+")"});yl.textContent="latency (ns per hop)";sv.appendChild(yl);}
     // level bands
     [["L1",2,128],["L2",256,512],["SLC",1024,4096],["DRAM",8192,131072]].forEach(([n,a,b])=>{
       sv.appendChild(T2((A.x(a,2,131072)+A.x(b,2,131072))/2,T+12,n,"s-l","middle"));});
@@ -961,7 +961,7 @@ const T2=T;
       sv.appendChild(T2(L-8,A.y(v,0.8,4.2)+4,"x"+v,"s-m","end"));});
     [1,4,8,12,16,20,24,28,32].forEach(v=>sv.appendChild(T2(A.xl(v,0,33),H-B+18,String(v),"s-m","middle")));
     sv.appendChild(T2((L+W-R)/2,H-B+38,"threadgroup-memory allocation (KiB)","s-t","middle"));
-    {const yl=S("text",{x:16,y:(18+H-B)/2,class:"s-t","text-anchor":"middle",transform:"rotate(-90 16 "+((18+H-B)/2)+")"});yl.textContent="time for fixed work \u2014 \u00d7 baseline";sv.appendChild(yl);}
+    {const yl=S("text",{x:16,y:(18+H-B)/2,class:"s-t","text-anchor":"middle",transform:"rotate(-90 16 "+((18+H-B)/2)+")"});yl.textContent="time for fixed work (\u00d7 baseline)";sv.appendChild(yl);}
     // model: 16/min(16,floor(128/kb))
     const model=[];
     for(let kb=1;kb<=32;kb+=0.25){
@@ -988,7 +988,7 @@ const T2=T;
       sv.appendChild(T2(L-8,A.y(v,0,16)+4,String(v),"s-m","end"));});
     [4,32,64,96,128,160].forEach(v=>sv.appendChild(T2(A.xl(v,0,168),H-B+18,String(v),"s-m","middle")));
     sv.appendChild(T2((L+W-R)/2,H-B+38,"live floats per thread","s-t","middle"));
-    {const yl=S("text",{x:16,y:(18+H-B)/2,class:"s-t","text-anchor":"middle",transform:"rotate(-90 16 "+((18+H-B)/2)+")"});yl.textContent="cost per FMA slot \u2014 ns";sv.appendChild(yl);}
+    {const yl=S("text",{x:16,y:(18+H-B)/2,class:"s-t","text-anchor":"middle",transform:"rotate(-90 16 "+((18+H-B)/2)+")"});yl.textContent="cost per FMA slot (ns)";sv.appendChild(yl);}
     sv.appendChild(S("line",{x1:A.xl(96,0,168),y1:T,x2:A.xl(96,0,168),y2:H-B,stroke:"var(--na)","stroke-width":1.2,"stroke-dasharray":"5 4"}));
     sv.appendChild(T2(A.xl(96,0,168)+6,T+14,"knee: 96 clean","s-n"));
     poly(sv,P5.map(p=>[A.xl(p[0],0,168),A.y(p[1],0,16)]),"var(--mem)");
@@ -1018,7 +1018,7 @@ const T2=T;
     s.appendChild(S("line",{x1:L,y1:Y(v),x2:W-R,y2:Y(v),stroke:"var(--rule-soft)","stroke-width":1}));
     s.appendChild(T(L-8,Y(v)+4,v>=1?v.toFixed(1):v.toFixed(2),"s-m","end"));
   });
-  s.appendChild(T((L+W-R)/2,H-B+38,"arithmetic intensity — FLOP per byte","s-t","middle"));
+  s.appendChild(T((L+W-R)/2,H-B+38,"arithmetic intensity (FLOP per byte)","s-t","middle"));
   const yl=S("text",{x:18,y:(Tp+H-B)/2,class:"s-t","text-anchor":"middle",
     transform:`rotate(-90 18 ${(Tp+H-B)/2})`}); yl.textContent="attainable TFLOPS"; s.appendChild(yl);
 
