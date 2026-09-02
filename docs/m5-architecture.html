@@ -135,6 +135,17 @@ td code{font-size:12.4px}
   border-left:2px solid var(--rule);padding-left:14px;margin:16px 0;line-height:1.85}
 .src b{color:var(--ink-soft);font-weight:500}
 
+
+/* ---------- term tooltips (matches personal-website experiments) ---------- */
+.t{border-bottom:1px dotted var(--ink-faint);cursor:help;text-decoration:none}
+.t:hover{border-bottom-color:var(--na);color:var(--na)}
+#tip{position:fixed;z-index:99;max-width:340px;background:var(--surface);
+  border:1px solid var(--rule);border-radius:4px;padding:11px 13px;
+  font:13px/1.55 "Public Sans",sans-serif;color:var(--ink);
+  box-shadow:var(--lift);opacity:0;visibility:hidden;transition:opacity .12s;
+  pointer-events:none;text-transform:none;letter-spacing:normal}
+#tip.on{opacity:1;visibility:visible}
+#tip b{color:var(--na)}
 footer{border-top:2px solid var(--ink);padding-top:24px;margin-top:70px;font-size:13.4px;color:var(--ink-faint)}
 footer a{color:var(--mem)}
 footer p{max-width:78ch}
@@ -161,7 +172,7 @@ footer p{max-width:78ch}
   <div class="tbl">
     <table>
       <tbody>
-        <tr><td class="na"><b>Part I &#183; the hardware</b></td><td>A ~30 / 54 / 80 / 200 ns latency ladder; a ~128 KiB per-core on-chip pool that three independent probes agree on; threadgroup memory that is L1 with a name; an SLC whose 4&#8211;8 MiB window is capacity, not TLB; per-core Neural Accelerators at 15.4 TFLOPS fp16, driven bit-exact from ordinary Metal kernels.</td></tr>
+        <tr><td class="na"><b>Part I &#183; the hardware</b></td><td>A ~30 / 54 / 80 / 200 ns latency ladder; a ~128 KiB per-core on-chip pool that three independent probes agree on; threadgroup memory that is L1 with a name; an <span class="t" tabindex="0" data-def="System Level Cache: a cache shared across the whole chip, between the GPU and main memory. Measured here at 4&#8211;8 MiB effective for GPU access.">SLC</span> whose 4&#8211;8 MiB window is capacity, not TLB; per-core Neural Accelerators at 15.4 TFLOPS fp16, driven bit-exact from ordinary Metal kernels.</td></tr>
         <tr><td class="na"><b>Part II &#183; the LLM</b></td><td>15.4 TFLOPS over 120.4 GB/s puts the ridge at 128 FLOP/byte. Prefill clears it and belongs to the Neural Accelerators; decode sits 30&#8211;100&#215; below it and belongs to the memory system. Tile intensity is BM&#183;BN/(BM+BN) &#8212; arithmetic, not art &#8212; and the ranked lanes at the end follow from the numbers in Part I.</td></tr>
       </tbody>
     </table>
@@ -195,21 +206,9 @@ footer p{max-width:78ch}
 
   <p><b>Neither name means the ANE.</b> The NA/NAX units live <i>inside</i> the GPU cores and arrived with M5; the ANE is a separate block beside the GPU, present since 2017.</p>
 
-  <p>The silicon gate is the GPU architecture generation: the units are present from <b>generation 17</b>, which is the M5 and A19 family, and absent on everything before it.</p>
+  <p>The silicon gate is the GPU architecture generation: the units are present from <b>generation 17</b>, which is the M5 and <span class="t" tabindex="0" data-def="Apple&#x27;s iPhone 17 processor. Same GPU generation as M5 with per-core Neural Accelerators, but a different part for a different power envelope; its figures are not treated as predictive of M5.">A19</span> family, and absent on everything before it.</p>
 
 
-  <h4>other abbreviations used below</h4>
-  <div class="tbl">
-    <table>
-      <tbody>
-        <tr><td><b>A19</b></td><td>Apple's iPhone 17 processor. Same GPU <i>generation</i> as M5 and it also carries per-core Neural Accelerators, but it is a different part for a different power envelope. Third-party work on it is cited once below, for the shape of the datapath only. Its throughput figures are not treated as predictive of M5.</td></tr>
-        <tr><td><b>SLC</b></td><td>System Level Cache. A cache shared across the whole chip, sitting between the GPU and main memory. Its size sets the working-set threshold beyond which data must be re-fetched from DRAM. Apple does not publish it for M5.</td></tr>
-        <tr><td><b>arithmetic intensity</b></td><td>FLOPs performed per byte moved from memory. The single quantity that decides whether an operation is limited by compute or by bandwidth.</td></tr>
-        <tr><td><b>GEMV</b></td><td>Matrix times <i>vector</i>. What a matrix multiply degenerates into at batch size 1, which is what decode is.</td></tr>
-        <tr><td><b>hd, bq, bk, bd</b></td><td>Head dimension; and the query, key and head-width tile sizes a kernel is compiled for.</td></tr>
-      </tbody>
-    </table>
-  </div>
 </section>
 
 <div class="sh" style="border-top-width:4px"><span class="sn">PART I</span><h2>The hardware, measured</h2></div>
@@ -330,7 +329,7 @@ footer p{max-width:78ch}
       <thead><tr><th>Level</th><th>Where it appears</th><th>What it decides</th></tr></thead>
       <tbody>
         <tr><td class="na">lane registers <span class="dim">&#215;10 files</span></td><td>section 04, the cooperative tensor</td><td>the accumulator never leaves them across the K loop, which is why accumulation costs no memory traffic</td></tr>
-        <tr><td class="mm">threadgroup memory <span class="dim">&#215;10 pools</span></td><td>section 04 tile calculator; section 07 hd=256 wall</td><td><b>32 KB</b> caps the staged tile, which caps arithmetic intensity, which caps attainable TFLOPS</td></tr>
+        <tr><td class="mm">threadgroup memory <span class="dim">&#215;10 pools</span></td><td>section 04 tile calculator; section 07 hd=256 wall</td><td><b>32 KB</b> caps the staged tile, which caps <span class="t" tabindex="0" data-def="Arithmetic intensity: FLOPs performed per byte moved from memory. The single quantity that decides whether an operation is limited by compute or by bandwidth.">arithmetic intensity</span>, which caps attainable TFLOPS</td></tr>
         <tr><td>L1 <span class="dim">&#215;10</span> / L2 <span class="dim">&#215;1 shared</span></td><td>the ~30 ns and ~54 ns rungs of the measured ladder</td><td>L1 holds 128&#8211;256 KiB per core; the next level holds 0.5&#8211;1 MiB as seen from one core. Per-threadgroup streams contend only mildly there (26 &#8594; 8 GB/s per threadgroup as footprints grow past the per-core on-chip pool)</td></tr>
         <tr><td class="mm">system level cache <span class="dim">&#215;1</span></td><td>section 08, the MoE gather lane</td><td>a gather inside 6 MB runs at 29.5 GB/s instead of 7.0 — the 4× an expert-cache policy is chasing</td></tr>
         <tr><td class="mm">DRAM <span class="dim">&#215;1</span></td><td>sections 05 and 08</td><td>120.4 GB/s is the decode ceiling and half of the ridge point</td></tr>
@@ -572,7 +571,7 @@ footer p{max-width:78ch}
 
   <div class="call">
     <p><b>Prefill clears the ridge. Decode is not close.</b></p>
-    <p>A batch-1 decode GEMV does two FLOPs per weight. At fp16 that is <code>2 FLOP / 2 B = 1.0 FLOP/byte</code>. At 4-bit weights it is <code>2 FLOP / 0.5 B = 4.0 FLOP/byte</code>. Against a ridge of 128, decode sits <b>32× to 128× to the left of it</b>.</p>
+    <p>A batch-1 <span class="t" tabindex="0" data-term="GEMV" data-def="Matrix &#215; vector. What a matrix multiply degenerates into at batch size 1, which is what decode is.">decode GEMV</span> does two FLOPs per weight. At fp16 that is <code>2 FLOP / 2 B = 1.0 FLOP/byte</code>. At 4-bit weights it is <code>2 FLOP / 0.5 B = 4.0 FLOP/byte</code>. Against a ridge of 128, decode sits <b>32× to 128× to the left of it</b>.</p>
     <p>Attainable compute at that intensity is <code>120.4 GB/s × 4 = 0.48 TFLOPS</code>, which is <b>3.1% of the NA peak</b>. During decode the Neural Accelerators are structurally idle. No kernel recovers that; the arithmetic intensity of the problem forbids it.</p>
   </div>
 
@@ -610,7 +609,7 @@ footer p{max-width:78ch}
       <thead><tr><th>Regime</th><th class="n">Arithmetic intensity</th><th>Bound by</th><th class="n">Attainable</th><th class="n">NA utilisation</th></tr></thead>
       <tbody>
         <tr><td>Prefill attention <span class="dim">hd=64/128, long L</span></td><td class="n">&gt; 128</td><td class="na">compute · the NA</td><td class="n">13.4–13.7 TFLOPS</td><td class="n na">87–89%</td></tr>
-        <tr><td>Prefill attention <span class="dim">hd=256, MLX fallback</span></td><td class="n">&gt; 128</td><td class="na">compute · but untiled</td><td class="n">5.3–6.7 TFLOPS</td><td class="n">34–44%</td></tr>
+        <tr><td>Prefill attention <span class="dim"><span class="t" tabindex="0" data-term="hd / bq / bk / bd" data-def="bq, bk and bd are the query, key and head-width tile sizes a kernel is compiled for; hd is the head dimension of the attention operation itself.">hd=256</span>, MLX fallback</span></td><td class="n">&gt; 128</td><td class="na">compute · but untiled</td><td class="n">5.3–6.7 TFLOPS</td><td class="n">34–44%</td></tr>
         <tr><td>Decode attention <span class="dim">GQA, 32k KV</span></td><td class="n">&lt; 8</td><td class="mm">memory · KV streaming</td><td class="n">—</td><td class="n mm">64% of BW roof</td></tr>
         <tr><td>Decode GEMV <span class="dim">int4 weights, B=1</span></td><td class="n">4.0</td><td class="mm">memory · weight streaming</td><td class="n">0.48 TFLOPS</td><td class="n ww">3.1%</td></tr>
         <tr><td>Decode GEMV <span class="dim">fp16 weights, B=1</span></td><td class="n">1.0</td><td class="mm">memory · weight streaming</td><td class="n">0.12 TFLOPS</td><td class="n ww">0.8%</td></tr>
@@ -629,7 +628,7 @@ footer p{max-width:78ch}
 <!-- ========== 6 ========== -->
 <section>
   <div class="sh"><span class="sn">07</span><h2>The prefill path, with real tiles</h2></div>
-  <p class="lede">MLX ships two prefill attention kernel families. On M5 the NAX family is selected whenever <code>metal::is_nax_available()</code>, and it instantiates a fixed set of tile shapes. The shapes it does not instantiate are where the engineering is.</p>
+  <p class="lede">MLX ships two prefill attention kernel families. On M5 the NAX family is selected whenever <code>metal::is_nax_available()</code>, and it instantiates a fixed set of <span class="t" tabindex="0" data-term="bq / bk / bd" data-def="bq, bk and bd are the query, key and head-width tile sizes a kernel is compiled for; hd is the head dimension of the attention operation itself.">tile shapes</span>. The shapes it does not instantiate are where the engineering is.</p>
 
   <figure class="scroll">
     <svg viewBox="0 0 940 340" role="img" aria-label="The NAX prefill attention tiling: a 64 by 32 query-key tile staged in threadgroup memory, and the head dimension 256 case which needs 64 kilobytes against a 32 kilobyte limit.">
@@ -844,6 +843,7 @@ footer p{max-width:78ch}
 </footer>
 </div>
 
+<div id="tip" role="tooltip"></div><script>(function(){var tip=document.getElementById("tip"),cur=null;function show(el){var d=el.getAttribute("data-def");if(!d)return;cur=el;var lab=el.getAttribute("data-term")||el.textContent.trim();tip.innerHTML="<b>"+lab+"</b>: "+d;tip.classList.add("on");var r=el.getBoundingClientRect(),t=tip.getBoundingClientRect();var x=r.left+r.width/2-t.width/2;x=Math.max(10,Math.min(x,window.innerWidth-t.width-10));var y=r.bottom+9;if(y+t.height>window.innerHeight-10){y=r.top-t.height-9;}tip.style.left=x+"px";tip.style.top=Math.max(8,y)+"px";}function hide(){tip.classList.remove("on");cur=null;}document.querySelectorAll("[data-def]").forEach(function(el){el.removeAttribute("title");el.addEventListener("mouseenter",function(){show(el)});el.addEventListener("mouseleave",hide);el.addEventListener("focus",function(){show(el)});el.addEventListener("blur",hide);el.addEventListener("click",function(e){e.stopPropagation();cur===el?hide():show(el)});});document.addEventListener("click",hide);window.addEventListener("scroll",hide,{passive:true});document.addEventListener("keydown",function(e){if(e.key==="Escape")hide()})})();</script>
 <script>
 "use strict";
 const NS="http://www.w3.org/2000/svg";
