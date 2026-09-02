@@ -170,24 +170,18 @@ footer p{max-width:78ch}
 
 <!-- ========== 0 ========== -->
 <section>
-  <div class="sh"><span class="sn">00</span><h2>Three similar names, three different things</h2></div>
-  <p class="lede">Apple ships two unrelated matrix accelerators whose names differ by one word, and MLX adds a third name for its software path to one of them. Getting these confused makes every ceiling on this page wrong.</p>
+  <div class="sh"><span class="sn">00</span><h2>Two names that collide, and one that is different silicon</h2></div>
+  <p class="lede">Apple ships two unrelated matrix accelerators whose names differ by one word. The one inside the GPU cores goes by two names &#8212; NA in prose, NAX in code &#8212; and confusing it with the other block makes every ceiling on this page wrong.</p>
 
   <div class="tbl">
     <table>
       <thead><tr><th>Name</th><th>What it is</th><th>Reachable from MLX?</th><th>On this page</th></tr></thead>
       <tbody>
         <tr>
-          <td class="na"><b>NA</b><br><span class="dim">Neural Accelerator</span></td>
-          <td><b>Hardware.</b> A matrix-multiply unit inside <b>each GPU core</b>, new in the M5 generation. Programmed from ordinary Metal shaders via Metal 4 tensor operations.</td>
-          <td class="na">Yes — this is the fast path</td>
-          <td>Everything. 15.4 TFLOPS fp16.</td>
-        </tr>
-        <tr>
-          <td class="na"><b>NAX</b></td>
-          <td><b>Apple's name for the same thing, used in code.</b> MLX is written and maintained by Apple, and throughout MLX <b>NAX</b> names both the M5-generation Neural Accelerator hardware and the kernel family that drives it — "NAX devices", "NAX kernels", <code>is_nax_available()</code>. It does not appear in the public Metal or MPP headers, which say "Neural Accelerator" and expose the hardware as Metal 4 tensor operations. Same silicon, two Apple vocabularies.</td>
-          <td class="na">Yes — it is the fast path</td>
-          <td>Used interchangeably with NA below.</td>
+          <td class="na"><b>NA / NAX</b><br><span class="dim">Neural Accelerator</span></td>
+          <td><b>Hardware, one name in prose and one in code.</b> A matrix-multiply unit inside <b>each GPU core</b>, new in the M5 generation, programmed from ordinary Metal shaders via Metal 4 tensor operations. Apple's public headers say "Neural Accelerator"; Apple's MLX code says <b>NAX</b> for the same silicon and for the kernel family that drives it (<code>is_nax_available()</code>, <code>sdpa_full_self_attention_nax</code>). The token appears nowhere in the public Metal or MPP headers.</td>
+          <td class="na">Yes &#8212; this is the fast path</td>
+          <td>Everything. 15.4 TFLOPS fp16. NA and NAX are used interchangeably.</td>
         </tr>
         <tr>
           <td class="ww"><b>ANE</b><br><span class="dim">Apple Neural Engine</span></td>
@@ -199,7 +193,7 @@ footer p{max-width:78ch}
     </table>
   </div>
 
-  <p><b>So: NAX and NA are the same silicon, and neither is the ANE.</b> The NAX/NA units live <i>inside</i> the GPU cores and arrived with M5. The ANE is a separate block that has existed since 2017 and that nothing on this page can reach.</p>
+  <p><b>Neither name means the ANE.</b> The NA/NAX units live <i>inside</i> the GPU cores and arrived with M5; the ANE is a separate block beside the GPU, present since 2017.</p>
 
   <p>The silicon gate is the GPU architecture generation: the units are present from <b>generation 17</b>, which is the M5 and A19 family, and absent on everything before it.</p>
 
