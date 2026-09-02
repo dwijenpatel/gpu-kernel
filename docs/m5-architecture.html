@@ -334,7 +334,7 @@ footer p{max-width:78ch}
       <thead><tr><th>Level</th><th>Where it appears</th><th>What it decides</th></tr></thead>
       <tbody>
         <tr><td class="na">lane registers <span class="dim">&#215;10 files</span></td><td>section 04, the cooperative tensor</td><td>the accumulator never leaves them across the K loop, which is why accumulation costs no memory traffic</td></tr>
-        <tr><td class="mm">threadgroup memory <span class="dim">&#215;10 pools</span></td><td>section 04 tile calculator; section 07 hd=256 wall</td><td><b>32 KB</b> caps the staged tile, which caps <span class="t" tabindex="0" data-def="Arithmetic intensity: FLOPs performed per byte moved from memory. The single quantity that decides whether an operation is limited by compute or by bandwidth.">arithmetic intensity</span>, which caps attainable TFLOPS</td></tr>
+        <tr><td class="mm">threadgroup memory <span class="dim">&#215;10 pools</span></td><td>section 04 tile calculator; section 07 hd=256 tile</td><td><b>32 KB</b> caps the staged tile, which caps <span class="t" tabindex="0" data-def="Arithmetic intensity: FLOPs performed per byte moved from memory. The single quantity that decides whether an operation is limited by compute or by bandwidth.">arithmetic intensity</span>, which caps attainable TFLOPS</td></tr>
         <tr><td>L1 <span class="dim">&#215;10</span> / L2 <span class="dim">&#215;1 shared</span></td><td>the ~30 ns and ~54 ns rungs of the measured ladder</td><td>L1 holds 128&#8211;256 KiB per core; the next level holds 0.5&#8211;1 MiB as seen from one core. Streams from several threadgroups contend only mildly there</td></tr>
         <tr><td class="mm">system level cache <span class="dim">&#215;1</span></td><td>section 08, the MoE gather lane</td><td>a gather inside 6 MB runs at 29.5 GB/s instead of 7.0; a MoE kernel that keeps its expert reads inside the cache recovers that 4&#215;</td></tr>
         <tr><td class="mm">DRAM <span class="dim">&#215;1</span></td><td>sections 05 and 08</td><td>120.4 GB/s is the decode ceiling and half of the ridge point</td></tr>
@@ -623,13 +623,14 @@ footer p{max-width:78ch}
   <p class="dim" style="font-size:13.5px">Their GPU roofs are 2.00× and 1.91× this repo&#x27;s. Both scaled together, so the ridge barely moved. That is the signature of a bigger part rather than a different measurement convention, and it means the compute-versus-bandwidth boundary is a property of the M5 design rather than of one machine.</p>
 
 
-  <p>Where each measured operation lands on that roofline:</p>
+  <p>Where each measured operation lands on that roofline. Two metrics appear: the July figures count the full score rectangle as work, which credits a causal kernel for blocks it skips; from 2026-08-27 the page counts only visible work, which lowers every causal prefill percentage (hd=128 reads about 79% on it, not 87–89%).</p>
   <div class="tbl">
     <table>
       <thead><tr><th>Regime</th><th class="n">Arithmetic intensity</th><th>Bound by</th><th class="n">Attainable</th><th class="n">NA utilization</th></tr></thead>
       <tbody>
-        <tr><td>Prefill attention <span class="dim">hd=64/128, long L</span></td><td class="n">&gt; 128</td><td class="na">compute · the NA</td><td class="n">13.4–13.7 TFLOPS</td><td class="n na">87–89%</td></tr>
-        <tr><td>Prefill attention <span class="dim"><span class="t" tabindex="0" data-term="hd / bq / bk / bd" data-def="bq, bk and bd are the query, key and head-width tile sizes a kernel is compiled for; hd is the head dimension of the attention operation itself.">hd=256</span>, MLX fallback</span></td><td class="n">&gt; 128</td><td class="na">compute · but untiled</td><td class="n">5.3–6.7 TFLOPS</td><td class="n">34–44%</td></tr>
+        <tr><td>Prefill attention <span class="dim">hd=128, causal, 4k–32k</span></td><td class="n">&gt; 128</td><td class="na">compute · the NA</td><td class="n">≈12.2 TFLOPS</td><td class="n na">≈79%</td></tr>
+        <tr><td>Prefill attention <span class="dim"><span class="t" tabindex="0" data-term="hd / bq / bk / bd" data-def="bq, bk and bd are the query, key and head-width tile sizes a kernel is compiled for; hd is the head dimension of the attention operation itself.">hd=256</span>, causal, upstream fused kernel (MLX #3842)</span></td><td class="n">&gt; 128</td><td class="na">compute · the NA, accumulator-bound</td><td class="n">8.9–9.5 TFLOPS</td><td class="n">57.5–61.5%</td></tr>
+        <tr><td>Prefill attention <span class="dim">hd=256, MLX 0.32.0 unfused fallback (July 2026)</span></td><td class="n">&gt; 128</td><td class="na">compute · but untiled</td><td class="n">5.3–6.7 TFLOPS</td><td class="n">34–44% <span class="dim">July metric</span></td></tr>
         <tr><td>Decode attention <span class="dim">GQA, 32k KV</span></td><td class="n">&lt; 8</td><td class="mm">memory · KV streaming</td><td class="n">—</td><td class="n mm">64% of the bandwidth roof</td></tr>
         <tr><td>Decode GEMV <span class="dim">int4 weights, B=1</span></td><td class="n">4.0</td><td class="mm">memory · weight streaming</td><td class="n">0.48 TFLOPS</td><td class="n ww">3.1%</td></tr>
         <tr><td>Decode GEMV <span class="dim">fp16 weights, B=1</span></td><td class="n">1.0</td><td class="mm">memory · weight streaming</td><td class="n">0.12 TFLOPS</td><td class="n ww">0.8%</td></tr>
@@ -648,17 +649,17 @@ footer p{max-width:78ch}
 <!-- ========== 6 ========== -->
 <section>
   <div class="sh"><span class="sn">07</span><h2>The prefill path, with real tiles</h2></div>
-  <p class="lede">MLX ships two prefill attention kernels: a Steel simdgroup kernel that runs on the general ALUs, and a NAX variant of it that runs on the Neural Accelerators. On M5 the NAX variant is selected whenever <code>metal::is_nax_available()</code> is true, and it instantiates a fixed set of <span class="t" tabindex="0" data-term="bq / bk / bd" data-def="bq, bk and bd are the query, key and head-width tile sizes a kernel is compiled for; hd is the head dimension of the attention operation itself.">tile shapes</span>. The shapes it does not instantiate are the open work.</p>
+  <p class="lede">MLX ships two prefill attention kernels: a Steel simdgroup kernel that runs on the general ALUs, and a NAX variant of it that runs on the Neural Accelerators. On M5 the NAX variant is selected whenever <code>metal::is_nax_available()</code> is true, and it instantiates a fixed set of <span class="t" tabindex="0" data-term="bq / bk / bd" data-def="bq, bk and bd are the query, key and head-width tile sizes a kernel is compiled for; hd is the head dimension of the attention operation itself.">tile shapes</span>. Head dimension 256 did not fit that tile until August 2026. How it was made to fit, and what it still costs, is the open work.</p>
 
   <figure class="scroll">
-    <div class="ct">The NAX prefill attention tile, and why head dimension 256 does not fit</div>
-    <div class="cs">The tile sizes are read from MLX v0.32.0 source, and the footprints are arithmetic from those sizes. The three throughput figures in the bottom row are measured on this machine, on causal prefill.</div>
-    <svg viewBox="0 0 940 340" role="img" aria-label="The NAX prefill attention tiling: a 64 by 32 query-key tile staged in threadgroup memory, and the head dimension 256 case which needs 64 kilobytes against a 32 kilobyte limit.">
+    <div class="ct">The NAX prefill attention tile, why head dimension 256 did not fit, and the three kernels that have run it</div>
+    <div class="cs">Tile sizes are read from MLX source: v0.32.0 for the July state, main at 4dc0210 (2026-09-02) for the current one. The footprints are arithmetic from those sizes. The throughput figures in the bottom row are measured on this machine on causal prefill; the July pair counts the full score rectangle, the others count only visible work.</div>
+    <svg viewBox="0 0 940 358" role="img" aria-label="The NAX prefill attention tiling: a 64 by 32 query-key tile staged in threadgroup memory; the head dimension 256 case needs 48 kilobytes against a 32 kilobyte limit; and the three kernels that have run hd=256: the July unfused fallback, the upstream head-split kernel, and this project's evolved kernel.">
       <text class="s-l" x="20" y="16">SDPA_FULL_SELF_ATTENTION_NAX · INSTANTIATED TILES</text>
       <rect x="20" y="26" width="420" height="150" rx="3" fill="var(--na-wash)" stroke="var(--na)" stroke-width="1.5"/>
       <text class="s-t" x="34" y="50">bq = 64 query rows</text>
       <text class="s-t" x="34" y="70">bk = 32 key columns</text>
-      <text class="s-t" x="34" y="90">bd ∈ { 64, 128 } head width</text>
+      <text class="s-t" x="34" y="90">bd ∈ { 64, 96, 128 } head width</text>
       <text class="s-m" x="34" y="116">Q tile 64 × bd staged in threadgroup memory</text>
       <text class="s-m" x="34" y="134">K tile 32 × bd staged, looped over the sequence</text>
       <text class="s-m" x="34" y="152">scores 64 × 32 held as a cooperative tensor</text>
@@ -669,31 +670,34 @@ footer p{max-width:78ch}
       <text class="s-t" x="484" y="70">same tile at bd = 256</text>
       <text class="s-w" x="484" y="94">(64 + 32) × 256 × 2 B = 48.0 KB</text>
       <text class="s-w" x="484" y="114">against a 32 KB threadgroup memory limit</text>
-      <text class="s-m" x="484" y="140">MLX therefore does not instantiate bd=256 on the NA path,</text>
-      <text class="s-m" x="484" y="158">and hd=256 falls back to two separate mx.matmul calls plus softmax</text>
+      <text class="s-m" x="484" y="140">MLX 0.32.0 therefore fell back to two mx.matmul calls plus softmax.</text>
+      <text class="s-m" x="484" y="158">MLX #3842 (2026-08-19) splits the head dimension in two: 24 KB each.</text>
 
-      <text class="s-l" x="20" y="212">WHAT HAPPENS AT hd=256 TODAY · MEASURED</text>
-      <rect x="20" y="222" width="290" height="76" rx="3" fill="var(--surface-2)" stroke="var(--ink)" stroke-width="1.2"/>
-      <text class="s-t" x="34" y="244">unfused fallback</text>
-      <text class="s-m" x="34" y="262">two mx.matmul on the NA + softmax</text>
-      <text class="s-n" x="34" y="282">6.73 / 5.31 TFLOPS · 44% / 34%</text>
+      <text class="s-l" x="20" y="212">hd=256 PREFILL, THREE KERNELS · MEASURED ON THIS MACHINE</text>
+      <rect x="20" y="222" width="290" height="96" rx="3" fill="var(--surface-2)" stroke="var(--ink-faint)" stroke-width="1.2"/>
+      <text class="s-t" x="34" y="244">July 2026 · MLX 0.32.0 · unfused</text>
+      <text class="s-m" x="34" y="262">two mx.matmul + softmax, on the NA</text>
+      <text class="s-n" x="34" y="280">6.73 / 5.31 TFLOPS · 44% / 34%</text>
+      <text class="s-m" x="34" y="298">full-rectangle FLOP count (July metric)</text>
 
-      <rect x="326" y="222" width="290" height="76" rx="3" fill="var(--wall-wash)" stroke="var(--wall)" stroke-width="1.3"/>
-      <text class="s-t" x="340" y="244">fused simdgroup kernel, bd=256</text>
-      <text class="s-m" x="340" y="262">correct, but computes on general ALUs</text>
-      <text class="s-w" x="340" y="282">2.52 / 2.44 TFLOPS · 0.37×: a regression</text>
+      <rect x="326" y="222" width="290" height="96" rx="3" fill="var(--na-wash)" stroke="var(--na)" stroke-width="1.5"/>
+      <text class="s-t" x="340" y="244">now · attention_nax_dsplit (#3842)</text>
+      <text class="s-m" x="340" y="262">fused on the NA, head dim split in two</text>
+      <text class="s-m" x="340" y="280">causal or array mask (#4416) · qL ≥ 1024</text>
+      <text class="s-n" x="340" y="298">61.5% at 4k · 57.5% at 32k · visible work</text>
 
-      <rect x="632" y="222" width="288" height="76" rx="3" fill="var(--na-wash)" stroke="var(--na)" stroke-width="1.5"/>
-      <text class="s-t" x="646" y="244">retiled NA-path kernel · in progress</text>
-      <text class="s-m" x="646" y="262">retiled to fit 32 KB, stays on the NA</text>
-      <text class="s-n" x="646" y="282">1.3× over the fallback, causal prefill</text>
+      <rect x="632" y="222" width="288" height="96" rx="3" fill="var(--mem-wash)" stroke="var(--mem)" stroke-width="1.3"/>
+      <text class="s-t" x="646" y="244">evolved kernel (campaign #3) · private</text>
+      <text class="s-m" x="646" y="262">scores in threadgroup memory, no exchange</text>
+      <text class="s-m" x="646" y="280">BQ=32 / BK=128, kv-head-major grid</text>
+      <text class="s-b" x="646" y="298">63.6% at 4k · 67.7% at 32k · 2.3× July</text>
 
-      <text class="s-m" x="20" y="324">The lesson is transferable: fusing into slower silicon loses to not fusing on faster silicon. A win at hd=256 has to stay on the NA path.</text>
+      <text class="s-m" x="20" y="342">Remaining gap: about 60% at hd=256 against 79% at hd=128, an accumulator-pressure cost. Incremental fixes measure a ceiling of 71.5% / 64.5%.</text>
     </svg>
-    <figcaption><b>Threadgroup memory is the binding constraint on tile choice, not registers or occupancy.</b> The NA's preferred 64×32 tile is fixed by MLX; the head width is what pushes the staged footprint past 32 KB. Retiling to roughly bq=32/bk=8 brings hd=256 back under the limit, which is the in-progress work listed as lane 4 in section 11.</figcaption>
+    <figcaption><b>Threadgroup memory set the tile; the accumulator now sets the ceiling.</b> The NA's 64×32 tile is fixed by MLX, and the head width is what pushed the staged footprint past 32 KB. Upstream's answer (MLX #3842) splits the head dimension across two simdgroups, so each half stages 24 KB and the two exchange partial results. That exchange and the doubled accumulator set are where the remaining gap sits: about 60% of ceiling against 79% at hd=128. Closing it is lane 4 in section 11.</figcaption>
   </figure>
 
-  <div class="src"><b>measured</b> next-steps.md §NAX dispatch · MLX v0.32.0 built from source, patch retained at docs/mlx-hd256-attempt.patch · <b>read from source</b> MLX excludes hd=80 from the NA path by name (<code>q.shape(3) != 80</code>) for the same reason</div>
+  <div class="src"><b>measured</b> July pair: MLX v0.32.0 built from source (2026-07-26, next-steps.md §NAX dispatch; the fused-on-ALU attempt is docs/mlx-hd256-attempt.patch) · August figures: <code>audit/sdpa_string_probe.py</code>, telemetry/sdpa_string_probe.csv (2026-08-27), visible-work metric per the METHODOLOGY rule of that date; the evolved kernel re-validated on the same metric the same day · <b>read from source</b> MLX main 4dc0210, <code>scaled_dot_product_attention.cpp</code>: the NAX kernel is instantiated for hd ∈ {64, 96, 128, 256}; hd=256 runs fused only when qL ≥ 1024 and the mask is causal or an array; hd=80 and hd=192 stay off the NAX path · <b>published</b> <a href="https://github.com/ml-explore/mlx/pull/3842">ml-explore/mlx #3842</a> (the head-split kernel), <a href="https://github.com/ml-explore/mlx/pull/4416">#4416</a> (the array-mask gate, this project's)</div>
 </section>
 
 <!-- ========== 7 ========== -->
@@ -769,21 +773,22 @@ footer p{max-width:78ch}
 <!-- ========== 8 ========== -->
 <section>
   <div class="sh"><span class="sn">09</span><h2>Which kernel runs, and on which datapath</h2></div>
-  <p class="lede">This table is read from MLX source and confirmed by building v0.32.0 with an instrumented dispatch. The NAX kernels are not a separate family from Steel: the headers are <code>steel/gemm/nax.h</code> and <code>steel/attn/nax.h</code>, described in-source as "NAX Steel with new tiles". Same Steel structure, different tiles, different datapath.</p>
+  <p class="lede">This table is read from MLX main (4dc0210, 2026-09-02); the July rows were confirmed by building v0.32.0 with an instrumented dispatch. The NAX kernels are not a separate family from Steel: the headers are <code>steel/gemm/nax.h</code> and <code>steel/attn/nax.h</code>, described in-source as "NAX Steel with new tiles". Same Steel structure, different tiles, different datapath.</p>
   <div class="tbl">
     <table>
       <thead><tr><th>Condition</th><th>Family selected</th><th>Runs on</th><th class="n">Ceiling</th></tr></thead>
       <tbody>
-        <tr><td><code>is_nax_available()</code> and hd ∈ {64,128}</td><td class="na">sdpa_full_self_attention_nax</td><td class="na">Neural Accelerators</td><td class="n na">15.4 TFLOPS</td></tr>
+        <tr><td><code>is_nax_available()</code> and hd ∈ {64, 96, 128}</td><td class="na">sdpa_full_self_attention_nax</td><td class="na">Neural Accelerators</td><td class="n na">15.4 TFLOPS</td></tr>
         <tr><td>hd = 80 <span class="dim">excluded by name</span></td><td>Steel simdgroup path <span class="dim">(non-NAX tiles)</span></td><td>general ALUs</td><td class="n">6.1 TFLOPS</td></tr>
-        <tr><td>hd = 256 <span class="dim">not instantiated</span></td><td>two <code>mx.matmul</code> + softmax</td><td class="na">Neural Accelerators</td><td class="n">15.4, reaches 34–44%</td></tr>
+        <tr><td>hd = 256, qL ≥ 1024, causal or array mask <span class="dim">#3842, #4416</span></td><td class="na">attention_nax_dsplit</td><td class="na">Neural Accelerators</td><td class="n">15.4, reaches 57.5–61.5%</td></tr>
+        <tr><td>hd = 256 otherwise; hd = 192 <span class="dim">qL &gt; 8</span></td><td>two <code>mx.matmul</code> + softmax</td><td class="na">Neural Accelerators</td><td class="n">15.4, reached 34–44% at hd=256 <span class="dim">July metric</span></td></tr>
         <tr><td>architecture gen &lt; 17 <span class="dim">M4 and earlier</span></td><td>Steel simdgroup path</td><td>general ALUs</td><td class="n">n/a on this part</td></tr>
         <tr><td>decode, any hd</td><td><code>mx.fast.sdpa</code> decode path</td><td class="mm">bandwidth-bound</td><td class="n mm">120.4 GB/s</td></tr>
       </tbody>
     </table>
   </div>
   <div class="call w">
-    <p><b>The counterintuitive row is the third one.</b> The "unfused fallback" at hd=256 is not a slow path. It is two large matmuls that run on the Neural Accelerators. A fused simdgroup kernel that replaces it measured <b>0.37×</b>: correct, and 2.7× slower, because it trades NA silicon for ALU silicon. Fusion is not automatically a win when the operands sit on different datapaths.</p>
+    <p><b>The counterintuitive row is the unfused one.</b> The "unfused fallback" at hd=256 is not a slow path. It is two large matmuls that run on the Neural Accelerators. A fused simdgroup kernel that replaces it measured <b>0.37×</b>: correct, and 2.7× slower, because it trades NA silicon for ALU silicon. Fusion is not automatically a win when the operands sit on different datapaths.</p>
   </div>
 </section>
 
@@ -799,6 +804,7 @@ footer p{max-width:78ch}
         <tr><td>SLC effective size</td><td class="na">measured</td><td>4&#8211;8 MiB at ~80 ns from the chase ladder; capacity, not TLB, per the page-local control</td></tr>
         <tr><td>GPU clock under sustained NA load</td><td class="ww">not measured</td><td>needed to convert the 15.4 TFLOPS aggregate into a per-cycle figure for this part</td></tr>
         <tr><td>fp8</td><td>ruled out</td><td>absent from the toolchain (build 17F109) at the API level</td></tr>
+        <tr><td><b>hd=256 prefill ceiling</b></td><td class="na">open</td><td>the upstream fused kernel measures about 60% of ceiling; incremental fixes to it cap at 71.5% / 64.5% (4k / 32k); no kernel structure has measured 80% on the visible-work metric, so about 70% is the evidence-supported ceiling today</td></tr>
         <tr><td><b>ANE as a prefill target</b></td><td class="na">open</td><td>Bryngelson measures it 13× more energy efficient than the GPU on M5, and faster only while the operand working set stays under 2 MB; no MLX path, no bf16, and an unsupported private API block it, not performance</td></tr>
       </tbody>
     </table>
@@ -837,10 +843,10 @@ footer p{max-width:78ch}
         </tr>
         <tr>
           <td class="n">4</td>
-          <td><b>hd=256 prefill on the NA path</b></td>
-          <td>The stock path leaves hd=256 on an unfused two-matmul fallback at 34–44% of the NA ceiling, because the 64×32 tile needs 48 KB against a 32 KB budget. A retiled NA-path flash kernel already measures <b>1.3×</b> on causal prefill.</td>
-          <td>in progress</td>
-          <td>Models with head dimension 256 at <b>prefill</b>, so time to first token, on <b>long prompts</b>: Gemma 3 4B and 12B, and Qwen3.6-35B. The gain grows with prompt length, and it is capped by how much of the model is full attention: Gemma 3 attends globally in one layer of six (the rest use a 1,024-token window), Qwen3.6-35B in 10 layers of 40.</td>
+          <td><b>hd=256 prefill: close the remaining gap on the NA path</b></td>
+          <td>Two steps are done. MLX #3842 (merged 2026-08-19) runs hd=256 causal prefill fused on the Neural Accelerators by splitting the head dimension across two simdgroups. This project&#x27;s #4416 (merged 2026-09-02) extends that path to array masks, the form sliding-window layers use: <b>1.44–1.56×</b> at kernel level, 1.05–1.06× time to first token on Gemma-3-12B. What remains: the fused kernel sits at <b>61.5% of ceiling at 4k and 57.5% at 32k</b> against about 79% at hd=128, an accumulator-pressure cost. Incremental fixes measure a ceiling of 71.5% / 64.5%; no structure has measured 80% on the visible-work metric. 60 → 70% prices at about 1.05× time to first token at 32k and 1.08× at 128k on Qwen3.6-35B.</td>
+          <td>a kernel restructure (campaign-class); the incremental route is measured and capped</td>
+          <td>Models with head dimension 256 at <b>prefill</b>, so time to first token, on <b>long prompts</b>: the Qwen3.5 / 3.6 / 3.8 full-attention layers (Qwen3.6-35B: 10 of 40 layers; attention is 19% of its prefill at 32k and 48% at 128k) and Gemma 3 4B and 12B (one global layer in six; their sliding-window layers already gained from #4416).</td>
         </tr>
         <tr>
           <td class="n">5</td>
@@ -1059,8 +1065,10 @@ const T2=T;
   s.appendChild(T(W-R-8,Y(PEAK)-9,"NA roof · 15.4 TFLOPS","s-n","end"));
 
   const PTS=[
-    {n:"prefill attn hd=128",ai:400,tf:13.5,k:"na",d:"87–89% of the NA ceiling · near-optimal, not a lane"},
-    {n:"prefill attn hd=256 fallback",ai:400,tf:6.73,k:"na",d:"two mx.matmul + softmax · 44% · lane 4 target"},
+    {n:"prefill attn hd=128",ai:400,tf:12.2,k:"na",d:"about 79% of the NA ceiling on the visible-work metric · not a lane"},
+    {n:"prefill attn hd=256 evolved kernel",ai:400,tf:10.4,k:"na",d:"campaign #3 · 67.7% at 32k · private, not upstreamed"},
+    {n:"prefill attn hd=256 upstream dsplit",ai:400,tf:8.9,k:"na",d:"MLX #3842 · fused on the NA · 57.5% at 32k · lane 4"},
+    {n:"prefill attn hd=256 fallback, July",ai:400,tf:6.73,k:"na",d:"MLX 0.32.0 · two mx.matmul + softmax · 44% on the July metric"},
     {n:"prefill hd=256 fused simdgroup",ai:400,tf:2.52,k:"w",d:"0.37× regression · runs on ALUs, not the NA"},
     {n:"decode GEMV int4",ai:4,tf:BW*4/1000,k:"m",d:"2 FLOP per 0.5 B · 3.1% of NA peak · on the memory roof"},
     {n:"decode GEMV fp16",ai:1,tf:BW*1/1000,k:"m",d:"2 FLOP per 2 B · 0.8% of NA peak"},
