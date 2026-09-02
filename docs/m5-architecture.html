@@ -812,37 +812,42 @@ footer p{max-width:78ch}
 
   <div class="tbl">
     <table>
-      <thead><tr><th class="n">#</th><th>Lane</th><th>Why it could pay</th><th>Cost to find out</th></tr></thead>
+      <thead><tr><th class="n">#</th><th>Lane</th><th>Why it could pay</th><th>Cost to find out</th><th>Models that will benefit</th></tr></thead>
       <tbody>
         <tr>
           <td class="n na">1</td>
           <td><b>Contiguous expert gather for MoE</b></td>
           <td>Random gather measures <b>7.0 GB/s</b> against <b>120.4 GB/s</b> streaming: a <b>17× cliff</b>, the largest structural loss on the chip. Decode is bandwidth-bound, so this sits directly on the critical path. MoE decode currently runs at 38–45% of the bandwidth roofline.</td>
           <td>kernel work; the target shape is already known</td>
+          <td>Mixture-of-experts models at <b>decode</b>, at every context length: Qwen3-Coder-30B-A3B, Qwen3.6-35B-A3B, gpt-oss-20b. The gain is tokens per second during generation; their decode runs at 38&#8211;45% of the bandwidth roofline today.</td>
         </tr>
         <tr>
           <td class="n na">2</td>
           <td><b>Audit MLX's GEMM tile sizes against the intensity bound</b></td>
           <td>Section 04 derives <code>AI = BM·BN/(BM+BN)</code>, so a square tile must be <b>256×256</b> to reach the 128 FLOP/byte ridge. A 128×128 tile caps out at AI 64, which is <b>50% of peak by tiling alone</b>. If MLX ships smaller tiles than the bound allows, prefill GEMMs lose throughput for a reason that is arithmetic, not engineering.</td>
           <td>a source read plus one sweep</td>
+          <td>Dense models at <b>prefill</b>, so time to first token: Llama 3.1 8B, Qwen3 14B, Mistral 7B, Gemma 3 12B. The share is largest on short and medium prompts, where the matrix multiplies are most of prefill; by 32k tokens attention takes about two thirds of it (68%, measured on Qwen3-Coder-30B).</td>
         </tr>
         <tr>
           <td class="n">3</td>
           <td><b>Measure the int8 and packed-int4 operand rates</b></td>
           <td>Measured int8 is <b>18.6 TOPS</b> against 15.4 TFLOPS fp16, a 1.21× gain for half the operand bytes. <b>Packed int4</b> is a first-class operand type in the tensor-op API and has no measured rate at all. Decode is bandwidth-bound, so an operand format that halves or quarters weight bytes acts directly on the binding constraint.</td>
           <td>one probe revision</td>
+          <td>Any model at <b>prefill</b>, if int8 (18.6 TOPS measured) or packed int4 beats fp16 on the Neural Accelerator path. At decode only where a native int4 operand saves the in-kernel unpacking the current 4-bit kernels do, which on this 24 GB machine means every model served.</td>
         </tr>
         <tr>
           <td class="n">4</td>
           <td><b>hd=256 prefill on the NA path</b></td>
           <td>The stock path leaves hd=256 on an unfused two-matmul fallback at 34–44% of the NA ceiling, because the 64×32 tile needs 48 KB against a 32 KB budget. A retiled NA-path flash kernel already measures <b>1.3×</b> on causal prefill.</td>
           <td>in progress</td>
+          <td>Models with head dimension 256 at <b>prefill</b>, so time to first token, on <b>long prompts</b>: Gemma 3 4B and 12B, and Qwen3.6-35B. The gain grows with prompt length, and it is capped by how much of the model is full attention: Gemma 3 attends globally in one layer of six (the rest use a 1,024-token window), Qwen3.6-35B in 10 layers of 40.</td>
         </tr>
         <tr>
           <td class="n">5</td>
           <td><b>Locate the ANE crossover for this repo&#x27;s shapes</b></td>
           <td>The ANE&#x27;s speed advantage stops at a 2 MB operand working set, and long-sequence attention and large square matmul both measure <b>faster on the GPU</b> (Bryngelson, on their part). Those are this repo&#x27;s prefill shapes, so this is <b>not</b> a throughput lane at these context lengths. What survives is <b>~13× energy efficiency</b>. The measurement worth doing is where the crossover falls for these sequence lengths, and whether energy is a target at all.</td>
           <td>one measurement, blocked on tooling</td>
+          <td>None, for throughput, at these prompt lengths. If energy per token becomes a target: short-prompt work on any model, where the operand working set stays under 2 MB.</td>
         </tr>
         
         <tr>
@@ -850,10 +855,12 @@ footer p{max-width:78ch}
           <td><b>Separate cache residency from TLB reach · DONE</b></td>
           <td>The gather window is capacity, not translation reach. Translation costs appear only from about 64 MiB, so lane 1 should size its contiguous blocks against the 4&#8211;8 MiB SLC window.</td>
           <td>done: the last probe in section 02, 2026-09-01</td>
+          <td>The same mixture-of-experts models as lane 1; this result sets the block size lane 1 should use.</td>
         </tr>
       </tbody>
     </table>
   </div>
+  <div class="src"><b>published</b> head dimensions, expert routing and attention layouts in the last column are read from each model&#x27;s published configuration &#183; <b>measured here</b> the 68% attention share of time to first token at 32k comes from <code>audit/value_model.py</code> on Qwen3-Coder-30B; the 38&#8211;45% decode figure is section 08</div>
 
   <div class="call b">
     <p><b>The two lanes worth starting with are 1 and 2, and they are opposite halves of the same picture.</b> Lane 1 moves bytes on the bandwidth-bound side where decode lives. Lane 2 moves arithmetic intensity on the compute-bound side where prefill lives. Everything else on this list is either already running, a low-cost check, or a measurement that narrows a question rather than moving a number.</p>
