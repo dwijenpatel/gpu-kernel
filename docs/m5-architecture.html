@@ -179,47 +179,15 @@ footer p{max-width:78ch}
   </div>
 </section>
 
-<!-- ========== 0 ========== -->
-<section>
-  <div class="sh"><span class="sn">00</span><h2>Two names that collide, and one that is different silicon</h2></div>
-  <p class="lede">Apple ships two unrelated matrix accelerators whose names differ by one word. The one inside the GPU cores goes by two names &#8212; NA in prose, NAX in code &#8212; and confusing it with the other block makes every ceiling on this page wrong.</p>
-
-  <div class="tbl">
-    <table>
-      <thead><tr><th>Name</th><th>What it is</th><th>Reachable from MLX?</th><th>On this page</th></tr></thead>
-      <tbody>
-        <tr>
-          <td class="na"><b>NA / NAX</b><br><span class="dim">Neural Accelerator</span></td>
-          <td><b>Hardware, one name in prose and one in code.</b> A matrix-multiply unit inside <b>each GPU core</b>, new in the M5 generation, programmed from ordinary Metal shaders via Metal 4 tensor operations. Apple's public headers say "Neural Accelerator"; Apple's MLX code says <b>NAX</b> for the same silicon and for the kernel family that drives it (<code>is_nax_available()</code>, <code>sdpa_full_self_attention_nax</code>). The token appears nowhere in the public Metal or MPP headers.</td>
-          <td class="na">Yes &#8212; this is the fast path</td>
-          <td>Everything. 15.4 TFLOPS fp16. NA and NAX are used interchangeably.</td>
-        </tr>
-        <tr>
-          <td class="ww"><b>ANE</b><br><span class="dim">Apple Neural Engine</span></td>
-          <td><b>Different silicon entirely.</b> A fixed-function ML block sitting beside the GPU, not inside it. Present since 2017, long before the NA. Driven only by Core ML graphs.</td>
-          <td class="ww">No — not at all</td>
-          <td>Excluded. Section 02 gives the two reasons.</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-
-  <p><b>Neither name means the ANE.</b> The NA/NAX units live <i>inside</i> the GPU cores and arrived with M5; the ANE is a separate block beside the GPU, present since 2017.</p>
-
-  <p>The silicon gate is the GPU architecture generation: the units are present from <b>generation 17</b>, which is the M5 and <span class="t" tabindex="0" data-def="Apple&#x27;s iPhone 17 processor. Same GPU generation as M5 with per-core Neural Accelerators, but a different part for a different power envelope; its figures are not treated as predictive of M5.">A19</span> family, and absent on everything before it.</p>
-
-
-</section>
-
 <div class="sh" style="border-top-width:4px"><span class="sn">PART I</span><h2>The hardware, measured</h2></div>
 <p class="lede">What the silicon actually is, established by probes on this machine.</p>
 
 <!-- ========== 2 ========== -->
 <section>
   <div class="sh"><span class="sn">01</span><h2>M5 overview</h2></div>
-  <p class="lede">The compute blocks on the chip, scoped to what a Metal kernel can reach. The GPU's ten cores and the memory system are the subject of this page; the CPU cores and the ANE share the same DRAM but are separate silicon.</p>
+  <p class="lede">The compute blocks on the chip, scoped to what a Metal kernel can reach &#8212; then the two nonstandard blocks that make Apple silicon different, and which of them actually matters for LLMs.</p>
 
-  <p>Two other compute blocks share the memory system and stay out of scope. The <b>CPU cores</b> are separate silicon reached by ordinary code, not Metal kernels. The <b>ANE</b> is a fixed-function fp16 accelerator with no MLX path and no bf16; it loses the bandwidth-bound decode workload outright, so it gets no further space here.</p>
+  <p>The <b>CPU cores</b> share the SLC and DRAM but are separate silicon, reached by ordinary code rather than Metal kernels; they stay out of scope.</p>
   <figure class="scroll">
     <svg viewBox="0 0 940 380" role="img" aria-label="Base M5 layout scoped to the GPU: 24 GB unified memory feeds a system level cache and then ten GPU cores, each carrying a Neural Accelerator. The Apple Neural Engine is drawn outside the reachable path.">
       <defs>
@@ -268,6 +236,32 @@ footer p{max-width:78ch}
     </svg>
     <figcaption><b>The streaming-read curve does not bracket the SLC size, and the direction gives it away.</b> Read bandwidth <i>rises</i> with working set (91 &#8594; 116 &#8594; 120 &#8594; 118 GB/s from 64 MB to 3 GB). Cache residency would make the <i>small</i> sets faster, not slower, so that curve reflects fixed per-dispatch overhead amortising and says nothing about the SLC.<br><br>The gather column carries the residency signal: 17.3 &#8594; 8.7 &#8594; 7.3 &#8594; 7.0 GB/s over the same sizes, steepest between 64 MB and 256 MB. A dedicated sweep (<code>telemetry/audit.csv</code>, 2026-07-23) localised it: gather holds <b>29.5 GB/s while resident below 6 MB</b>, falls across 8–16 MB, and plateaus at 17–18 GB/s in DRAM. The hierarchy census (section 02) has since separated the two: the cliff is cache capacity, at 4&#8211;8 MiB effective, and address translation adds measurable cost only from ~64 MiB.</figcaption>
   </figure>
+
+  <h3>The nonstandard silicon: NAX and the ANE</h3>
+  <p>CPU cores, GPU cores and a cache hierarchy are standard architecture; every laptop has them. Apple silicon adds two kinds of specialized machine-learning hardware that are not standard, and telling them apart is where this page earns its keep &#8212; one of them is the reason an M5 runs LLMs as fast as it does, and the other cannot help this workload at all.</p>
+
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Block</th><th>What it is</th><th>Why it matters here</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="na"><b>NAX</b><br><span class="dim">Neural Accelerator (NA) in Apple&#x27;s public headers; NAX throughout Apple&#x27;s MLX code. Same silicon, used interchangeably below.</span></td>
+          <td>A matrix-multiply unit inside <b>each GPU core</b>, new in the M5 generation, programmed from ordinary Metal shaders via Metal 4 tensor operations.</td>
+          <td><b>This is the performance story of the chip.</b> 15.4 TFLOPS fp16 &#8212; 2.5&#215; what the shader ALUs can do &#8212; reachable from a custom kernel bit-exact, verified here. Every prefill number in Part II rests on it.</td>
+        </tr>
+        <tr>
+          <td class="ww"><b>ANE</b><br><span class="dim">Apple Neural Engine</span></td>
+          <td>A fixed-function fp16 block <b>beside</b> the GPU, present since 2017, driven through Core ML graphs.</td>
+          <td><b>Not usable for this workload.</b> No MLX path, no bf16, and it loses bandwidth-bound decode outright. It gets no further space on this page.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>The silicon gate is the GPU architecture generation: the units are present from <b>generation 17</b>, which is the M5 and <span class="t" tabindex="0" data-def="Apple&#x27;s iPhone 17 processor. Same GPU generation as M5 with per-core Neural Accelerators, but a different part for a different power envelope; its figures are not treated as predictive of M5.">A19</span> family, and absent on everything before it.</p>
+</section>
+
+
 
 
 
