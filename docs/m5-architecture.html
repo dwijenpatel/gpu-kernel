@@ -187,9 +187,9 @@ footer p{max-width:78ch}
   <div class="sh"><span class="sn">01</span><h2>M5 overview</h2></div>
   <p class="lede">The compute blocks on the chip, scoped to what a Metal kernel can reach &#8212; then the two nonstandard blocks that make Apple silicon different, and which of them actually matters for LLMs.</p>
 
-  <p>The <b>CPU cores</b> share the SLC and DRAM but are separate silicon, reached by ordinary code rather than Metal kernels; they stay out of scope.</p>
+  <p>The <b>CPU cores</b> appear in the figure because they share the SLC and DRAM, and they compete for both. They are separate silicon, reached by ordinary code rather than Metal kernels, so they stay out of scope beyond that.</p>
   <figure class="scroll">
-    <svg viewBox="0 0 940 380" role="img" aria-label="Base M5 layout scoped to the GPU: 24 GB unified memory feeds a system level cache and then ten GPU cores, each carrying a Neural Accelerator. The Apple Neural Engine is drawn outside the reachable path.">
+    <svg viewBox="0 0 940 470" role="img" aria-label="Base M5 layout: 24 GB unified memory feeds a system level cache, which feeds ten GPU cores, each carrying a Neural Accelerator, and ten CPU cores. The Apple Neural Engine is drawn outside the MLX path.">
       <defs>
         <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
           <path d="M0,1 L9,5 L0,9 z" fill="currentColor"/></marker>
@@ -200,9 +200,9 @@ footer p{max-width:78ch}
       <text class="s-l" x="26" y="18">MEASURED</text>
 
       <line x1="470" y1="84" x2="470" y2="110" stroke="var(--mem)" stroke-width="1.6" marker-end="url(#ar)"/>
-      <rect x="230" y="110" width="480" height="34" rx="3" fill="var(--surface-2)" stroke="var(--ink-faint)" stroke-width="1.3" stroke-dasharray="5 3"/>
+      <rect x="230" y="110" width="480" height="34" rx="3" fill="var(--surface-3)" stroke="var(--ink)" stroke-width="1.3"/>
       <text class="s-t" x="470" y="132" text-anchor="middle">system level cache</text>
-      <text class="s-l" x="716" y="132">SIZE NOT MAPPED · CENSUS GAP</text>
+      <text class="s-l" x="716" y="132">4–8 MiB EFFECTIVE · MEASURED</text>
 
       <line x1="470" y1="144" x2="470" y2="172" stroke="var(--mem)" stroke-width="1.6" marker-end="url(#ar)"/>
       <rect x="20" y="172" width="620" height="130" rx="3" fill="none" stroke="var(--ink)" stroke-width="1.6"/>
@@ -226,15 +226,21 @@ footer p{max-width:78ch}
       <rect x="670" y="172" width="250" height="130" rx="3" fill="none" stroke="var(--wall)" stroke-width="1.4" stroke-dasharray="6 4"/>
       <text class="s-l" x="678" y="190">NOT ON THIS PATH</text>
       <text class="s-t" x="795" y="222" text-anchor="middle">Apple Neural Engine</text>
-      <text class="s-w" x="795" y="242" text-anchor="middle">Core ML only</text>
-      <text class="s-m" x="795" y="262" text-anchor="middle">not addressable from</text>
-      <text class="s-m" x="795" y="277" text-anchor="middle">Metal or MLX kernels</text>
+      <text class="s-w" x="795" y="242" text-anchor="middle">no MLX path</text>
+      <text class="s-m" x="795" y="262" text-anchor="middle">Core ML, or third-party</text>
+      <text class="s-m" x="795" y="277" text-anchor="middle">drivers on a private API</text>
 
-      <text class="s-m" x="20" y="330">Matrix work reaches the NA through Metal 4 tensor ops: mpp::tensor_ops::matmul2d over metal::tensor operands.</text>
-      <text class="s-m" x="20" y="348">Verified reachable from mx.fast.metal_kernel, bit-exact against mx.matmul — no framework rebuild needed.</text>
-      <text class="s-m" x="20" y="366">Accepted operand types: fp16, bf16, int8, packed int4. fp8 does not exist anywhere in the 17F109 toolchain.</text>
+      <path d="M655 144 L655 353 L644 353" fill="none" stroke="var(--mem)" stroke-width="1.6" marker-end="url(#ar)"/>
+      <rect x="20" y="320" width="620" height="66" rx="3" fill="none" stroke="var(--ink)" stroke-width="1.4"/>
+      <text class="s-l" x="28" y="338">CPU · 10 CORES · 4 PERFORMANCE + 6 EFFICIENCY · SEPARATE SILICON</text>
+      <text class="s-m" x="32" y="358">Runs ordinary code, not Metal kernels. Shares only the SLC and DRAM with the GPU.</text>
+      <text class="s-m" x="32" y="376">Out of scope for this page beyond the roofline comparison in section 06.</text>
+
+      <text class="s-m" x="20" y="414">Matrix work reaches the NA through Metal 4 tensor ops: mpp::tensor_ops::matmul2d over metal::tensor operands.</text>
+      <text class="s-m" x="20" y="432">Verified reachable from mx.fast.metal_kernel, bit-exact against mx.matmul — no framework rebuild needed.</text>
+      <text class="s-m" x="20" y="450">Accepted operand types: fp16, bf16, int8, packed int4. fp8 does not exist anywhere in the 17F109 toolchain.</text>
     </svg>
-    <figcaption><b>The streaming-read curve does not bracket the SLC size, and the direction gives it away.</b> Read bandwidth <i>rises</i> with working set (91 &#8594; 116 &#8594; 120 &#8594; 118 GB/s from 64 MB to 3 GB). Cache residency would make the <i>small</i> sets faster, not slower, so that curve reflects fixed per-dispatch overhead amortising and says nothing about the SLC.<br><br>The gather column carries the residency signal: 17.3 &#8594; 8.7 &#8594; 7.3 &#8594; 7.0 GB/s over the same sizes, steepest between 64 MB and 256 MB. A dedicated sweep (<code>telemetry/audit.csv</code>, 2026-07-23) localised it: gather holds <b>29.5 GB/s while resident below 6 MB</b>, falls across 8–16 MB, and plateaus at 17–18 GB/s in DRAM. The hierarchy census (section 02) has since separated the two: the cliff is cache capacity, at 4&#8211;8 MiB effective, and address translation adds measurable cost only from ~64 MiB.</figcaption>
+    <figcaption><b>The path a tensor takes.</b> Weights and activations live in the 24 GB of unified memory. Reads pass through the system level cache and land in the ten GPU cores, and each core carries a Neural Accelerator that does the matrix arithmetic. The CPU cores draw from the same system level cache and the same DRAM, but they run ordinary code rather than Metal kernels. The Apple Neural Engine sits beside all of this and takes no part in the path. Section 02 measures every level of this picture.</figcaption>
   </figure>
 
   <h3>The nonstandard silicon: NAX and the ANE</h3>
@@ -251,7 +257,7 @@ footer p{max-width:78ch}
         </tr>
         <tr>
           <td class="ww"><b>ANE</b><br><span class="dim">Apple Neural Engine</span></td>
-          <td>A fixed-function fp16 block <b>beside</b> the GPU, present since 2017, driven through Core ML graphs.</td>
+          <td>A fixed-function fp16 block <b>beside</b> the GPU, present since 2017. Core ML drives it in practice; third-party drivers reach it directly through a private, unsupported API.</td>
           <td><b>Not usable for this workload.</b> No MLX path, no bf16, and it loses bandwidth-bound decode outright. It gets no further space on this page.</td>
         </tr>
       </tbody>
@@ -268,7 +274,7 @@ footer p{max-width:78ch}
 <!-- ========== 2b ========== -->
 <section>
   <div class="sh"><span class="sn">02</span><h2>The memory hierarchy, measured</h2></div>
-  <p class="lede">Every number on this page is ultimately a statement about one of six storage levels. Two are measured here, three are known only from third-party M1-generation work, and one has no public figure at all. The gaps are stated rather than omitted, because each is reachable with an experiment.</p>
+  <p class="lede">Every number on this page is ultimately a statement about one of six storage levels. Since the census of 2026-09-01, every level carries a number measured on this machine. The few unknowns that remain are narrow, and they are listed at the end of this section.</p>
 
   <figure class="scroll">
     <svg viewBox="0 0 1080 352" role="img" aria-label="The M5 memory hierarchy from lane registers to unified DRAM, with the count of each structure, its measured capacity, its measured latency and bandwidth, and the provenance of each figure.">
@@ -365,7 +371,7 @@ footer p{max-width:78ch}
   </figure>
 
   <p class="dim" style="font-size:13.5px">Still open after the night: whether the 0.5&#8211;1 MiB level is per-core or shared (a one-core chase cannot tell), the register file's absolute size (the knee is a bound; the compiler may spill before the file fills), and peak threadgroup memory bandwidth (the 617 GB/s is loop-limited, a floor).</p>
-  <div class="src"><b>measured on this machine</b> <code>MTLDevice.maxThreadgroupMemoryLength</code> = 32,768 B &#183; <code>architecture</code> = <code>applegpu_g17g</code> &#183; <code>supportsFamily(Apple10)</code> = true &#183; 24 GiB unified, 18,186 MiB recommended working set<br><b>third-party</b> L1 8 KB per core, L2 ~1 MB shared across all cores, ~512 KB registers plus L1 per core, SLC ~24 MB on M1 Pro — philipturner/metal-benchmarks and Chips and Cheese, <b>M1 generation</b>, not re-measured on M5 &#183; <b>measured here</b> SLC gather window from telemetry/audit.csv 2026-07-23</div>
+  <div class="src"><b>measured on this machine</b> <code>MTLDevice.maxThreadgroupMemoryLength</code> = 32,768 B &#183; <code>architecture</code> = <code>applegpu_g17g</code> &#183; <code>supportsFamily(Apple10)</code> = true &#183; 24 GiB unified, 18,186 MiB recommended working set<br><b>third-party</b> L1 8 KB per core, L2 ~1 MB shared across all cores, ~512 KB registers plus L1 per core, SLC ~24 MB on M1 Pro — philipturner/metal-benchmarks and Chips and Cheese, <b>M1 generation</b>, not re-measured on M5 &#183; <b>measured here</b> SLC gather window (telemetry/audit.csv, 2026-07-23) and the full hierarchy census (telemetry/hierarchy.csv, 2026-09-01), which supersedes the M1-generation figures where they disagree</div>
 </section>
 
 <!-- ========== 3 ========== -->
@@ -405,7 +411,7 @@ footer p{max-width:78ch}
       <text class="s-n" x="20" y="304">15.4 TFLOPS fp16 across 10 cores = 1.54 TFLOPS per core, against a 6.1 TFLOPS shader ALU ceiling</text>
       <text class="s-m" x="20" y="322">The per-cycle figure above is a third-party inference for this GPU generation, not an M5 measurement.</text>
     </svg>
-    <figcaption><b>The inferred datapath is a 32-wide, 4-way dot product unit per partition.</b> That shape is a third-party reading of throughput on another part of the same GPU generation, not an Apple statement, and not something this repo has confirmed on M5. What your own census establishes independently is the aggregate: 15.4 TFLOPS against a 6.1 TFLOPS shader ALU ceiling, which cannot come from the general ALUs and therefore proves a separate matrix datapath.</figcaption>
+    <figcaption><b>The inferred datapath is a 32-wide, 4-way dot product unit per partition.</b> That shape is a third-party reading of throughput on another part of the same GPU generation, not an Apple statement, and not something this repo has confirmed on M5. What this repo’s census establishes independently is the aggregate: 15.4 TFLOPS against a 6.1 TFLOPS shader ALU ceiling, which cannot come from the general ALUs and therefore proves a separate matrix datapath.</figcaption>
   </figure>
 
   <div class="call">
@@ -550,7 +556,7 @@ footer p{max-width:78ch}
 <!-- ========== 1 ========== -->
 <section>
   <div class="sh"><span class="sn">05</span><h2>The one number that decides everything</h2></div>
-  <p class="lede">Your census measured two ceilings independently. Their ratio is the ridge point, and it sorts every operation in an LLM into one of two regimes before any kernel is written.</p>
+  <p class="lede">This repo’s census measured two ceilings independently. Their ratio is the ridge point, and it sorts every operation in an LLM into one of two regimes before any kernel is written.</p>
 
   <div class="spec">
     <div><dt>NA fp16 peak</dt><dd>15.4<small>TFLOPS · measured, n=4096</small></dd></div>
@@ -575,7 +581,7 @@ footer p{max-width:78ch}
 <!-- ========== 5 ========== -->
 <section>
   <div class="sh"><span class="sn">06</span><h2>Prefill and decode on the same roofline</h2></div>
-  <p class="lede">Both regimes, plotted against the ridge your census measured. Hover any point to read it.</p>
+  <p class="lede">Both regimes, plotted against the ridge this repo’s census measured. Hover any point to read it.</p>
 
   <div class="widget">
     <div class="wt">roofline · base M5 · log-log</div>
@@ -758,18 +764,16 @@ footer p{max-width:78ch}
 
 <!-- ========== 9 ========== -->
 <section>
-  <div class="sh"><span class="sn">10</span><h2>What is still unknown</h2></div>
+  <div class="sh"><span class="sn">10</span><h2>What is still unknown, and what was settled</h2></div>
   <div class="tbl">
     <table>
       <thead><tr><th>Open item</th><th>Status</th><th>Why it matters</th></tr></thead>
       <tbody>
-        <tr><td>packed int4 sustained rate</td><td class="ww">not characterised</td><td>first-class operand type in the API; no measured throughput yet</td></tr>
+        <tr><td>packed int4 sustained rate</td><td class="ww">not characterised</td><td>first-class operand type in the tensor-op API; int8 measures 18.6 TOPS, packed int4 has no measured rate yet</td></tr>
         <tr><td>SLC effective size</td><td class="na">measured</td><td>4&#8211;8 MiB at ~80 ns from the chase ladder; capacity, not TLB, per the page-local control</td></tr>
-        <tr><td>NA behaviour on packed int4 operands</td><td>partially probed</td><td>first-class in the API; sustained rate not fully characterised</td></tr>
         <tr><td>GPU clock under sustained NA load</td><td class="ww">not measured</td><td>needed to convert the 15.4 TFLOPS aggregate into a per-cycle figure for this part</td></tr>
         <tr><td>fp8</td><td>ruled out</td><td>absent from the 17F109 toolchain at the API level</td></tr>
         <tr><td><b>ANE as a prefill target</b></td><td class="na">open, not closed</td><td>measured 13× more energy efficient on M5 and faster on compute-bound work; blocked by no MLX path, no bf16, and an unsupported private API — not by performance</td></tr>
-        <tr><td><code>project/m5-census.md</code> carries the retracted 3.6× ALU ratio</td><td class="ww">stale document</td><td>README publishes the corrected 2.5×; the census file was not updated</td></tr>
       </tbody>
     </table>
   </div>
@@ -819,7 +823,7 @@ footer p{max-width:78ch}
           <td class="n">6</td>
           <td><b>Separate cache residency from TLB reach &#8212; DONE</b></td>
           <td>the gather window is capacity; translation costs appear only from ~64 MiB, so lane 1 should size contiguous blocks against the 4&#8211;8 MiB SLC window</td>
-          <td>one designed sweep</td>
+          <td>done — census probe P7, 2026-09-01</td>
         </tr>
       </tbody>
     </table>
