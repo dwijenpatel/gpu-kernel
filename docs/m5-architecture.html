@@ -75,6 +75,8 @@ h4{font-family:"JetBrains Mono",monospace;font-size:10.5px;letter-spacing:.13em;
 
 figure{margin:24px 0;background:var(--surface);border:1px solid var(--rule);border-radius:3px;
   padding:22px;box-shadow:var(--shadow)}
+.ct{font-weight:700;font-size:16px;margin:0 0 3px}
+.cs{font-size:13.5px;color:var(--ink-soft);line-height:1.55;margin:0 0 12px;max-width:80ch}
 figcaption{margin-top:15px;padding-top:12px;border-top:1px solid var(--rule-soft);
   font-size:13.6px;color:var(--ink-soft)}
 figcaption b{color:var(--ink);font-weight:600}
@@ -353,21 +355,27 @@ footer p{max-width:78ch}
     </table>
   </div>
   <h3>The measurements, drawn</h3>
-  <p>Three of the probes, plotted from the three-round medians in <code>telemetry/hierarchy.csv</code>. Each caption states the method in two sentences.</p>
+  <p>Three of the probes, plotted from the three-round medians in <code>telemetry/hierarchy.csv</code>. Above each chart: what it shows, and how the measurement was made. Below it: what to read off.</p>
 
   <figure>
+    <div class="ct">Latency at every level of the memory hierarchy</div>
+    <div class="cs">Probes P1 and P7. One GPU thread chases a random cyclic pointer chain (128-byte nodes) through a working set of each size; the time per hop is the latency of the level the set fits in. The dashed control runs the same chase but confines each step to a 16 KiB page, which keeps address translation cheap.</div>
     <div id="ladderChart"></div>
-    <figcaption><b>P1 + P7 &#8212; the latency ladder, and the TLB control.</b> Method: one GPU thread chases a random cyclic pointer chain (128-byte nodes) and the wall time per hop is the latency of whatever level the working set fits in. The page-local variant (dashed) makes the same chase but confines each step to a 16 KiB page before jumping, so it stresses capacity while keeping address translation cheap: where the solid line rises above the dashed one, the cost is the TLB, not the cache.</figcaption>
+    <figcaption><b>What to read off:</b> four plateaus &#8212; ~30 ns out to 128 KiB, ~54 ns at 256&#8211;512 KiB, ~80 ns at 1&#8211;4 MiB, ~200 ns in DRAM. Where the solid line rises above the dashed one, from ~64 MiB, the extra cost is the TLB, not the cache.</figcaption>
   </figure>
 
   <figure>
+    <div class="ct">The per-core on-chip pool, sized by an occupancy staircase</div>
+    <div class="cs">Probe P4. 400 threadgroups of one simdgroup each run an identical fixed-length dependent FMA chain; the only variable is how much threadgroup memory each allocates. More allocation means fewer threadgroups resident per core at once, so the fixed work takes proportionally longer.</div>
     <div id="poolChart"></div>
-    <figcaption><b>P4 &#8212; the per-core pool, from an occupancy staircase.</b> Method: 400 threadgroups of one simdgroup each run an identical fixed-length dependent FMA chain; the only variable is how much threadgroup memory each allocates. More allocation means fewer threadgroups resident per core, and the fixed work takes proportionally longer. The steps land where floor(128&nbsp;KiB / allocation) drops, which is the model line.</figcaption>
+    <figcaption><b>What to read off:</b> flat to 8 KiB, then steps. The steps land where floor(128&nbsp;KiB / allocation) drops &#8212; the dashed model line &#8212; which sizes the pool at &#8776;128 KiB per core.</figcaption>
   </figure>
 
   <figure>
+    <div class="ct">The register knee</div>
+    <div class="cs">Probe P5. Each thread carries N independent FMA accumulators &#8212; N live registers by construction &#8212; and the cost per FMA slot is measured against N.</div>
     <div id="regChart"></div>
-    <figcaption><b>P5 &#8212; the register knee.</b> Method: each thread carries N independent FMA accumulators &#8212; N live registers by construction &#8212; and the cost per FMA slot is plotted against N. It falls as independent streams hide the pipeline latency, bottoms at <b>96 live floats per thread</b>, then rises 1.35&#215; at 128 and 2.7&#215; at 160 as register demand cuts residency or spills. The knee is a measured bound, not a file size: the compiler may spill before the physical file fills.</figcaption>
+    <figcaption><b>What to read off:</b> cost falls as independent streams hide the pipeline latency, bottoms at <b>96 live floats per thread</b>, then rises 1.35&#215; at 128 and 2.7&#215; at 160 as register demand cuts residency or spills. The knee is a measured bound, not a file size: the compiler may spill before the physical file fills.</figcaption>
   </figure>
 
   <p class="dim" style="font-size:13.5px">Still open after the night: whether the 0.5&#8211;1 MiB level is per-core or shared (a one-core chase cannot tell), the register file's absolute size (the knee is a bound; the compiler may spill before the file fills), and peak threadgroup memory bandwidth (the 617 GB/s is loop-limited, a floor).</p>
@@ -930,6 +938,7 @@ const T2=T;
     [[2,"2K"],[32,"32K"],[256,"256K"],[2048,"2M"],[16384,"16M"],[131072,"128M"]].forEach(([v,l])=>
       sv.appendChild(T2(A.x(v,2,131072),H-B+18,l,"s-m","middle")));
     sv.appendChild(T2((L+W-R)/2,H-B+38,"working set (KiB, log)","s-t","middle"));
+    {const yl=S("text",{x:16,y:(18+H-B)/2,class:"s-t","text-anchor":"middle",transform:"rotate(-90 16 "+((18+H-B)/2)+")"});yl.textContent="latency \u2014 ns per hop";sv.appendChild(yl);}
     // level bands
     [["L1",2,128],["L2",256,512],["SLC",1024,4096],["DRAM",8192,131072]].forEach(([n,a,b])=>{
       sv.appendChild(T2((A.x(a,2,131072)+A.x(b,2,131072))/2,T+12,n,"s-l","middle"));});
@@ -952,6 +961,7 @@ const T2=T;
       sv.appendChild(T2(L-8,A.y(v,0.8,4.2)+4,"x"+v,"s-m","end"));});
     [1,4,8,12,16,20,24,28,32].forEach(v=>sv.appendChild(T2(A.xl(v,0,33),H-B+18,String(v),"s-m","middle")));
     sv.appendChild(T2((L+W-R)/2,H-B+38,"threadgroup-memory allocation (KiB)","s-t","middle"));
+    {const yl=S("text",{x:16,y:(18+H-B)/2,class:"s-t","text-anchor":"middle",transform:"rotate(-90 16 "+((18+H-B)/2)+")"});yl.textContent="time for fixed work \u2014 \u00d7 baseline";sv.appendChild(yl);}
     // model: 16/min(16,floor(128/kb))
     const model=[];
     for(let kb=1;kb<=32;kb+=0.25){
@@ -978,6 +988,7 @@ const T2=T;
       sv.appendChild(T2(L-8,A.y(v,0,16)+4,String(v),"s-m","end"));});
     [4,32,64,96,128,160].forEach(v=>sv.appendChild(T2(A.xl(v,0,168),H-B+18,String(v),"s-m","middle")));
     sv.appendChild(T2((L+W-R)/2,H-B+38,"live floats per thread","s-t","middle"));
+    {const yl=S("text",{x:16,y:(18+H-B)/2,class:"s-t","text-anchor":"middle",transform:"rotate(-90 16 "+((18+H-B)/2)+")"});yl.textContent="cost per FMA slot \u2014 ns";sv.appendChild(yl);}
     sv.appendChild(S("line",{x1:A.xl(96,0,168),y1:T,x2:A.xl(96,0,168),y2:H-B,stroke:"var(--na)","stroke-width":1.2,"stroke-dasharray":"5 4"}));
     sv.appendChild(T2(A.xl(96,0,168)+6,T+14,"knee: 96 clean","s-n"));
     poly(sv,P5.map(p=>[A.xl(p[0],0,168),A.y(p[1],0,16)]),"var(--mem)");
