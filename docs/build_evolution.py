@@ -23,6 +23,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 TEL = os.path.join(ROOT, "telemetry")
 OUT = os.path.join(ROOT, "docs", "evolution.html")
+# The page is published at dwijen.com/experiments/; Part 1 lives beside it there.
+PART1 = os.environ.get("PART1_URL", "/experiments/apple-silicon-gpu-kernels-measurement/")
 
 from report_kit import Report, C, ascent, hbars  # noqa: E402
 
@@ -30,8 +32,8 @@ GLOSS = {
     "evolutionary search": "Keep a population of candidate programs; repeatedly pick one, ask a mutator to improve it, score the result, and keep what wins. No gradient and no proof: selection pressure applied to code.",
     "mutator": "The component that proposes the next candidate. Here it is a large language model given the current program, its measured scores, and a system prompt carrying everything the project has learned about the hardware.",
     "seed": "The program the search starts from. The project's rule: no campaign launches until a hand-written seed already beats the shipping implementation. The search tunes winners; it does not find them.",
-    "fitness function": "The score a candidate is bred for. Everything the search cannot see in the fitness, it will happily sacrifice; everything wrong in the fitness, it will faithfully optimise.",
-    "winner's curse": "Run enough noisy measurements and the best score is the luckiest one, not the best program. The defence is independent re-measurement with promotion gated above the noise.",
+    "fitness function": "The score a candidate is bred for. Everything the search cannot see in the fitness, it will happily sacrifice; everything wrong in the fitness, it will faithfully optimize.",
+    "winner's curse": "Run enough noisy measurements and the best score is the luckiest one, not the best program. The defense is independent re-measurement with promotion gated above the noise.",
     "holdout": "A test shape the search never sees, checked only at scoring time. A candidate that special-cases the visible shapes fails the ragged ones.",
     "champion defense": "A candidate that beats the best-so-far is re-measured in spaced independent blocks and its WORST re-run becomes the score.",
     "occupancy": "How many threadgroups can be resident on a GPU core at once. More residency lets one group's memory waits hide behind another's arithmetic. Registers and threadgroup memory are the budget it is bought with.",
@@ -158,9 +160,9 @@ def main():
         "This project asks a smaller, sharper version of the question: does "
         "that recipe work on <b>my laptop</b>, against <b>Apple's own "
         "inference stack</b>, on silicon whose instruction set nobody outside "
-        "Apple can read? <a href='results.html'>Part 1</a> built the "
-        "prerequisite: a measured map of where MLX leaves performance on the "
-        "table: which operations, at which shapes, against ceilings my "
+        f"Apple can read? <a href='{PART1}'>Part 1</a> built the "
+        "prerequisite: a measured map of where MLX falls short of its measured "
+        "ceilings: which operations, at which shapes, against ceilings my "
         "machine actually sustains rather than the ones on the spec sheet. "
         "This page is what happened when an evolutionary search was pointed "
         "at that map, three times.",
@@ -204,12 +206,12 @@ def main():
                  "since 1969), ~0.7% of Google's fleet compute recovered, a "
                  "23% faster matmul kernel in Gemini's own training stack."),
             ], cls="nw")
-        with r.panel("Why kernels are the perfect prey"):
+        with r.panel("Why kernels suit this recipe"):
             r.add("<p>Everything this recipe needs, GPU kernels have. "
                   "<b>An objective, automatic score</b>: kernels are timed, not "
                   "judged. <b>A cheap, reliable correctness oracle</b>: compare "
                   "against a reference implementation on shapes the candidate "
-                  "has never seen. <b>A search space too gnarly for "
+                  "has never seen. <b>A search space too irregular for "
                   "gradient methods and too large for humans to sweep</b>: tile "
                   "sizes, memory layouts, thread mappings, and algorithmic "
                   "restructurings interact in ways nobody can predict on "
@@ -217,7 +219,7 @@ def main():
                   "trying ten thousand things beats reasoning about one.</p>")
             r.callout("The catch, and the theme of this page: the recipe "
                       "outsources <i>proposing</i> and <i>scoring</i>, but not "
-                      "<i>choosing what to optimise</i> or <i>deciding whether "
+                      "<i>choosing what to optimize</i> or <i>deciding whether "
                       "a score can be trusted</i>. Those stayed human problems "
                       "here, and every failure below traces to one of them.")
 
@@ -248,10 +250,10 @@ def main():
                   "full measurement only for survivors.</p>")
             r.callout("The under-appreciated channel is the <b>failure text</b>. "
                       "A candidate that dies returns its compiler error, its "
-                      "mismatch against the reference, or its safety rejection "
-                      ", verbatim, to the mutator's next prompt. Half of what "
+                      "mismatch against the reference, or its safety rejection, "
+                      "verbatim, to the mutator's next prompt. Half of what "
                       "looks like insight in the ascent charts below is the "
-                      "loop reading its own autopsies.")
+                      "loop reading its own failure reports.")
 
     # ---------------- why openevolve
     with r.grid("g-low"):
@@ -276,7 +278,7 @@ def main():
                   ("the prompt pack", "the measured map, compressed for the mutator"),
                   ("the seeds", "hand-written kernels that already beat stock"),
                   ("post-run verification", "fresh-process gates, E2E quality gates")])
-            r.callout("The division of labour is honest: OpenEvolve supplies "
+            r.callout("The division of labor is honest: OpenEvolve supplies "
                       "the evolution; everything that made the evolution "
                       "<i>trustworthy</i> had to be supplied. The controller "
                       "will happily evolve against a broken fitness function. "
@@ -324,21 +326,25 @@ def main():
                   "block moves the most bytes per decoded token, and the "
                   "project's first audit (single-call timing, the only kind "
                   "that existed yet) showed it well short of the bandwidth "
-                  "roofline. Big op, apparent headroom, obvious campaign. Both "
+                  "roofline. A large op with apparent headroom looked like an obvious campaign. Both "
                   "premises were wrong: the headroom was an artifact of timing "
-                  "operations in isolation, and the op was actually running at "
+                  "operations in isolation, and the op was running at "
                   "90–97% of its ceiling.</p>")
         with r.panel("Configuration · campaign #1"):
             r.kv([("target op", "gather_qmm MoE FFN, decode shapes"),
-                  ("mutator", "claude-sonnet-5, xhigh reasoning"),
+                  ("mutator", "claude-sonnet-5, extended reasoning (xhigh)"),
                   ("population", "80 · 3 islands · MAP-Elites archive"),
-                  ("fitness", "speedup vs stock, single-call timing (v1-era)"),
+                  ("fitness", "speedup vs stock, single-call timing (the audit round 1 method)"),
                   ("promotion", "best score wins; no noise gate yet"),
                   ("safety screen", "no unbounded loops, no barriers")])
     with r.grid():
         with r.panel("Campaign #1 · MoE FFN · the staircase that was not there"):
+            r.how("Every candidate's in-run fitness in iteration order: speedup "
+                  "against the shipping kernel from single-call timing. The line "
+                  "tracks the running best; the ✕ is the champion's independent "
+                  "re-measurement.")
             r.raw(ascent(c1, s1, [], ymax=1.45, height=470,
-                         extra_pts=[(len(c1) + 6, 0.96, C["bad"],
+                         extra_pts=[(max(x for x, _ in c1), 0.96, C["bad"],
                                      "re-verified: 0.96")]))
             r.legend([(C["dim"], "candidate"), (C["champ"], "running best"),
                       (C["bad"], "independent re-verification")],
@@ -367,15 +373,18 @@ def main():
                   "is where campaign #2 went.</p>")
         with r.panel("Configuration · campaign #2"):
             r.kv([("target op", "sdpa decode, 3 product shapes (hd 64/256)"),
-                  ("mutator", "claude-sonnet-5, xhigh reasoning"),
+                  ("mutator", "claude-sonnet-5, extended reasoning (xhigh)"),
                   ("population", "80 · 3 islands · cascade evaluation"),
                   ("fitness", "geomean chained-strip speedup vs mx.fast.sdpa"),
                   ("promotion", "max(2σ, 1%) gate + worst-of-3 defense"),
                   ("holdouts", "odd lengths, hidden from the search"),
                   ("run", "129 iterations, early-stopped on plateau")])
     with r.grid():
-        with r.panel("Campaign #2 · decode attention · 129 iterations, "
-                     "the long grind"):
+        with r.panel("Campaign #2 · decode attention · 129 iterations"):
+            r.how("In-run fitness per candidate: geometric-mean speedup against "
+                  "mx.fast.sdpa from dependent-chain timing across three product "
+                  "shapes. The line is the running best; hover a marker for what "
+                  "that jump changed.")
             r.raw(ascent(c2, s2, [
                 (2, 1.024, "iter 2 · seed rebuilt",
                  "The seed's split-K flash-decode restructured into a clean "
@@ -383,7 +392,7 @@ def main():
                  "streams keys/values once for all query heads sharing them; "
                  "a small second dispatch merges partitions."),
                 (40, 1.065, "iter 40 · deletions win",
-                 "Removed hand-written half2 vectorised loads and a "
+                 "Removed hand-written half2 vectorized loads and a "
                  "shuffle-butterfly reduction, both carried in from earlier "
                  "candidates and both measured losses. Plain scalar loads and an "
                  "L-adaptive partition count. The compiler schedules simple "
@@ -394,7 +403,7 @@ def main():
                  "across simdgroups under an explicit per-lane register cap."),
                 (86, 1.125, "iter 86 · hybrid dispatch",
                  "Kernel variant picked per head-width at call time: a "
-                 "specialised single-simdgroup kernel for hd=64, the "
+                 "specialized single-simdgroup kernel for hd=64, the "
                  "register-budgeted multi-simdgroup kernel for hd=128/256.")],
                 ymax=1.45, height=470))
             r.legend([(C["dim"], "candidate"), (C["bad"], "failed = 0"),
@@ -426,7 +435,7 @@ def main():
                   "wrong silicon lost at 0.37×.</p>")
         with r.panel("Configuration · campaign #3"):
             r.kv([("target op", "prefill attention hd=256, causal, 3 shapes"),
-                  ("mutator", "claude-opus-5, xhigh reasoning"),
+                  ("mutator", "claude-opus-5, extended reasoning (xhigh)"),
                   ("seed", "best Opus cold shot (1.47×) over the hand seed"),
                   ("fitness", "geomean causal speedup vs the MLX fallback"),
                   ("correctness", "fp32 reference · ragged holdouts · hd=192 "
@@ -438,6 +447,10 @@ def main():
     with r.grid():
         with r.panel(f"Campaign #3 · prefill attention · 15 iterations to "
                      f"{best3:.2f}×"):
+            r.how("In-run fitness per candidate: geometric-mean causal speedup "
+                  "against the MLX hd=256 fallback, dependent-chain timing, three "
+                  "shapes. The line is the running best; hover a marker for what "
+                  "that jump changed.")
             r.raw(ascent(c3, s3, [
                 (1, 1.511, "iter 1 · 8 simdgroups",
                  "Doubling simdgroups per threadgroup halves each thread's "
@@ -455,7 +468,7 @@ def main():
                  "from register spill. The survivor re-reads scores from "
                  "threadgroup memory and wraps risky layouts in "
                  "output-validated runtime selection. The autotune is born "
-                 "as a defence mechanism."),
+                 "as a defense mechanism."),
                 (15, 2.110, "iter 15 · kv-head-major",
                  "Dispatch grid reordered so the query-head replicas of one "
                  "KV group run adjacently and share a single K/V stream "
@@ -478,15 +491,15 @@ def main():
         with r.panel("What the meaningful improvements actually were · from the "
                      "parent-to-child diffs"):
             r.blocks([
-                ("Deleting failed cleverness (c2, iteration 40)",
+                ("Deleting failed cleverness (campaign #2, iteration 40)",
                  "Removed half2 pointer-cast loads and a hand-unrolled "
                  "simd-shuffle butterfly, both carried in from earlier "
                  "candidates and both measured losses. Plain scalar loads and "
                  "an L-adaptive partition count replaced them.",
-                 "The candidate's own comment records that manual vectorisation "
+                 "The candidate's own comment records that manual vectorization "
                  "had taken one shape from 1.081× to 0.463×. The search kept "
                  "the measurement and discarded the idea."),
-                ("A register budget, made explicit (c2, iterations 79–86)",
+                ("A register budget, made explicit (campaign #2, iterations 79–86)",
                  "At hd=256, putting all 8 query heads of a KV group in one "
                  "simdgroup needs 128 accumulator floats per lane: register "
                  "spill and a collapse to 0.24×. The fix splits heads across "
@@ -494,13 +507,13 @@ def main():
                  "picks the kernel variant per head-width.",
                  "This is the shipped champion's structure, and the register "
                  "arithmetic in its comments is the transferable artifact."),
-                ("Occupancy bought with threadgroup memory (c3, iteration 4)",
+                ("Occupancy bought with threadgroup memory (campaign #3, iteration 4)",
                  "One shared in-place fp16 score/probability buffer instead of "
                  "separate fp32 + fp16 buffers: 24.9 KB → 8.4 KB, which moves "
                  "residency from one threadgroup per core to three, so one "
                  "group's softmax hides behind another's matmul.",
                  "The single largest jump in any campaign: 1.51 → 1.88."),
-                ("A regression kept as a lesson (c3, iteration 10)",
+                ("A regression kept as a lesson (campaign #3, iteration 10)",
                  "A fast-looking variant parked score tiles in registers and "
                  "halved throughput: spill again, this time diagnosed in the "
                  "candidate's own docstring. The successor re-read scores from "
@@ -508,8 +521,8 @@ def main():
                  "default, and wrapped the risky layouts in output-validated "
                  "runtime selection.",
                  "The autotune machinery the champion ships with was born as a "
-                 "defence mechanism, not a feature."),
-                ("The dispatch grid as a cache policy (c3, iteration 15)",
+                 "defense mechanism, not a feature."),
+                ("The dispatch grid as a cache policy (campaign #3, iteration 15)",
                  "Reordering threadgroup launch so the query-head replicas of "
                  "one KV group run adjacently: resident groups then share a "
                  "single K/V stream through the cache instead of four.",
@@ -573,10 +586,10 @@ def main():
                       "finished in 80 minutes and 15 iterations; the decode "
                       "campaign a day earlier took 129.")
             if son2 and op3:
-                r.note(f"full-campaign medians: Sonnet (c2) "
+                r.note(f"full-campaign medians: Sonnet (campaign #2) "
                        f"{son2['wall_med']:.1f} min and {son2['tok_med']:.0f}k "
                        f"output tokens per call over {son2['n']} calls · Opus "
-                       f"(c3): median {op3['wall_med']:.1f} min and "
+                       f"(campaign #3): median {op3['wall_med']:.1f} min and "
                        f"{op3['tok_med']:.0f}k over {op3['n']} calls")
 
     # ---------------- after the run
@@ -588,8 +601,8 @@ def main():
                  "and cache conditions. The campaign-independent gate re-runs "
                  "correctness on every shape and re-times against the library "
                  "with fresh random inputs.",
-                 "C3's champion: 2.32× and 2.33× on the two runs, ±0.01×. "
-                 "C1's champion is why this step exists."),
+                 "Campaign #3's champion: 2.32× and 2.33× on the two runs, ±0.01×. "
+                 "Campaign #1's champion is why this step exists."),
                 ("2 · Integrate behind an envelope, and prove invocation",
                  "A patch layer routes only the measured envelope to the new "
                  "kernel (here: hd=256 prefill) and falls back everywhere "
@@ -617,7 +630,7 @@ def main():
                   f"memory DOWN {stock_e['peak_gib'] - pf_e['peak_gib']:.2f} GiB"
                   if stock_e and pf_e else "")),
                 ("5 · Look for what the win unlocks",
-                 "The champion never materialises the fallback's score matrix, "
+                 "The champion never materializes the fallback's score matrix, "
                  "so its memory peak is lower, which un-blocked the larger "
                  "prefill chunk a previous session had proven fatal, which in "
                  "turn tripled the routed-expert kernel's efficiency at its "
@@ -638,11 +651,16 @@ def main():
     with r.grid():
         with r.panel("What shipped · time-to-first-token · 32k context · "
                      "Qwen3.6-35B on my laptop"):
+            r.how("Time to first token for a 32k prompt on Qwen3.6-35B, measured "
+                  "end-to-end on this machine. Bar length is seconds; every step "
+                  "after the first two is a same-day paired measurement.")
             r.raw(hbars([(l, v, (C["dim"] if i < 2 else C["champ"]),
                           f"{v:.1f} s")
                          for i, (l, v) in enumerate(wf)],
                         width=1100, pad_l=330,
-                        vmax=max(v for _, v in wf) * 1.08, rowh=34))
+                        vmax=max(v for _, v in wf) * 1.08, rowh=34,
+                        unit=" s", title_unit=" s", vlab=False,
+                        aria="time to first token in seconds, before and after each change"))
             r.note("bars are seconds; lower is better. Every step below the "
                    "first two is a same-day paired measurement, because "
                    "cross-day comparisons drift by up to 11%.")
@@ -679,7 +697,7 @@ def main():
                   "staircases out of nothing (campaign #1, re-verified at "
                   "0.96×). A search pointed at the op with the biggest "
                   "efficiency gap rather than the biggest share of time "
-                  "optimises the wrong thing beautifully (campaign #2, a real "
+                  "optimizes the wrong thing beautifully (campaign #2, a real "
                   "1.23× kernel worth 1.04× end-to-end). And even a winning "
                   "campaign's champion is only a claim until it passes gates "
                   "the search never saw. The bf16 incident, where a perfectly "
@@ -727,14 +745,14 @@ def main():
         "Apple M5 base · 10 GPU cores · 24 GB unified memory · MLX 0.32 / "
         "mlx-lm 0.31.3 · macOS 26.5 · mutators: claude-sonnet-5 and "
         "claude-opus-5 via OpenEvolve",
-        'Part 1, the measurements these campaigns stand on: '
-        '<span class="mono">results.html</span>',
+        f'Part 1, the measurements these campaigns stand on: '
+        f'<a class="mono" href="{PART1}">apple-silicon-gpu-kernels-measurement</a>',
         "Raw data: <span class='mono'>telemetry/evolve.jsonl · "
         "evolve_trace_{moe_ffn,sdpa,prefill_attn}.jsonl · evolve_llm.jsonl · "
         "h2h_mutator.json · e2e_ab.jsonl · sustained.jsonl</span>",
         "Reproduce: <span class='mono'>python docs/build_evolution.py</span>. "
-        "Every figure regenerates from those files; the one exception (c1's "
-        "re-verification ✕) is labelled where it appears."])
+        "Every figure regenerates from those files; the one exception (campaign #1's "
+        "re-verification ✕) is labeled where it appears."])
     print(r.write(OUT))
 
 

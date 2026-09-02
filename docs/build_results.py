@@ -11,7 +11,7 @@ evolve-db-estimator page). Categorical hues were checked with the
 dataviz validator: CVD separation, normal-vision floor, chroma and
 contrast all pass against the #1c1b15 surface; the "lightness band"
 check fails only because this palette is deliberately bright against a
-near-black surface. Every series is direct-labelled regardless, so
+near-black surface. Every series is direct-labeled regardless, so
 identity never rests on colour alone.
 """
 
@@ -142,9 +142,9 @@ NEW = [
   "consumed natively. fp8 does not exist in the toolchain. Both ceilings agree with "
   "published A19 per-core measurements scaled to this chip: matrix 15.4 against 15.0 "
   "predicted, shader 6.1 against 6.4. That is the first independent check this project "
-  "has had, and it caught a real defect in our own shader probe."),
+  "has had, and it caught a real defect in my own shader probe."),
  ("A measured roofline for the base M5, not a spec-sheet one",
-  "120.5 GB/s sustained against Apple's published 153, so the spec overstates by 21%. "
+  "120.5 GB/s sustained against Apple's published 153, 21% below the published figure. "
   "Ridge point 128 FLOP/byte. Scattered-read floor 7.4 GB/s, 16 times below streaming. "
   "Every efficiency claim about this chip rests on these three numbers, and they had to "
   "be measured before anything else could mean anything."),
@@ -153,7 +153,7 @@ NEW = [
   "33% and 63% at hd = 64, 96, 128, 192 and 256. The curve is <b>not monotonic</b>. "
   "hd=192 is a reproducible cliff at sigma 0.17% which is slower in <i>absolute time</i> "
   "than the larger hd=256 while moving 25% fewer bytes. That is the signature of a "
-  "missing entry in a specialised-shape dispatch table rather than a slow kernel."),
+  "missing entry in a specialized-shape dispatch table rather than a slow kernel."),
  ("Prefill attention scored for the first time",
   "Earlier audits scored only the matrix multiplies in the prompt-processing path. "
   "At hd=256 attention runs at 34 to 43% of the accelerator ceiling, while hd=64 and "
@@ -173,7 +173,7 @@ NEW = [
   "An operation 30 points below its roofline can be worth 1.04&times; end-to-end while "
   "another is worth 1.96&times;, because end-to-end gain is weighted by each operation's "
   "share of the work and not by how far it sits from its own ceiling. <b>Ranking "
-  "optimisation targets by gap alone is a category error.</b>"),
+  "optimization targets by gap alone is a category error.</b>"),
 ]
 
 LESSONS = [
@@ -197,20 +197,20 @@ LESSONS = [
   "Called the way generation runs, with each step consuming the last one's output, the "
   "same kernel behaves differently.",
   "Measured headroom moved by 20 to 65 points between the two methods. One operation read "
-  "as \u201c38 to 45% utilised\u201d in isolation and 87 to 92% in a dependent chain. That is "
+  "as \u201c38 to 45% utilized\u201d in isolation and 87 to 92% in a dependent chain. That is "
   "the difference between a large opportunity and none at all. Time operations in the "
   "dependency structure the real workload has."),
  ("Best-of-N selects noise whenever the effect is near the noise floor",
   "Search over hundreds of candidates, keep the best score, and the winner is largely the "
   "luckiest measurement rather than the best program.",
   "At sub-millisecond kernel times the paired-measurement noise ran \u00b13 to 5%, the same "
-  "size as the gains being chased. The defence is an independent re-measurement of the "
+  "size as the gains being chased. The defense is an independent re-measurement of the "
   "apparent winner, in a separate session, with promotion gated on beating the incumbent "
   "by more than the noise."),
- ("An optimisation that silently never runs looks exactly like a perfect null result",
+ ("An optimization that silently never runs looks exactly like a perfect null result",
   "Integration code that fails to bind reports the same numbers as a correct change with "
   "no effect. Nothing in the output distinguishes them.",
-  "A patch bound only one model family's namespace, so a whole day of \u201coptimised versus "
+  "A patch bound only one model family's namespace, so a whole day of \u201coptimized versus "
   "stock\u201d comparisons were stock versus stock, and read as clean parity. Count "
   "invocations and fail loudly when a requested code path never executes."),
  ("Benchmarks allocate ideal memory; production hands you whatever it has",
@@ -276,21 +276,24 @@ def build():
     A('<div class="wrap">')
     A('<div class="eyebrow">Apple M5 (base · 10 GPU cores · 24&nbsp;GB) · measurement '
       'harness + evolutionary kernel search · 2026-07-19 → 07-27</div>')
-    A("<h1>Where MLX leaves performance on the table</h1>")
+    A("<h1>Where MLX falls short of the M5&#x27;s measured ceilings</h1>")
     A('<div class="lede">')
     A('<p class="claim">On an NVIDIA GPU you can read the instruction-set manual and '
       'disassemble what ran. Apple publishes no equivalent. The instruction set, the '
-      'latencies, the register file, the occupancy rules, the cache behaviour: all '
+      'latencies, the register file, the occupancy rules, the cache behavior: all '
       'undocumented. A Metal kernel compiles to an intermediate form, and the '
       '<i>driver</i> turns that into machine code you never see. What the public knows '
       'comes from community reverse engineering, which runs two to three generations '
       'behind the silicon because every generation re-breaks the encodings.</p>')
     A('<p class="claim">Two traditions work against that void. Driver projects decode the '
       'encodings, because a compiler backend must emit machine code: '
-      '<span class="mono">applegpu</span> and Asahi Linux, a multi-year effort repeated '
+      '<a class="mono" href="https://github.com/dougallj/applegpu">applegpu</a> and '
+      '<a href="https://asahilinux.org/">Asahi Linux</a>, a multi-year effort repeated '
       'every generation. The other decodes nothing and recovers what it needs by '
-      'measurement: <span class="mono">metal-benchmarks</span>, Rigel on the M4 tensor '
-      'path, the A19 and M5 Neural Accelerator benchmarks.</p>')
+      'measurement: <a class="mono" href="https://github.com/philipturner/metal-benchmarks">'
+      'metal-benchmarks</a>, <a href="https://arxiv.org/html/2606.12765">Rigel</a> on the M4 '
+      'tensor path, the <a href="https://tzakharko.github.io/apple-neural-accelerators-benchmark/">'
+      'A19 and M5</a> Neural Accelerator benchmarks.</p>')
     A('<p class="claim">This work belongs to the second, and its claim is narrow. '
       '<b>To beat the software running on undocumented hardware you need two trustworthy '
       'measurements, not a specification.</b> An honest ceiling to divide by, and a fitness '
@@ -307,15 +310,15 @@ def build():
       'and eight ways a plausible number can describe something that is not happening '
       'does.</p>')
     A('</div>')
-    A(f'<div class="status mono">census · audit v1 / v2 / v3 · 3 campaigns · '
+    A(f'<div class="status mono">census · three audit rounds · 3 campaigns · '
       f'{d["cand_total"]} candidates logged · generated {time.strftime("%Y-%m-%d %H:%M")}</div>')
 
     # ---------- the machine
     A('<div class="grid g-low">')
     A('<div class="panel ctx"><h2>Step one · measure the machine, not the spec sheet</h2>')
-    A(f'<p>Every "% of roofline" here divides by a number we measured. Apple publishes '
-      f'153 GB/s for this chip. It sustains {peak:.1f}, so <b>the spec overstates by '
-      f'{100*(153/peak-1):.0f}%</b>. Taking the published figure on trust would have '
+    A(f'<p>Every "% of roofline" here divides by a number I measured. Apple publishes '
+      f'153 GB/s for this chip. It sustains {peak:.1f}, <b>{100*(1-peak/153):.0f}% below '
+      f'the published figure</b>. Taking the published figure on trust would have '
       f'inflated every gap on this page and aimed the project at the wrong target.</p>')
     A(f'<p>The M5’s <b>Neural Accelerators are real matrix hardware</b> rather than a '
       f'shader trick. The matmul path measures {t16:.1f} TFLOPS fp16 against {alu:.1f} on '
@@ -344,21 +347,25 @@ def build():
       'survive a change of chip tier.</div></div></div>')
 
     # ---------- the op map
-    op = [("MoE FFN · gather_qmm (decode)", m2("moe_ffn_chain"), C["held"], "banked*"),
+    op = [("MoE FFN · gather_qmm (decode)", m2("moe_ffn_chain"), C["held"], "saturated*"),
           ("lm_head · GEMV", small.get("lm_head_gemv", (0, 101.6, 0))[1], C["held"], "saturated"),
-          ("attn projections · quantized_matmul", m2("attn_proj_chain"), C["held"], "banked"),
+          ("attn projections · quantized_matmul", m2("attn_proj_chain"), C["held"], "saturated"),
           ("prefill attention · hd=64", pf.get("gptoss20b", {}).get("M2048_L32768", 86.5), C["held"], "healthy"),
           ("prefill GEMM · M=2048", m2("prefill_chain_2048"), C["amber"], "thin"),
           ("sdpa decode · hd=128", sw.get(32768, {}).get(128, 84.4), C["amber"], "ok"),
           ("prefill attention · hd=128", pf.get("coder30b", {}).get("M2048_L32768", 77.7), C["amber"], "thin"),
-          ("sdpa decode · hd=256", sw.get(32768, {}).get(256, 63.4), C["bad"], "POTHOLE"),
-          ("sdpa decode · hd=64", sw.get(32768, {}).get(64, 52.4), C["bad"], "POTHOLE"),
-          ("prefill attention · hd=256", pf.get("qwen35b", {}).get("M2048_L32768", 34.1), C["bad"], "THE PRIZE"),
-          ("sdpa decode · hd=192", sw.get(32768, {}).get(192, 33.1), C["bad"], "CLIFF")]
+          ("sdpa decode · hd=256", sw.get(32768, {}).get(256, 63.4), C["bad"], "headroom"),
+          ("sdpa decode · hd=64", sw.get(32768, {}).get(64, 52.4), C["bad"], "headroom"),
+          ("prefill attention · hd=256", pf.get("qwen35b", {}).get("M2048_L32768", 34.1), C["bad"], "largest gap"),
+          ("sdpa decode · hd=192", sw.get(32768, {}).get(192, 33.1), C["bad"], "no fused path")]
     op.sort(key=lambda r: -r[1])
     A('<div class="grid"><div class="panel"><h2>The opportunity map · every op scored '
       'against its own roofline, dependent-chain timing</h2>')
-    A(hbars(op, ref=90))
+    A('<div class="how">Each operation is timed in a dependent chain on this machine and '
+      'divided by its own measured roofline: the bandwidth roof for decode operations, the '
+      '15.4 TFLOPS Neural Accelerator roof for prefill operations. Bar length is % of that '
+      'ceiling.</div>')
+    A(hbars(op, ref=90, axis_note="bar length: % of the operation's own measured roofline"))
     A('<div class="legend"><span><span class="sw" style="background:var(--held)"></span>'
       '≥85%: saturated, do not campaign</span><span><span class="sw" '
       'style="background:var(--amber)"></span>70–85%: thin</span><span>'
@@ -374,24 +381,31 @@ def build():
     hds = [64, 96, 128, 192, 256]
     A('<div class="grid g-2"><div class="panel"><h2>Controlled sweep · head_dim alone '
       '(H=32, KVH=4 fixed)</h2>')
+    A('<div class="how">Decode attention at two context lengths, timed in dependent chains; '
+      'only the head width varies. Each point is % of the bandwidth roofline.</div>')
     A(linechart([("L=32k", C["champ"], [sw.get(32768, {}).get(h, 0) for h in hds]),
                  ("L=4k", C["purple"], [sw.get(4096, {}).get(h, 0) for h in hds])],
-                [f"hd={h}" for h in hds], ymax=100, xlab="head dimension"))
+                [f"hd={h}" for h in hds], ymax=100, xlab="head dimension",
+                ylab="% of bandwidth roofline (y)"))
     A('<div class="callout warn small"><b>hd=192 is not interpolation.</b> It runs at '
-      '33% at both context lengths while its neighbours reach 63–84%, and it is '
+      '33% at both context lengths while its neighbors reach 63–84%, and it is '
       '<i>slower in absolute time</i> than hd=256 (311µs vs 190µs at L=4k) while moving '
       '25% fewer bytes. Reproducible at σ=0.17%. <b>Confirmed by reading MLX’s dispatch '
       'source after publication</b>: the fused kernels are compiled for a short list of '
       'head dimensions and everything else silently falls back: hd=192 has no fused '
       'path at all. hd=192 ships in real Gemma and DeepSeek configs.</div></div>')
     pk = ["M512_L4096", "M512_L32768", "M2048_L4096", "M2048_L32768"]
-    A('<div class="panel"><h2>Prefill attention · % of fp16 NA ceiling · never audited '
-      'before v3</h2>')
+    A('<div class="panel"><h2>Prefill attention · % of fp16 NA ceiling · first scored in '
+      'audit round 3</h2>')
+    A('<div class="how">Prefill attention throughput divided by the 15.4 TFLOPS Neural '
+      'Accelerator ceiling, at four chunk-size / KV-prefix pairs. Bar height is % of that '
+      'ceiling.</div>')
     A(groupbars(["512/4k", "512/32k", "2k/4k", "2k/32k"],
                 [("hd=64", C["held"], [pf.get("gptoss20b", {}).get(k, 0) for k in pk]),
                  ("hd=128", C["amber"], [pf.get("coder30b", {}).get(k, 0) for k in pk]),
                  ("hd=256", C["bad"], [pf.get("qwen35b", {}).get(k, 0) for k in pk])],
-                note="chunk tokens / KV prefix   ·   dashed = 100% of ceiling"))
+                note="chunk tokens / KV prefix   ·   dashed = 100% of ceiling",
+                ylab="% of NA fp16 ceiling (y)"))
     A('<div class="legend"><span><span class="sw" style="background:var(--held)"></span>'
       'hd=64</span><span><span class="sw" style="background:var(--amber)"></span>hd=128</span>'
       '<span><span class="sw" style="background:var(--bad)"></span>hd=256</span></div>')
@@ -426,10 +440,10 @@ def build_rest(d, P, A, small, floor, peak, t16):
     A(f'<div class="panel"><h2>Shipped end-to-end</h2><div class="vnum amber">'
       f'{e2e[ctxs[-1]][1]/e2e[ctxs[-1]][0]:.2f}×</div>'
       f'<div class="vs">real mlx-lm serving, 32k context, outputs bit-identical. Modest '
-      f'because stock already ran at <b>91% of measured peak</b>. The whole B=1 game had '
+      f'because stock already ran at <b>91% of measured peak</b>. Single-sequence decode had '
       f'9% left in it.</div></div>')
     A('<div class="panel"><h2>What that kernel is worth</h2><div class="vnum bad">1.04×</div>'
-      '<div class="vs">decode attention, on the architecture <i>most</i> favourable to it. '
+      '<div class="vs">decode attention, on the architecture <i>most</i> favorable to it. '
       'Prefill attention on the same model is worth <b>1.96×</b>. The largest %-gap and the '
       'largest prize were never the same op.</div></div></div>')
 
@@ -445,6 +459,9 @@ def build_rest(d, P, A, small, floor, peak, t16):
     pf_other = max(pf_meas - pf_gemm - pf_attn, 0.01)
     A('<div class="grid"><div class="panel"><h2>Where the time goes · '
       'Qwen3-Coder-30B at 32k context</h2>')
+    A('<div class="how">Phase time split from the value model: each operation timed in a '
+      'dependent chain on this machine, then summed by phase. Each bar is normalized to its '
+      'own total.</div>')
     A(stackbar([
         ("Time to first token · processing a 32k prompt", f"{pf_meas:.0f} s",
          [("attention", pf_attn, C["bad"]), ("matrix multiplies", pf_gemm, C["held"]),
@@ -456,16 +473,16 @@ def build_rest(d, P, A, small, floor, peak, t16):
     ]))
     A('<div class="legend"><span><span class="sw" style="background:var(--bad)"></span>'
       'attention, measured at 34&ndash;84% of its ceiling</span>'
-      '<span><span class="sw" style="background:var(--held)"></span>matrix multiplies '
-      ', measured at 85&ndash;102% and effectively saturated</span>'
+      '<span><span class="sw" style="background:var(--held)"></span>matrix multiplies, '
+      'measured at 85&ndash;102% and effectively saturated</span>'
       '<span><span class="sw" style="background:var(--purple)"></span>fixed overhead</span>'
-      '<span class="dim">each bar normalised to its own total; the two phases differ by '
+      '<span class="dim">each bar normalized to its own total; the two phases differ by '
       'three orders of magnitude in absolute time</span></div>')
     A('<div class="ironlaw">&ldquo;<b>The Iron Law of Performance</b>&rdquo;: '
       'time &nbsp;=&nbsp; instructions &times; cycles-per-instruction &times; '
       'seconds-per-cycle. Performance is a product of terms measured in time, and the only '
       'way to improve it is to reduce one of them.'
-      '<i>Emer &amp; Clark, 1984 (VAX-11/780 characterisation); popularised by Hennessy '
+      '<i>Emer &amp; Clark, 1984 (VAX-11/780 characterization); popularized by Hennessy '
       '&amp; Patterson, <span class="mono">Computer Architecture: A Quantitative '
       'Approach</span>.</i></div>')
     A('<div class="callout">A percentage-of-roofline score has already divided time out. '
@@ -475,11 +492,13 @@ def build_rest(d, P, A, small, floor, peak, t16):
       'occupies. Attention takes 68% of time-to-first-token and 58% of every generated '
       'token, which is why a 30-point gap there outweighs a 50-point gap somewhere that '
       'runs for 9% of the time.<br><br>'
-      '<b>Optimising the op with the biggest roofline gap is not the same as optimising the '
+      '<b>Optimizing the op with the biggest roofline gap is not the same as optimizing the '
       'op that costs the most time.</b></div></div></div>')
 
     # ---------- value model
     A('<div class="grid g-low"><div class="panel"><h2>Why the largest gap was not the largest prize</h2>')
+    A('<div class="how">End-to-end gain the value model predicts if each operation alone '
+      'reached the stated efficiency. Bar length is percentage points of end-to-end gain.</div>')
     from audit.value_model import REAL, speedup, SDPA_NOW, PREFILL_NOW
     _a = REAL["IDEAL beneficiary"]
     _all = speedup(_a)
@@ -489,13 +508,16 @@ def build_rest(d, P, A, small, floor, peak, t16):
              speedup(_a, only="decode_attn"), C["amber"]),
             ("fuse launch-bound ops", speedup(_a, only="fusion"), C["purple"])]
     A(hbars([(l, (v - 1) * 100, c, f"{v:.2f}×") for l, v, c in _att],
-            width=620, pad_l=250, vmax=100, rowh=34))
+            width=620, pad_l=250, vmax=100, rowh=34,
+            title_unit=" percentage points of end-to-end gain",
+            aria="predicted end-to-end gain per fix",
+            axis_note="bar length: percentage points of end-to-end gain"))
     A(f'<div class="vs" style="margin-top:2px">bar length = percentage points of '
       f'end-to-end gain, each fix measured alone against the same baseline; all three '
       f'together give {_all:.2f}&times;</div>')
-    A('<div class="callout">Decode attention had the gap we found first. Prefill attention '
+    A('<div class="callout">Decode attention had the gap I found first. Prefill attention '
       'has the time. Nothing in the repo distinguished them until a value model existed, and '
-      'by then campaign #2 was finished. <b>The op we spent the most on is worth 1.04&times; '
+      'by then campaign #2 was finished. <b>The op I spent the most on is worth 1.04&times; '
       'even where it matters most.</b></div></div>')
     A('<div class="panel"><h2>Which model architectures are attention-bound</h2>')
     for k, v in [("head_dim", "256, the precondition"),
@@ -515,10 +537,16 @@ def build_rest(d, P, A, small, floor, peak, t16):
     # ---------- dispatch
     A('<div class="grid"><div class="panel"><h2>The fixed cost nobody had measured · '
       'per decode layer</h2>')
+    A(f'<div class="how">Seven small operations per layer, timed in dependent chains. Bar '
+      f'length is each one&#x27;s share of the {tot:.0f} µs they cost together per layer; the '
+      f'right-hand label is its absolute time.</div>')
     A(hbars([(lab, small.get(k, (0,))[0] * n / tot * 100, C["purple"],
               f"{small.get(k,(0,))[0]*n:.1f} µs") for lab, n, k in
              sorted(per_layer, key=lambda r: -small.get(r[2], (0,))[0] * r[1])],
-            width=560, pad_l=170, vmax=32, rowh=30))
+            width=560, pad_l=170, vmax=32, rowh=30,
+            title_unit=f"% of the {tot:.0f} µs per layer",
+            aria="share of the per-layer fixed cost, by operation",
+            axis_note=f"bar length: share of the {tot:.0f} µs these seven ops cost per layer"))
     A(f'<div class="vs">share of the {tot:.0f} µs/layer these seven ops consume · '
       f'dispatch floor {floor:.2f} µs/kernel</div>')
     A(f'<div class="callout">Seven operations that move almost no data cost '
@@ -536,7 +564,7 @@ def build_tail(A, d):
     # ---------- what re-measurement changed after publication
     A('<div class="grid"><div class="panel"><h2>Addendum · what changed after '
       'publication (07-25 → 07-27)</h2>')
-    A('<p><b>The MoE “banked” verdict above is regime-limited, and the correction is '
+    A('<p><b>The MoE “saturated” verdict above is regime-limited, and the correction is '
       'the largest single revision to the map.</b> Those 90–97% readings are decode. At '
       'prefill, the routed-expert kernel re-runs its entire inner loop once per distinct '
       'expert inside a fixed 64-row tile, so useful arithmetic is ≈ min(1, R/64) where '
@@ -548,7 +576,7 @@ def build_tail(A, d):
       '11.94 vs 6.85 TF. Only tile phase differs. Fix (BM=32 dispatch keyed on R) '
       'measured 1.3–1.45× at kernel level, 1.066× end-to-end, and is offered upstream '
       'as <a href="https://github.com/ml-explore/mlx/issues/3925" rel="noopener" class="mono">ml-explore/mlx#3925</a>.</p>')
-    A('<p><b>The hd=256 prefill pothole has since been fixed locally</b>: a fused '
+    A('<p><b>The hd=256 prefill gap has since been fixed locally</b>: a fused '
       'flash kernel on the Neural Accelerators, found by the evolutionary search seeded '
       'from a hand-written kernel, runs at <b>80% of the ceiling</b>: 2.3× the fallback '
       'this page measured at 34%. With it integrated (quality-gated against garbage '
@@ -562,9 +590,9 @@ def build_tail(A, d):
       'dependent steps per thread, running at 3% of both the compute and bandwidth '
       'ceilings simultaneously. No amount of tuning fixes a formulation; that one '
       'needs the chunked delta-rule algorithm, and it is open.</p>')
-    A('<div class="callout small">The asterisk on “banked*” in the opportunity map is '
+    A('<div class="callout small">The asterisk on “saturated*” in the opportunity map is '
       'this addendum. A verdict about an operation is a verdict about a <i>regime</i>; '
-      'the same kernel was saturated at decode and a pothole at prefill, and the probe '
+      'the same kernel was saturated at decode and far below its ceiling at prefill, and the probe '
       'that would have caught it costs one parameter sweep.</div></div></div>')
 
     A('<div class="grid"><div class="panel"><h2>The challenge of producing reliable data '
@@ -583,8 +611,8 @@ def build_tail(A, d):
       'independent calls overlap and hide latency</td></tr>'
       '<tr><td><b>Rotating buffers</b></td><td>so the cache cannot serve what 48 distinct '
       'layers would miss</td></tr>'
-      '<tr><td><b>Measured ceilings</b></td><td>never the spec sheet, which overstates by '
-      '21% here</td></tr>'
+      '<tr><td><b>Measured ceilings</b></td><td>never the spec sheet, which sits 21% above '
+      'what this chip sustains</td></tr>'
       '<tr><td><b>σ reported per probe</b></td><td>promotion needs to beat the incumbent '
       'by &gt;max(2σ, 1%)</td></tr>'
       '<tr><td><b>Proof the code ran</b></td><td>invocation counters; a silent no-op is '
@@ -600,7 +628,8 @@ def build_tail(A, d):
       'you a winner’s curse.</div></div></div>')
 
 
-    A('<footer>Apple M5 base · 10 GPU cores · 24 GB unified memory · MLX 0.32 / mlx-lm '
+    A('<footer><a class="backlink" href="/">← dwijen.com</a><br>'
+      'Apple M5 base · 10 GPU cores · 24 GB unified memory · MLX 0.32 / mlx-lm '
       '0.31.3 · macOS 26.5<br>'
       'Raw data: <span class="mono">telemetry/census.csv · audit2.csv · audit3.csv · '
       'gather_qmm_sweep.csv · mask_control.csv · sustained.jsonl · '

@@ -46,17 +46,17 @@ head dimension|The width of one attention head. A model splits attention across 
 GQA|Grouped-Query Attention: several query heads share one set of keys and values, shrinking the KV cache several-fold. Standard in modern models.
 MoE|Mixture of Experts: the feed-forward layer is split into many "experts" and each token is routed to only a few of them. That buys large-model quality at small-model compute, but each token still drags its own experts' weights out of memory.
 sdpa|Scaled dot-product attention, the core attention computation. MLX ships a hand-tuned version; this project's main finding is that it is far weaker at some head dimensions than others.
-GEMM|A matrix-matrix multiply. The workhorse operation of machine learning, and the one Apple has clearly optimised hardest.
+GEMM|A matrix-matrix multiply. The workhorse operation of machine learning, and the one Apple has clearly optimized hardest.
 GEMV|Matrix-vector multiply: the special case a matrix-multiply collapses to when generating one token at a time. Same weights read, far less arithmetic, so it is bandwidth-bound.
-Neural Accelerator|Dedicated matrix-multiply units inside each M5 GPU core, new to this chip generation. Measured here at 15.4 TFLOPS fp16 against 4.3 for the general-purpose units. Not the Apple Neural Engine, which MLX cannot reach.
+Neural Accelerator|Dedicated matrix-multiply units inside each M5 GPU core, new to this chip generation. Measured here at 15.4 TFLOPS fp16 against 6.1 for the general-purpose shader units. Not the Apple Neural Engine, which MLX cannot reach.
 ALU|The GPU's general-purpose arithmetic units, as opposed to dedicated matrix hardware.
 gather|Reading memory at scattered, unpredictable addresses. The hardware still moves a whole cache line to serve a few useful bytes, so throughput collapses. 7.4 GB/s here versus 120 for sequential reads.
 dispatch|Handing one kernel to the GPU. Each dispatch costs a fixed ~2.9 microseconds of CPU-side setup no matter how little work it does, so a layer built from many tiny operations pays mostly overhead.
 kernel|A small program that runs on the GPU, executed by thousands of threads simultaneously.
-launch|The fixed cost of dispatching an operation, as opposed to the work it does. A launch fraction of 0.77 means 77% overhead. The fix is to merge that operation with its neighbours, not to write a faster one.
+launch|The fixed cost of dispatching an operation, as opposed to the work it does. A launch fraction of 0.77 means 77% overhead. The fix is to merge that operation with its neighbors, not to write a faster one.
 dependent-chain|Timing operations back-to-back so each consumes the previous one's output, the way real decoding runs. Timing them independently lets the GPU overlap them and hide per-call latency, which is how this project first overestimated its own opportunity by 20 to 65 points.
 sigma|Relative standard error: how much a measurement wobbles between repeats. Below about 1% is trustworthy. A speedup smaller than the noise is not a speedup.
-winner|Pick the best of many noisy trials and you mostly select the luckiest noise rather than the best candidate. Re-measuring the apparent winner independently is the only defence.
+winner|Pick the best of many noisy trials and you mostly select the luckiest noise rather than the best candidate. Re-measuring the apparent winner independently is the only defense.
 MLX|Apple's open-source array and machine-learning framework, built around unified memory, with its own hand-written Metal GPU kernels. Mlx-lm is the language-model serving layer on top of it.
 Metal|Apple's GPU programming API and shading language. Roughly the equivalent of CUDA on NVIDIA hardware.
 unified memory|On Apple Silicon the CPU and GPU share one pool of physical RAM, so there are no copies between them. They also compete for the same bandwidth and the same capacity.
@@ -68,18 +68,18 @@ context|How many tokens the model is attending over. Longer context means a bigg
 evolutionary|An LLM proposes edits to a program; every candidate is measured; the best survive and get mutated further. Here the programs are GPU kernels and the fitness is measured speed against a verified-correct reference.
 seed|The hand-written starting kernel that the search begins from and must beat.
 champion|The best candidate a search produced, after independent re-verification.
-holdout|Shapes and inputs the search never optimised against, used to check that a champion generalises instead of overfitting.
+holdout|Shapes and inputs the search never optimized against, used to check that a champion generalizes instead of overfitting.
 bit-identical|Producing byte-for-byte the same output. Evidence that a kernel is correct, not merely fast.
 lm_head|The final layer, projecting the model's hidden state across the whole vocabulary to choose the next token.
 rope|Rotary position embedding: encodes where a token sits in the sequence by rotating pairs of numbers in its query and key.
-rms_norm|A normalisation step applied between layers to keep activations well-scaled.
+rms_norm|A normalization step applied between layers to keep activations well-scaled.
 swiglu|The gated activation function inside a feed-forward layer.
 router|The small network deciding which experts each token is sent to in a Mixture-of-Experts model.
 gather_qmm|MLX's fused operation that fetches each token's chosen expert weights and multiplies in one go. The Mixture-of-Experts workhorse.
 quantized_matmul|MLX's matrix multiply that reads 4-bit weights directly, unpacking them inside the kernel.
 kernel panic|A crash inside the operating-system kernel, here in Apple's GPU driver. It takes the whole machine down rather than just the offending program.
 TFLOPS|Trillions of floating-point operations per second: a measure of raw arithmetic throughput.
-Iron Law|A classic identity from processor design: time = instructions x cycles-per-instruction x seconds-per-cycle. Its point is that performance is a product of terms measured in TIME, so any metric that has divided time out (like a percentage of peak) cannot on its own tell you what an optimisation is worth.
+Iron Law|A classic identity from processor design: time = instructions x cycles-per-instruction x seconds-per-cycle. Its point is that performance is a product of terms measured in TIME, so any metric that has divided time out (like a percentage of peak) cannot on its own tell you what an optimization is worth.
 bandwidth|How fast data moves between memory and the processor, in gigabytes per second. The binding constraint for token generation.
 '''
 
@@ -236,18 +236,25 @@ def _dattr(label):
     return f' class="t" tabindex="0" data-def="{d}"' if d else ""
 
 
-def hbars(items, width=1180, rowh=27, pad_l=310, vmax=110, ref=None):
-    """Horizontal %-of-roofline bars. items: (label, value, colour, note)."""
+def hbars(items, width=1180, rowh=27, pad_l=310, vmax=110, ref=None, unit="%",
+          title_unit="% of roofline", aria="percent of roofline", vlab=True,
+          axis_note=None):
+    """Horizontal bars. items: (label, value, colour, note).
+
+    Values are % of roofline by default. A chart of seconds or of percentage
+    points must say so: pass unit (tick suffix), title_unit (tooltip suffix),
+    aria, and axis_note, and set vlab=False when the note already carries the
+    value. The ticks once read "0%..75%" over bars that were seconds."""
     h = rowh * len(items) + 34
     x0, x1 = pad_l, width - 165
     sx = lambda v: x0 + (x1 - x0) * min(v, vmax) / vmax   # noqa: E731
-    p = [f'<svg viewBox="0 0 {width} {h}" role="img" aria-label="percent of roofline">']
+    p = [f'<svg viewBox="0 0 {width} {h}" role="img" aria-label="{esc(aria)}">']
     step = 25 if vmax > 60 else (10 if vmax > 25 else 5)
     for g in range(0, int(vmax) + 1, step):
         p.append(f'<line x1="{sx(g):.1f}" y1="18" x2="{sx(g):.1f}" y2="{h-16}" '
                  f'class="grid"/>')
         p.append(f'<text x="{sx(g):.1f}" y="12" class="tick" '
-                 f'text-anchor="middle">{g}%</text>')
+                 f'text-anchor="middle">{g}{unit}</text>')
     if ref:
         p.append(f'<line x1="{sx(ref):.1f}" y1="18" x2="{sx(ref):.1f}" y2="{h-16}" '
                  f'stroke="{C["held"]}" stroke-width="1.4" stroke-dasharray="3 5" '
@@ -261,21 +268,25 @@ def hbars(items, width=1180, rowh=27, pad_l=310, vmax=110, ref=None):
                  f'text-anchor="end">{esc(lab)}</text>')
         w = max(sx(val) - x0, 1)
         p.append(f'<rect x="{x0}" y="{y}" width="{w:.1f}" height="15" rx="2" '
-                 f'fill="{col}"><title>{esc(lab)}: {val:.1f}% of roofline</title></rect>')
+                 f'fill="{col}"><title>{esc(lab)}: {val:.1f}{title_unit}</title></rect>')
         p.append(f'<text x="{sx(val)+8:.1f}" y="{y+11.5}" class="vlabm" '
-                 f'fill="{col}">{val:.0f}%</text>')
+                 f'fill="{col}">{f"{val:.0f}%" if vlab else ""}</text>')
         if note:
             p.append(f'<text x="{x1+62}" y="{y+11.5}" class="barnote">{esc(note)}</text>')
+    if axis_note:
+        p.append(f'<text x="{x0}" y="{h-3}" class="tick">{esc(axis_note)}</text>')
     p.append("</svg>")
     return "".join(p)
 
 
 def linechart(series, xs, width=540, height=300, ymax=100, xlab="", ylab=""):
-    """series: list of (name, colour, [y...]). Direct-labelled at the end."""
+    """series: list of (name, colour, [y...]). Direct-labeled at the end."""
     l, r, t, b = 44, 86, 18, 40
     sx = lambda i: l + (width - l - r) * i / max(len(xs) - 1, 1)   # noqa: E731
     sy = lambda v: height - b - (height - b - t) * v / ymax        # noqa: E731
     p = [f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="{esc(ylab)}">']
+    if ylab:
+        p.append(f'<text x="{l}" y="9" class="tick">{esc(ylab)}</text>')
     for g in range(0, ymax + 1, 25):
         p.append(f'<line x1="{l}" y1="{sy(g):.1f}" x2="{width-r}" y2="{sy(g):.1f}" '
                  f'class="grid"/>')
@@ -302,13 +313,15 @@ def linechart(series, xs, width=540, height=300, ymax=100, xlab="", ylab=""):
     return "".join(p)
 
 
-def groupbars(groups, series, width=540, height=300, ymax=120, note=""):
+def groupbars(groups, series, width=540, height=300, ymax=120, note="", ylab=""):
     """groups: [label]; series: [(name, colour, [v per group])]."""
     l, r, t, b = 44, 16, 18, 52
     gw = (width - l - r) / len(groups)
     bw = min(26, (gw - 14) / len(series))
     sy = lambda v: height - b - (height - b - t) * min(v, ymax) / ymax  # noqa: E731
-    p = [f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="grouped bars">']
+    p = [f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="{esc(ylab) or "grouped bars"}">']
+    if ylab:
+        p.append(f'<text x="{l}" y="9" class="tick">{esc(ylab)}</text>')
     for g in range(0, ymax + 1, 30):
         p.append(f'<line x1="{l}" y1="{sy(g):.1f}" x2="{width-r}" y2="{sy(g):.1f}" '
                  f'class="grid"/><text x="{l-8}" y="{sy(g)+4:.1f}" class="tick" '
@@ -340,7 +353,7 @@ def groupbars(groups, series, width=540, height=300, ymax=120, note=""):
 
 def stackbar(rows, width=1100, rowh=76):
     """100%-stacked composition bars. rows: (phase, total_label, [(seg, secs, col)]).
-    Each row is normalised to its own width because the two phases differ by
+    Each row is normalized to its own width because the two phases differ by
     three orders of magnitude in absolute time — comparing their SHAPES is the
     point, so the absolute total is printed rather than encoded."""
     h = rowh * len(rows) + 16
@@ -454,6 +467,12 @@ pointer-events:none;text-transform:none;letter-spacing:normal}
 #tip b{font:600 12.5px var(--mono);color:var(--amber)}
 .hint{font:11.5px var(--mono);color:var(--dim);margin-top:10px}
 .hint span{border-bottom:1px dotted rgba(156,150,138,.8)}
+.how{font:11.5px/1.5 var(--mono);color:var(--dim);margin:-6px 0 10px;max-width:90ch}
+a{color:inherit;text-decoration:none;border-bottom:1px solid var(--dim)}
+a:hover{border-bottom-color:var(--amber)}
+.backlink{display:inline-block;margin-bottom:12px;color:var(--dim);text-decoration:none;
+border-bottom:1px solid var(--line)}
+.backlink:hover{color:var(--champ);border-bottom-color:var(--champ)}
 footer{display:block;margin-top:26px;color:var(--dim);font:11.5px var(--mono);line-height:1.7}
 """
 
@@ -576,11 +595,18 @@ class Report:
     def note(self, text):
         return self.add(f'<div class="vs">{text}</div>')
 
-    def footer(self, lines, hint=True):
+    def how(self, text):
+        """Method line under a chart title: what was measured, how, and what
+        a bar or point means."""
+        return self.add(f'<div class="how">{text}</div>')
+
+    def footer(self, lines, hint=True, backlink=("/", "← dwijen.com")):
+        if backlink:
+            lines = [f'<a class="backlink" href="{backlink[0]}">{backlink[1]}</a>'] + list(lines)
         self.add("<footer>" + "<br>".join(lines) + "</footer>")
         if hint:
             self.raw('<div class="hint">Dotted terms carry definitions. Hover, '
-                     'tap, or tab to them. ' + 'them. <span tabindex="0" data-term="Like this" data-def="Exactly like this. Every dotted term on the page opens a short plain-language definition; they exist so the prose can stay technical without locking anyone out.">Like this.</span></div>')
+                     'tap, or tab to them. <span tabindex="0" data-term="Like this" data-def="Exactly like this. Every dotted term on the page opens a short plain-language definition; they exist so the prose can stay technical without locking anyone out.">Like this.</span></div>')
         return self
 
     # -- output -------------------------------------------------------------
@@ -624,7 +650,7 @@ def series(lines, width=1100, height=320, ylab="", xlab="", ymin=None,
            ymax=None, ref=None, ref_label=""):
     """Line chart on an arbitrary y-scale, for values that are not percentages.
 
-    lines: [(name, colour, [(x, y), ...])]. Series are direct-labelled at their
+    lines: [(name, colour, [(x, y), ...])]. Series are direct-labeled at their
     last point, so identity never depends on colour alone.
     """
     l, r, t, b = 52, 92, 18, 42
@@ -708,7 +734,7 @@ def dots(points, width=1100, height=320, ylab="", xlab="", ref=None,
 
 def ascent(cands, bests, events, width=1100, height=340, ymax=None,
            xlab="iteration", ref=1.0, ref_label="parity with the library",
-           extra_pts=None):
+           extra_pts=None, ylab="fitness: speedup vs the shipping kernel (y)"):
     """A campaign in one picture: every candidate as a dot, the running best
     as a staircase, and named jump events flagged where they happened.
 
@@ -725,6 +751,8 @@ def ascent(cands, bests, events, width=1100, height=340, ymax=None,
     sx = lambda v: l + (width - l - r) * (v - x0) / max(x1 - x0, 1e-9)  # noqa: E731
     sy = lambda v: height - b - (height - b - t) * (v - y0) / max(y1 - y0, 1e-9)  # noqa: E731
     p = [f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="campaign ascent">']
+    if ylab:
+        p.append(f'<text x="{l}" y="12" class="tick">{esc(ylab)}</text>')
     for i in range(5):
         g = y0 + (y1 - y0) * i / 4
         p.append(f'<line x1="{l}" y1="{sy(g):.1f}" x2="{width-r}" y2="{sy(g):.1f}" '
@@ -768,10 +796,14 @@ def ascent(cands, bests, events, width=1100, height=340, ymax=None,
                  f'style="cursor:pointer" tabindex="0" '
                  f'data-term="{esc(lab)}" data-def="{esc(definition)}"/>')
     for x, y, col, lab in (extra_pts or []):
-        p.append(f'<text x="{sx(x):.1f}" y="{sy(y)+5:.1f}" text-anchor="middle" '
+        # Clamp to the plot: a point past the last iteration once landed at
+        # x=1466 in an 1100-wide chart and was never visible.
+        px = min(sx(x), width - r)
+        near_edge = px > width - r - 80
+        p.append(f'<text x="{px:.1f}" y="{sy(y)+5:.1f}" text-anchor="middle" '
                  f'font-size="15" font-weight="700" fill="{col}">✕</text>')
-        p.append(f'<text x="{sx(x):.1f}" y="{sy(y)+22:.1f}" class="endlab" '
-                 f'text-anchor="middle" fill="{col}">{esc(lab)}</text>')
+        p.append(f'<text x="{px - 8 if near_edge else px:.1f}" y="{sy(y)+22:.1f}" class="endlab" '
+                 f'text-anchor="{"end" if near_edge else "middle"}" fill="{col}">{esc(lab)}</text>')
     p.append(f'<text x="{l}" y="{height-6}" class="tick">{esc(xlab)}</text>')
     p.append("</svg>")
     return "".join(p)
