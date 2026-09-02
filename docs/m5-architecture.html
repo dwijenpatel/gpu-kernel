@@ -253,12 +253,12 @@ footer p{max-width:78ch}
       <thead><tr><th>Block</th><th>What it is</th><th>Why it matters here</th></tr></thead>
       <tbody>
         <tr>
-          <td class="na"><b>NAX</b><br><span class="dim">Neural Accelerator (NA) in Apple&#x27;s public headers; NAX throughout Apple&#x27;s MLX code. Same silicon, used interchangeably below.</span></td>
-          <td>A matrix-multiply unit inside <b>each GPU core</b>, new in the M5 generation, programmed from ordinary Metal shaders via Metal 4 tensor operations.</td>
+          <td class="na"><b>NAX</b><br><span class="dim">the matrix-multiply unit inside each GPU core</span></td>
+          <td>A dedicated matrix unit inside <b>each GPU core</b>, new in the M5 generation, programmed from ordinary Metal shaders via Metal 4 tensor operations. Apple&#x27;s public headers call it the Neural Accelerator (NA); Apple&#x27;s MLX code calls it NAX. Both names mean the same silicon, and this page uses them interchangeably.</td>
           <td><b>This is the performance story of the chip.</b> 15.4 TFLOPS fp16 &#8212; 2.5&#215; what the shader ALUs can do &#8212; reachable from a custom kernel bit-exact, verified here. Every prefill number in Part II rests on it.</td>
         </tr>
         <tr>
-          <td class="ww"><b>ANE</b><br><span class="dim">Apple Neural Engine</span></td>
+          <td class="ww"><b>ANE</b><br><span class="dim">the Apple Neural Engine, a separate machine-learning block beside the GPU</span></td>
           <td>A fixed-function fp16 block <b>beside</b> the GPU, present since 2017. Core ML drives it in practice; third-party drivers reach it directly through a private, unsupported API.</td>
           <td><b>Not usable for this workload.</b> No MLX path, no bf16, and it loses bandwidth-bound decode outright. It gets no further space on this page.</td>
         </tr>
