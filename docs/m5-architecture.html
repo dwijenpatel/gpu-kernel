@@ -1081,7 +1081,9 @@ const T2=T;
   const PEAK=15.4, BW=120.4, RIDGE=PEAK*1e12/(BW*1e9);
   const W=900,H=430,L=76,R=210,Tp=26,B=52;
   const xlo=Math.log10(0.25), xhi=Math.log10(4096);
-  const ylo=Math.log10(0.05),  yhi=Math.log10(24);
+  // floor at 0.004 so the 7 GB/s gather point (0.007 TFLOPS) is on the canvas;
+  // at 0.05 it was drawn 60 px below the viewBox and never rendered
+  const ylo=Math.log10(0.004), yhi=Math.log10(24);
   const X=ai=>L+(Math.log10(ai)-xlo)/(xhi-xlo)*(W-L-R);
   const Y=tf=>Tp+(1-(Math.log10(tf)-ylo)/(yhi-ylo))*(H-Tp-B);
   const roof=ai=>Math.min(PEAK, BW*ai/1000);
@@ -1093,9 +1095,9 @@ const T2=T;
     s.appendChild(S("line",{x1:X(v),y1:Tp,x2:X(v),y2:H-B,stroke:"var(--rule-soft)","stroke-width":1}));
     s.appendChild(T(X(v),H-B+18,v>=1?String(v):v.toFixed(2),"s-m","middle"));
   });
-  [0.05,0.5,5,15.4].forEach(v=>{
+  [0.005,0.05,0.5,5,15.4].forEach(v=>{
     s.appendChild(S("line",{x1:L,y1:Y(v),x2:W-R,y2:Y(v),stroke:"var(--rule-soft)","stroke-width":1}));
-    s.appendChild(T(L-8,Y(v)+4,v>=1?v.toFixed(1):v.toFixed(2),"s-m","end"));
+    s.appendChild(T(L-8,Y(v)+4,v>=1?v.toFixed(1):(v<0.01?v.toFixed(3):v.toFixed(2)),"s-m","end"));
   });
   s.appendChild(T((L+W-R)/2,H-B+38,"arithmetic intensity (FLOP per byte)","s-t","middle"));
   const yl=S("text",{x:18,y:(Tp+H-B)/2,class:"s-t","text-anchor":"middle",
@@ -1104,7 +1106,7 @@ const T2=T;
   let d="";
   for(let i=0;i<=200;i++){
     const ai=Math.pow(10, xlo+(xhi-xlo)*i/200);
-    d+=(i?"L":"M")+X(ai).toFixed(1)+" "+Y(Math.max(0.05,roof(ai))).toFixed(1);
+    d+=(i?"L":"M")+X(ai).toFixed(1)+" "+Y(Math.max(0.004,roof(ai))).toFixed(1);
   }
   s.appendChild(S("path",{d,fill:"none",stroke:"var(--ink)","stroke-width":2.2}));
   s.appendChild(S("line",{x1:X(RIDGE),y1:Tp,x2:X(RIDGE),y2:H-B,stroke:"var(--na)","stroke-width":1.6,"stroke-dasharray":"6 4"}));
