@@ -23,7 +23,7 @@ to the revision log at the bottom. If a rule here is contradicted by new
 evidence, change the rule and say what changed it. Do not leave a
 superseded rule standing because it was expensive to learn.
 
-`CLAUDE.md` points every session here.
+`AGENTS.md` points every session here.
 
 ---
 

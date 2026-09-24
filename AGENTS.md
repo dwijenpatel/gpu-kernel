@@ -1,4 +1,4 @@
-# Repo guide for Claude Code sessions
+# Repo guide for agent sessions
 
 This repo is a SOFTWARE ARTIFACT (see `README.md`): measurement
 harness, verifier, census/audit suites, and the evolutionary kernel
