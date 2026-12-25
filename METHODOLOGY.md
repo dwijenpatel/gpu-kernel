@@ -121,6 +121,17 @@ both numbers, because the gap between them is itself a finding.
 earlier do not, which moves the compute ceiling roughly 4x. A "% of matrix
 ceiling" figure is meaningless on hardware without those units.
 
+**A bandwidth ceiling belongs to a memory path, not to a device.** The
+Neural Engine streams activations at 24.1 GB/s (M5 Pro) and weights at 143
+(M5 Pro) or 71 (this M5). The architecture page divided decode, which reads
+weights, by the activation figure and put the engine 9.5x behind the GPU.
+Measured on the right path it is 1.7x behind. Before using a ceiling, name
+the path the workload uses and the exact chip the figure came from.
+
+**Sweep widths off the powers of two.** The same weight stream reads 22 GB/s
+at a layer width of 4096 and 70 at 4032 and 4160. A probe that sampled only
+4096 would have reported the dip as the ceiling, a 3.2x error.
+
 **Cross-check against someone else's measurement when one exists.** Scaling
 published A19 per-core figures to this chip predicted 15.0 TFLOPS matrix
 and 6.4 shader; we measured 15.4 and 6.1. That check confirmed one number
@@ -622,3 +633,5 @@ config that crashed will now refuse for a different reason.
 | 2026-08-11 | a claim read out of source is a hypothesis; measure it before it enters the durable record or an upstream ticket | wrote that a VM's "air64_v27" defeated mlx's NAX gate by parsing to 27, from a partial read; the parser assumes a trailing letter, actually yields 2, and one host run with the string forced (360.1 us vs 272.8) showed the gate working - the issue would have been filed on a fiction |
 | 2026-08-25 | before using a repo's test suite as evidence, read its CURRENT documented invocation (docs + CI config), and read the diff of any suspect commit before building around it | ran mlx tests via unittest from habit the same morning upstream documented a new launcher and moved the TF32 env pin into it; ~1,247 phantom failures bisected like a real regression across five builds, while the causal commit's stat (mlx_tests.py -7) was already on screen mid-bisect and its docs diff held the answer |
 | 2026-08-27 | masked ops scored against visible work | a phantom 23-point long-context cliff; hd128 read 105% of ceiling |
+| 2026-12-24 | a bandwidth ceiling belongs to a memory path; name the path and the exact chip | ANE decode was scored against the M5 Pro activation path (24.1 GB/s); the weight path here is 71, so 9.5x behind became 1.7x |
+| 2026-12-24 | sweep widths off the powers of two | ANE weight stream reads 22 GB/s at width 4096, 70 at 4032 and 4160 |
