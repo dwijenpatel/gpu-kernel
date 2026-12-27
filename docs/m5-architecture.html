@@ -246,7 +246,7 @@ footer p{max-width:78ch}
   </figure>
 
   <h3>The nonstandard silicon: NAX and the ANE</h3>
-  <p>CPU cores, GPU cores and a cache hierarchy are standard architecture; every laptop has them. Apple silicon adds two kinds of specialized machine-learning hardware that are not standard. One of them is the reason an M5 runs LLMs as fast as it does. The other cannot help this workload at all.</p>
+  <p>CPU cores, GPU cores and a cache hierarchy are standard architecture; every laptop has them. Apple silicon adds two kinds of specialized machine-learning hardware that are not standard. One of them is the reason an M5 runs LLMs as fast as it does. The other is slower than the GPU at this workload, and MLX cannot reach it.</p>
 
   <div class="tbl">
     <table>
@@ -260,7 +260,7 @@ footer p{max-width:78ch}
         <tr>
           <td class="ww"><b>ANE</b><br><span class="dim">the Apple Neural Engine, a separate machine-learning block beside the GPU</span></td>
           <td>A fixed-function fp16 block <b>beside</b> the GPU, present in Apple chips since 2017. Core ML drives it in practice; third-party drivers reach it directly through a private, unsupported API.</td>
-          <td><b>Not usable for this workload.</b> On the same part it has a tenth of the GPU&#x27;s memory bandwidth and a third of its matmul throughput, so it loses at prefill and at decode; section 06 has the numbers. No MLX path and no bf16 keep it out of reach regardless. It appears again in sections 06, 10 and 11.</td>
+          <td><b>Slower than the GPU for this workload.</b> On this machine it streams weights at 71 GB/s against the GPU&#x27;s 120.4, and its matmul roof is 10.9 TFLOPS against 15.4. The GPU leads at decode and at prefill; section 06 has the numbers. MLX has no path to it, and it has no bf16. It appears again in sections 06, 10 and 11.</td>
         </tr>
       </tbody>
     </table>
@@ -608,19 +608,22 @@ footer p{max-width:78ch}
   </div>
 
   <h3>The same ridge, measured independently on a larger M5</h3>
-  <p>Bryngelson&#x27;s study of the Apple Neural Engine (<a href="https://arxiv.org/abs/2606.22283">arXiv:2606.22283</a>) measures all three processors on an M5 part. The absolute roofs are about twice this repo's base-M5 figures, consistent with a larger M5 configuration, but <b>the GPU ridge agrees to within 5%</b>, and the ridge is the number every conclusion in Part II rests on.</p>
+  <p>Bryngelson&#x27;s study of the Apple Neural Engine (<a href="https://arxiv.org/abs/2606.22283">arXiv:2606.22283</a>) and its follow-up (<a href="https://arxiv.org/abs/2611.19101">arXiv:2611.19101</a>) measure all three processors on an M5 Pro. The GPU roofs are about twice this repo's base-M5 figures, as expected from the larger GPU, but <b>the GPU ridge agrees to within 5%</b>, and the ridge is the number every conclusion in Part II rests on.</p>
   <div class="tbl">
     <table>
       <thead><tr><th>Device</th><th class="n">Compute roof</th><th class="n">Bandwidth roof</th><th class="n">Ridge</th></tr></thead>
       <tbody>
-        <tr><td>ANE <span class="dim">measured, their part</span></td><td class="n">10.2 TFLOP/s matmul<br><span class="dim">18.8 conv</span></td><td class="n">24.1 GB/s <span class="dim">standalone</span></td><td class="n ww">424</td></tr>
-        <tr><td>GPU <span class="dim">measured, their part</span></td><td class="n">30.9 TFLOP/s</td><td class="n">229.7 GB/s</td><td class="n na">134</td></tr>
-        <tr><td>CPU <span class="dim">measured, their part</span></td><td class="n">1.9 TFLOP/s</td><td class="n">130.4 GB/s</td><td class="n">15</td></tr>
+        <tr><td>ANE, weight path <span class="dim">measured, M5 Pro</span></td><td class="n">10.2 TFLOP/s matmul<br><span class="dim">18.8 conv</span></td><td class="n">143 GB/s</td><td class="n">71</td></tr>
+        <tr><td>ANE, activation path <span class="dim">measured, M5 Pro</span></td><td class="n">10.2 TFLOP/s matmul</td><td class="n">24.1 GB/s</td><td class="n">424</td></tr>
+        <tr><td>GPU <span class="dim">measured, M5 Pro</span></td><td class="n">30.9 TFLOP/s</td><td class="n">229.7 GB/s</td><td class="n na">134</td></tr>
+        <tr><td>CPU <span class="dim">measured, M5 Pro</span></td><td class="n">1.9 TFLOP/s</td><td class="n">130.4 GB/s</td><td class="n">15</td></tr>
         <tr class="hi"><td><b>GPU · this repo, base M5</b></td><td class="n">15.4 TFLOP/s</td><td class="n">120.4 GB/s</td><td class="n">128</td></tr>
+        <tr class="hi"><td><b>ANE, weight path · this repo, base M5</b></td><td class="n">10.9 TFLOP/s matmul</td><td class="n">71 GB/s</td><td class="n">154</td></tr>
       </tbody>
     </table>
   </div>
-  <p class="dim" style="font-size:13.5px">Their GPU roofs are 2.00× and 1.91× this repo&#x27;s. Both scaled together, so the ridge barely moved. That is the signature of a bigger part rather than a different measurement convention, and it means the compute-versus-bandwidth boundary is a property of the M5 design rather than of one machine.</p>
+  <p class="dim" style="font-size:13.5px">Their GPU roofs are 2.00× and 1.91× this repo&#x27;s. Both scaled together, so the ridge barely moved. That is the signature of a bigger part rather than a different measurement convention, and it means the GPU&#x27;s compute-versus-bandwidth boundary is a property of the M5 design rather than of one machine. The ANE does not scale the same way: its matmul roof is about equal on the two parts, while its weight path is half as fast on the base M5.</p>
+  <p>The ANE has two rows on the M5 Pro because it reads memory by two paths. Activations, the values computed at run time, stream at 24.1 GB/s on the M5 Pro. Weights, the constants compiled into the program, stream about six times faster. Decode reads every weight once per token, so the weight path sets its ceiling.</p>
 
 
   <p>Where each measured operation lands on that roofline. Two metrics appear: the July figures count the full score rectangle as work, which credits a causal kernel for blocks it skips; from 2026-08-27 the page counts only visible work, which lowers every causal prefill percentage (hd=128 reads about 79% on it, not 87–89%).</p>
@@ -645,53 +648,58 @@ footer p{max-width:78ch}
     <p><b>Decode</b> has one query position. There is nothing to batch over, every weight is read once and used twice, and the job is to move bytes. Parallelism is over the reduction, split-K across the KV length, not over the output. The NA cannot help.</p>
   </div>
 
-  <h3>The ANE against the GPU, on the same part</h3>
-  <p>The Apple Neural Engine is slower than the GPU at prefill and at decode, and the reason is bandwidth. Bryngelson measures all three processors on one M5 part, so the comparison below is internally consistent even though that part is larger than this machine; the last paragraph of this subsection estimates what the same ratios are on the base M5.</p>
+  <h3>The ANE against the GPU, on this machine</h3>
+  <p>The Apple Neural Engine is slower than the GPU at decode, by 1.7&#215;, and slower at the matrix multiplies prefill depends on, by 1.4&#215; or more. Both gaps are measured here on the base M5. The ANE runs synthetic Core ML models with random weights, and Core ML&#x27;s compute plan places every operation of each one on the engine.</p>
 
   <figure>
-    <div class="ct">Three rooflines from one M5 part, with the decode and prefill intensity bands</div>
-    <div class="cs">Not measured here. Each roof is drawn from Bryngelson&#x27;s published compute and bandwidth figures for that part: the sloped section is bandwidth times arithmetic intensity, the flat section is the compute roof, and the two meet at that device&#x27;s ridge point. The shaded bands mark where decode and prefill attention sit on the horizontal axis. Both axes are logarithmic.</div>
+    <div class="ct">GPU and ANE rooflines on the base M5, with the decode and prefill intensity bands</div>
+    <div class="cs">Both roofs are measured on this machine. The sloped section is bandwidth times arithmetic intensity, the flat section is the matmul compute roof, and the two meet at that device&#x27;s ridge point. The ANE slope is its weight path. The shaded bands mark where decode and prefill sit on the horizontal axis. Both axes are logarithmic.</div>
     <div id="aneroof"></div>
-    <figcaption><b>What to read off:</b> the ANE&#x27;s memory roof is the lowest of the three and its ridge is the furthest right, so decode sits deep in its bandwidth-bound region and prefill does not reach its compute roof. Vertical distance between two roofs at a given intensity is the throughput ratio at that intensity.</figcaption>
+    <figcaption><b>What to read off:</b> the ANE&#x27;s roof is below the GPU&#x27;s at every intensity, and the two have nearly the same shape. Vertical distance between the roofs at a given intensity is the throughput ratio at that intensity: 1.7&#215; across the decode band and 1.4&#215; once both are compute-bound.</figcaption>
   </figure>
 
-  <p>Three ceilings decide it, and each ratio goes against the ANE:</p>
   <div class="tbl">
     <table>
-      <thead><tr><th>Ceiling</th><th class="n">ANE</th><th class="n">GPU</th><th>What the ratio means</th></tr></thead>
+      <thead><tr><th>Ceiling, base M5</th><th class="n">ANE</th><th class="n">GPU</th><th>What the ratio means</th></tr></thead>
       <tbody>
-        <tr><td>Compute roof, matmul</td><td class="n">10.2 TFLOP/s</td><td class="n">30.9 TFLOP/s</td><td>The ANE does not win on arithmetic either. It has a third of the GPU&#x27;s matmul throughput on the same chip.</td></tr>
-        <tr><td>Bandwidth roof</td><td class="n ww">24.1 GB/s</td><td class="n na">229.7 GB/s</td><td><b>The decisive ratio.</b> A factor of 9.5. Anything limited by memory traffic runs at about a tenth of the GPU&#x27;s rate.</td></tr>
-        <tr><td>Ridge point</td><td class="n">424 FLOP/byte</td><td class="n">134 FLOP/byte</td><td>An operation needs 3.2&#215; more arithmetic per byte to saturate the ANE than to saturate the GPU.</td></tr>
+        <tr><td>Weight-streaming bandwidth</td><td class="n ww">71 GB/s</td><td class="n na">120.4 GB/s</td><td>A factor of 1.7. This is the ceiling that sets decode speed.</td></tr>
+        <tr><td>Compute roof, matmul</td><td class="n">10.9 TFLOP/s</td><td class="n">15.4 TFLOP/s</td><td>The GPU leads by 1.4&#215; at each device&#x27;s best size.</td></tr>
+        <tr><td>Ridge point</td><td class="n">154 FLOP/byte</td><td class="n">128 FLOP/byte</td><td>On weights, the ANE needs 1.2&#215; more arithmetic per byte than the GPU to become compute-bound.</td></tr>
       </tbody>
     </table>
   </div>
 
-  <p>Applying those ceilings at the intensities this workload runs at: decode&#x27;s intensity is 1.0 FLOP per byte at fp16 weights and 4.0 at 4-bit, from section 05; prefill attention clears the GPU&#x27;s ridge and is placed here at the 400 FLOP per byte the roofline chart above uses.</p>
+  <p>Applied to this workload, with decode at 1.0 FLOP per byte for fp16 weights and 4.0 for 4-bit, from section 05:</p>
   <div class="tbl">
     <table>
       <thead><tr><th>Operation</th><th class="n">Arithmetic intensity</th><th class="n">ANE attains</th><th class="n">GPU attains</th><th class="n">GPU advantage</th></tr></thead>
       <tbody>
-        <tr><td>Decode GEMV <span class="dim">fp16 weights</span></td><td class="n">1.0</td><td class="n">0.02 TFLOP/s</td><td class="n">0.23 TFLOP/s</td><td class="n ww">9.5&#215;</td></tr>
-        <tr><td>Decode GEMV <span class="dim">int4 weights</span></td><td class="n">4.0</td><td class="n">0.10 TFLOP/s</td><td class="n">0.92 TFLOP/s</td><td class="n ww">9.5&#215;</td></tr>
-        <tr><td>Prefill attention <span class="dim">long sequence</span></td><td class="n">≈400</td><td class="n">9.6 TFLOP/s</td><td class="n">30.9 TFLOP/s</td><td class="n ww">3.2&#215;</td></tr>
+        <tr><td>Decode GEMV <span class="dim">fp16 weights</span></td><td class="n">1.0</td><td class="n">0.07 TFLOP/s</td><td class="n">0.12 TFLOP/s</td><td class="n ww">1.7&#215;</td></tr>
+        <tr><td>Decode GEMV <span class="dim">4-bit weights</span></td><td class="n">4.0</td><td class="n">0.27 TFLOP/s</td><td class="n">0.48 TFLOP/s</td><td class="n ww">1.8&#215;</td></tr>
+        <tr><td>Prefill matmul <span class="dim">both operands computed at run time</span></td><td class="n">&gt; 128</td><td class="n">8.5–10.9 TFLOP/s</td><td class="n">15.4 TFLOP/s</td><td class="n ww">1.4–1.8&#215;</td></tr>
       </tbody>
     </table>
   </div>
 
+  <p><b>Compressed weights keep the full byte rate.</b> The ANE unpacks them as they arrive. The same 252 million weights take 7.02 ms per pass in fp16, 3.57 ms in int8 and 1.84 ms in 4-bit: 72, 71 and 68 GB/s. On this part a 4-bit model therefore reads its weights 3.8&#215; faster than an fp16 one.</p>
+
   <div class="call w">
-    <p><b>The ANE does not reach its own compute roof even at prefill intensity.</b> At 400 FLOP per byte it is still on its memory roof, attaining 9.6 of its 10.2 TFLOP/s, because its ridge sits at 424. The GPU at that same intensity is compute-bound and delivers its full 30.9. The gap is 9.5&#215; at every intensity below the GPU&#x27;s ridge, narrows across the span between the two ridges, and settles at 3.0&#215;, the compute ratio, past 424. There is no intensity at which the ANE wins.</p>
+    <p><b>Layer widths of 4096 and 8192 lose two thirds of that bandwidth.</b> At a width of 4096, fp16 and int8 weights stream at 22 GB/s, while widths of 4032 and 4160 stream at 70. A width of 8192 falls to 24 GB/s in every format. 4-bit weights at 4096 are unaffected, at 67 GB/s. A model with a hidden size of 4096, such as Llama 3.1 8B, could meet this on the ANE with fp16 or int8 weights.</p>
   </div>
 
-  <p><b>The mechanism behind the bandwidth number is a working-set limit.</b> Bryngelson finds the ANE&#x27;s speed advantage stops once the operand working set passes <b>2 MB</b>. Inside that window it is fast. Past it, everything streams at 24.1 GB/s. Decode&#x27;s working set is the weights, gigabytes even at 4-bit, plus a KV cache that reaches hundreds of megabytes at 32k context: two to four orders of magnitude past the window. That is also why long-sequence attention and large square matmul, which are this project&#x27;s prefill shapes, both measure faster on the GPU on their part.</p>
+  <p><b>Large operands slow the ANE&#x27;s matmul gradually.</b> At the same depth, throughput falls from 10.1 TFLOP/s at n=1024, where each operand is 2 MB, to 8.5 at n=2048, where each is 8 MB. Bryngelson puts the working-set limit near 2 MB on the M1 and at 4.72 MB on the M5 Pro. The limit applies to run-time operands such as attention scores and the KV cache. It does not set the weight-streaming rate, which holds at 70–72 GB/s from about 270 to 500 MB of fp16 weights.</p>
 
-  <p><b>What survives is energy, not throughput.</b> The same study measures the ANE about <b>13&#215; more energy efficient</b> than the GPU on M5. Nothing above contradicts that: a block with a tenth of the bandwidth and a third of the compute can still do more work per joule. If energy per token ever becomes the target, the ANE returns as a candidate for short-prompt work that fits the 2 MB window. Section 11 keeps that as lane 5, and it is a measurement this project cannot yet run.</p>
+  <p><b>Convolution goes the other way.</b> A stack of sixteen 3×3 convolutions at 256 channels takes 3.3 ms on the ANE and 5.4 ms on the GPU, both through Core ML. The transformer layers on this page contain no such convolutions, but image networks often do.</p>
+
+  <p><b>The ANE uses less energy, by a margin that depends on the operation.</b> The convolution stack costs 39 mJ on the ANE and 152 mJ on the GPU, a <b>3.9&#215;</b> advantage. Streaming 377 MB of fp16 weights costs 25 mJ against 39, or <b>1.6&#215;</b>. Both compare the same Core ML model on the two devices. MLX streams weights faster than Core ML does on the GPU, 122 GB/s against 92, and at its rate and power the ANE&#x27;s margin on streaming falls to about <b>1.1&#215;</b>. These figures sum the chip&#x27;s own power estimates for the ANE, GPU, CPU and DRAM, less idle. Bryngelson&#x27;s 13&#215; is for a convolution stack on the M5 Pro; the same study measures 1.9&#215; for fp16 decode there.</p>
+
+  <p><b>ANE work is not free while the GPU decodes.</b> The two share one memory system. A GPU stream that reaches 118–124 GB/s alone falls to 71–73 while the ANE streams weights, a loss of about 40%. Beside the convolution stack, which moves few bytes, it holds 114–117.</p>
 
   <div class="call">
-    <p><b>What this project has not measured.</b> Every ANE figure on this page is Bryngelson&#x27;s, on a part whose GPU roofs are about twice this machine&#x27;s. No ANE measurement has been reproduced here, and none can be with the current tooling: there is no MLX path to the block, and the third-party drivers that reach it use a private, unsupported API. The ratios do not transfer unchanged, because the two blocks scale differently with the part. Apple lists the same 16-core Neural Engine for every tier of a generation, while the GPU on this base M5 has about half the roofs of Bryngelson&#x27;s part. If the ANE figures hold on this machine, the inferred gaps here are <b>5.0&#215; at decode</b> (120.4 against 24.1 GB/s) and <b>1.6&#215; at prefill</b> (15.4 against 9.6 TFLOP/s): smaller than on the larger part, and still against the ANE at every intensity.</p>
+    <p><b>What this project has not measured on the ANE.</b> These are ceilings from synthetic layers. No full language model, attention kernel or KV cache has been run on the engine here, and the activation path has not been measured on this machine. A real model will land below these figures.</p>
   </div>
 
-  <div class="src"><b>published</b> ANE, GPU and CPU compute roofs, bandwidth roofs, the 2 MB operand working-set limit and the 13&#215; energy figure: Bryngelson, <a href="https://arxiv.org/abs/2606.22283">arXiv:2606.22283</a>, all measured on one M5 part &#183; <b>derived</b> the three ratios and every attainable figure in the second table are this page&#x27;s arithmetic on those roofs, not separate measurements &#183; <b>inferred</b> the base-M5 gaps assume the Neural Engine is the same block on this part, which Apple&#x27;s specifications list but this project has not verified</div>
+  <div class="src"><b>measured here</b> base M5, macOS 26.5.2, 2026-12-24, one session on a machine in light use, medians of repeated calls: <code>audit/ane/</code>, <code>telemetry/ane_probe.csv</code>. Energy is the median of three rounds. Sharing is two rounds &#183; <b>published</b> M5 Pro roofs, both ANE paths and the energy ratios: Bryngelson, <a href="https://arxiv.org/abs/2611.19101">arXiv:2611.19101</a>; working-set limits: <a href="https://arxiv.org/abs/2606.22283">arXiv:2606.22283</a> &#183; <b>derived</b> ridges, attainable decode figures and ratios are this page&#x27;s arithmetic on the measured roofs, and the 1.1&#215; energy margin compares separately measured MLX and ANE streaming runs &#183; <b>corrected 2026-12-24</b> this section previously applied the 24.1 GB/s activation path to decode and reported the ANE 9.5&#215; behind the GPU, or about 5&#215; on the base M5</div>
 </section>
 
 <!-- ========== 6 ========== -->
@@ -853,7 +861,7 @@ footer p{max-width:78ch}
         <tr><td>GPU clock under sustained NA load</td><td class="ww">not measured</td><td>needed to convert the 15.4 TFLOPS aggregate into a per-cycle figure for this part</td></tr>
         <tr><td>fp8</td><td>ruled out</td><td>absent from the toolchain (build 17F109) at the API level</td></tr>
         <tr><td><b>hd=256 prefill ceiling</b></td><td class="na">open</td><td>the upstream fused kernel measures about 60% of ceiling; incremental fixes to it cap at 71.5% / 64.5% (4k / 32k); no kernel structure has measured 80% on the visible-work metric, so about 70% is the evidence-supported ceiling today</td></tr>
-        <tr><td><b>ANE as an energy target</b></td><td class="na">open</td><td>throughput is settled against the ANE by Bryngelson&#x27;s roofs (section 06: 9.5× slower at decode and 3.2× at prefill on Bryngelson&#x27;s part, about 5× and 1.6× inferred for this base M5). What stays open is energy, where the same study measures it 13× more efficient, and only for work inside its 2 MB operand window. No MLX path, no bf16, and an unsupported private API block that measurement here</td></tr>
+        <tr><td><b>ANE as an energy target</b></td><td class="na">open</td><td>the GPU has the higher ceiling on this machine, by 1.7× at decode and 1.4–1.8× on prefill matmul (section 06). Streaming fp16 weights, the ANE is 1.6× more energy efficient than the GPU through Core ML and about 1.1× more than MLX. What stays open is the margin on a full model, once attention and the KV cache are included</td></tr>
       </tbody>
     </table>
   </div>
@@ -898,10 +906,10 @@ footer p{max-width:78ch}
         </tr>
         <tr>
           <td class="n">5</td>
-          <td><b>Locate the ANE crossover for this repo&#x27;s shapes</b></td>
-          <td>Section 06 settles throughput against the ANE: <b>9.5× slower</b> at decode and <b>3.2× slower</b> at prefill on Bryngelson&#x27;s part, about 5× and 1.6× on this base M5 if the block is the same, with its speed advantage confined to a 2 MB operand working set. This is <b>not</b> a throughput lane. What survives is <b>~13× energy efficiency</b>. The measurement worth doing is where the energy crossover falls for these sequence lengths, and whether energy is a target at all.</td>
-          <td>one measurement, blocked on tooling</td>
-          <td>None, for throughput, at these prompt lengths. If energy per token becomes a target: short-prompt work on any model, where the operand working set stays under 2 MB.</td>
+          <td><b>Measure a full model on the ANE, for energy</b></td>
+          <td>Section 06 gives the GPU the higher ceiling: <b>1.7×</b> at decode and <b>1.4–1.8×</b> on prefill matmul, measured on this machine. This is <b>not</b> a throughput lane. The energy margin on weight streaming, which dominates decode, is about <b>1.1×</b> against MLX and 1.6× against Core ML on the GPU. The ANE also takes memory bandwidth from the GPU, about 40% of a GPU stream in the worst case, so running a second model beside a decoding one has a cost.</td>
+          <td>one 4-bit model on both devices through Core ML and MLX, at matched output, with energy recorded</td>
+          <td>None, for throughput. For energy: any gain at decode is likely small. Image and audio encoders built on convolutions, at 3.9× in this test, are a better fit than language models.</td>
         </tr>
         
         <tr>
@@ -922,8 +930,8 @@ footer p{max-width:78ch}
 </section>
 
 <footer>
-  <p><b>Provenance.</b> Hierarchy latencies, capacities, the per-core on-chip pool and the TLB separation come from <code>census/hierarchy_probe.py</code> (3 rounds, 2026-09-01, <code>telemetry/hierarchy.csv</code>). Other measured figures come from <code>telemetry/census.csv</code> rounds 1–3 (2026-07-22, unattended, GPU probes reproducing to low single-digit percent), from <code>census/na_probe.py</code>, and from the dispatch measurements recorded in <code>next-steps.md</code>. The shader ALU ceiling is the corrected packed-<code>half2</code> figure from the shader-ALU re-measurement of 2026-07-25; the earlier 4.24 TFLOPS scalar reading is withdrawn.</p>
-  <p><b>External sources.</b> Datapath shape, optimal operand tile and single-simdgroup issue, measured on another part of the same GPU generation: <a href="https://tzakharko.github.io/apple-neural-accelerators-benchmark/">Investigating the GPU Neural Accelerators on Apple A19/M5</a>. Tensor-op semantics: Metal 4 Metal Performance Primitives. ANE, GPU and CPU rooflines on a larger M5: <a href="https://arxiv.org/abs/2606.22283">Bryngelson, Apple Neural Engine: Architecture, Programming, and Performance</a>. Related work: <a href="https://machinelearning.apple.com/research/exploring-llms-mlx-m5">Apple, Exploring LLMs with MLX and the M5 Neural Accelerators</a>, <a href="https://arxiv.org/html/2607.19438">BaseRT</a>, and <a href="https://arxiv.org/html/2606.12765">Rigel</a> on M4 Max.</p>
+  <p><b>Provenance.</b> Hierarchy latencies, capacities, the per-core on-chip pool and the TLB separation come from <code>census/hierarchy_probe.py</code> (3 rounds, 2026-09-01, <code>telemetry/hierarchy.csv</code>). Other measured figures come from <code>telemetry/census.csv</code> rounds 1–3 (2026-07-22, unattended, GPU probes reproducing to low single-digit percent), from <code>census/na_probe.py</code>, and from the dispatch measurements recorded in <code>next-steps.md</code>. ANE figures come from <code>audit/ane/</code> (2026-12-24, <code>telemetry/ane_probe.csv</code>). The shader ALU ceiling is the corrected packed-<code>half2</code> figure from the shader-ALU re-measurement of 2026-07-25; the earlier 4.24 TFLOPS scalar reading is withdrawn.</p>
+  <p><b>External sources.</b> Datapath shape, optimal operand tile and single-simdgroup issue, measured on another part of the same GPU generation: <a href="https://tzakharko.github.io/apple-neural-accelerators-benchmark/">Investigating the GPU Neural Accelerators on Apple A19/M5</a>. Tensor-op semantics: Metal 4 Metal Performance Primitives. ANE, GPU and CPU rooflines on an M5 Pro: Bryngelson, <a href="https://arxiv.org/abs/2606.22283">Apple Neural Engine: Architecture, Programming, and Performance</a> and its <a href="https://arxiv.org/abs/2611.19101">energy-roofline follow-up</a>. Related work: <a href="https://machinelearning.apple.com/research/exploring-llms-mlx-m5">Apple, Exploring LLMs with MLX and the M5 Neural Accelerators</a>, <a href="https://arxiv.org/html/2607.19438">BaseRT</a>, and <a href="https://arxiv.org/html/2606.12765">Rigel</a> on M4 Max.</p>
   <p><b>Inference.</b> The per-partition datapath and the 1,024 FLOPS/cycle/core figure are third-party inferences drawn from a different part of the same GPU generation. They are not measured on M5, and a shared generation does not guarantee an identical architecture. Apple documents none of the microarchitecture. What this repo measures directly is the aggregate: 15.4 TFLOPS fp16 against a 6.1 TFLOPS shader ALU ceiling.</p>
 </footer>
 </div>
@@ -1157,15 +1165,13 @@ const T2=T;
   host.appendChild(s);
 })();
 
-/* three rooflines from one M5 part (Bryngelson) */
+/* GPU and ANE rooflines, both measured on the base M5 */
 (function(){
   const host=document.getElementById("aneroof"); if(!host) return;
   const DEV=[
-    // ridge is Bryngelson's published figure, not recomputed, so the chart
-    // states the same number as the table above it
-    {n:"GPU",bw:229.7,pk:30.9,ridge:134,col:"var(--na)"},
-    {n:"CPU",bw:130.4,pk:1.9,ridge:15,col:"var(--ink-faint)"},
-    {n:"ANE",bw:24.1,pk:10.2,ridge:424,col:"var(--wall)"}
+    // ANE slope is the weight path (71 GB/s), not the activation path
+    {n:"GPU",bw:120.4,pk:15.4,ridge:128,col:"var(--na)"},
+    {n:"ANE",bw:71,pk:10.9,ridge:154,col:"var(--wall)"}
   ];
   const W=900,H=400,L=76,R=230,Tp=26,B=52;
   const xlo=Math.log10(0.25), xhi=Math.log10(4096);
@@ -1173,7 +1179,7 @@ const T2=T;
   const X=ai=>L+(Math.log10(ai)-xlo)/(xhi-xlo)*(W-L-R);
   const Y=tf=>Tp+(1-(Math.log10(tf)-ylo)/(yhi-ylo))*(H-Tp-B);
   const s=S("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":
-    "Three rooflines measured on one M5 part: GPU, CPU and Apple Neural Engine. The ANE memory roof is the lowest and its ridge the furthest right. Shaded bands mark the decode and prefill intensity ranges."});
+    "Rooflines of the GPU and the Apple Neural Engine measured on the base M5. The ANE roof is below the GPU roof at every intensity: 71 against 120.4 gigabytes per second, and 10.9 against 15.4 teraFLOPS. Shaded bands mark the decode and prefill intensity ranges."});
   const band=(a,b,lab)=>{
     s.appendChild(S("rect",{x:X(a).toFixed(1),y:Tp,width:(X(b)-X(a)).toFixed(1),height:H-Tp-B,fill:"var(--surface-3)",opacity:.5}));
     s.appendChild(T((X(a)+X(b))/2,Tp+12,lab,"s-l","middle"));
@@ -1201,7 +1207,7 @@ const T2=T;
     s.appendChild(S("path",{d:p,fill:"none",stroke:d.col,"stroke-width":2.2}));
     const ridge=d.ridge;
     s.appendChild(S("line",{x1:X(ridge),y1:Y(d.pk),x2:X(ridge),y2:H-B,stroke:d.col,"stroke-width":1.2,"stroke-dasharray":"5 4",opacity:.7}));
-    const rl=T(X(ridge)+5,H-B-10-i*14,`${d.n} ridge ${Math.round(ridge)}`,"s-m"); rl.setAttribute("fill",d.col); s.appendChild(rl);
+    const rl=T(X(ridge)+(i?5:-5),H-B-10,`${d.n} ridge ${Math.round(ridge)}`,"s-m",i?"start":"end"); rl.setAttribute("fill",d.col); s.appendChild(rl);
     const l1=T(W-R+28,Tp+60+i*40,`${d.n} · ${d.pk} TFLOP/s`,"s-t"); s.appendChild(l1);
     const l2=T(W-R+28,Tp+76+i*40,`${d.bw} GB/s · ridge ${Math.round(ridge)}`,"s-m"); s.appendChild(l2);
     s.appendChild(S("circle",{cx:W-R+14,cy:Tp+56+i*40,r:5.5,fill:d.col}));
