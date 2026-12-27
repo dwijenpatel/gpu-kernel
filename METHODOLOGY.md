@@ -424,6 +424,17 @@ at 24k tokens: its rounds were too short for the batched attention kernel and
 fell back to one whose cost grows with the cache. Four prompts of one length
 were one test, not four.
 
+**Check today's control against the last recorded one before quoting a gain.**
+The driver fix above was reported as 24 to 45 percent faster from same-day A/B
+runs with controls that repeated within 3 percent. The unchanged commit was
+itself 30 percent slower that day than in September, 22.5 tokens per second
+against 31.9, so the fix may only recover a cost that appears when memory is
+short. A drift control inside one session cannot see this: it compares the
+session with itself. For anything that reads through the file cache, record
+how much of the file is resident before each arm. Reading the model once
+beforehand is not enough, because other applications can leave no room for it:
+3.0 of 18.1 GB stayed resident, against about 7.5 in September.
+
 **Run bit-exactness tests under Metal shader validation as well.** A new kernel
 matched its reference in the normal build and missed it by one last-place step
 with `MTL_SHADER_VALIDATION=1`, while the reference did not move. Its final sum
@@ -675,4 +686,5 @@ config that crashed will now refuse for a different reason.
 | 2026-12-27 | the visible-work rule from 2026-08-27 is now code, not advice | `op_sweep` still scored hd64 prefill at 113% and hd128 at 101% of ceiling four months after the rule was written |
 | 2026-12-27 | split CPU-GPU waits by timestamp; never name a cause by subtraction | the recurrence was blamed for about 50 ms per round and costs 4.8; the driver cost 0.39 to 0.56 ms per layer and was invisible |
 | 2026-12-27 | measure a change at every setting and context length people run | speculative decoding was 5 to 40% faster on short prompts and 2.4x slower at 24k; the residency set is worth 24 to 31% at 128 slots and nothing at 64 |
+| 2026-12-27 | compare today's control with the last recorded one; record file-cache residency per arm | a 24 to 45% gain was quoted against a baseline that was itself 30% below September's |
 | 2026-12-27 | bit-exactness tests also run under shader validation | a kernel that matched only by compiler choice, off by one last-place step |
