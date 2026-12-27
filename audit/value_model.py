@@ -86,8 +86,8 @@ def _measured():
             sdpa[int(r["probe"].split("hd")[1].split("_")[0])] = p
         if r["probe"] == "prefill_attn_M2048_L32768":
             hd = {"coder30b": 128, "qwen35b": 256, "gptoss20b": 64}.get(r["model"])
-            if hd:
-                pref[hd] = p
+            if hd:              # visible work: _prefill_s counts P^2, not 2P^2
+                pref[hd] = float(r["pct_visible"]) / 100
     return sdpa, pref
 
 

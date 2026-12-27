@@ -86,6 +86,8 @@ def _preflight(force=False):
 
 
 def main():
+    from harness.nax_check import require_nax
+    require_nax()
     ap = argparse.ArgumentParser()
     ap.add_argument("--ctx", type=int, nargs="+", default=[512, 16384, 32768])
     ap.add_argument("--model", default="/Users/dwijen/models/qwen3.6-35b-mlx-4bit")

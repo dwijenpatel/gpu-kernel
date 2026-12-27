@@ -206,6 +206,8 @@ def run(smoke=False):
 
 
 def main(smoke=False):
+    from harness.nax_check import require_nax
+    require_nax()
     print(f"{'model':<10} {'probe':<18} {'value':>8} {'unit':>7} "
           f"{'%roof':>6} {'sig%':>5}")
     for r in run(smoke):

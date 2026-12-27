@@ -142,6 +142,8 @@ def run(smoke: bool = False):
 
 
 def main(smoke=False):
+    from harness.nax_check import require_nax
+    require_nax()
     print(f"{'model':<10} {'probe':<16} {'value':>8} {'unit':>7} {'%roof':>6} {'iqr%':>5}")
     for r in run(smoke):
         print(f"{r['model']:<10} {r['probe']:<16} {r['value']:>8.2f} "

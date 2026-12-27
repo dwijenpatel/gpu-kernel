@@ -89,6 +89,8 @@ def run(sizes, iters: int = 12, warmup_seconds: float = 1.5) -> list[dict]:
 
 
 def main(smoke: bool = False) -> None:
+    from harness.nax_check import require_nax
+    require_nax()
     sizes = [512, 1024] if smoke else [1024, 2048, 3072, 4096]
     print(f"{'probe':<11} {'n':>5} {'TFLOPS':>8} {'iqr%':>5}")
     for r in run(sizes, iters=5 if smoke else 12,

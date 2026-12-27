@@ -282,11 +282,25 @@ def sdpa_hd_sweep(H, KVH, kv_len, hds, strip, rounds, warmup_s, floor_us):
     return out
 
 
+def causal_visible_frac(M, kv_len):
+    """Share of the M x kv_len score matrix a causal mask leaves visible.
+
+    The M queries are the last M of kv_len positions, so query i sees
+    kv_len - M + 1 + i keys. A fused kernel skips the rest, and crediting
+    it for them scored hd=64 at 113% of the ceiling."""
+    return (kv_len - (M - 1) / 2) / kv_len
+
+
 def prefill_attention(m, M, kv_len, strip, rounds, warmup_s, floor_us):
     """Causal GQA attention over an M-token prefill chunk against a
     kv_len prefix — mlx-lm chunks prefill at 2048 (generate.py:316).
     COMPUTE-bound, so scored against the fp16 NA ceiling, not bandwidth.
-    At 32k this is ~70% of all prefill FLOPs and has never been scored."""
+    At 32k this is ~70% of all prefill FLOPs and has never been scored.
+
+    `pct_visible` is the efficiency: work the causal mask leaves visible,
+    over the ceiling. `pct_roof` divides the full rectangle and is kept
+    only so old rows stay comparable. It overstates short contexts (by
+    1.33x at M=2048, L=4096), so never compare lengths with it."""
     H, KVH, HD = m["heads"], m["kv_heads"], m["hd"]
     qs = [mx.random.normal((1, H, M, HD)).astype(mx.float16) for _ in range(2)]
     k = mx.random.normal((1, KVH, kv_len, HD)).astype(mx.float16)
@@ -309,6 +323,8 @@ def prefill_attention(m, M, kv_len, strip, rounds, warmup_s, floor_us):
     return dict(probe=f"prefill_attn_M{M}_L{kv_len}", us=per * 1e6, sigma=sig,
                 gbs=0.0, tflops=flops / per / 1e12,
                 pct_roof=100 * (flops / (PEAK_T16 * 1e12)) / per,
+                pct_visible=(100 * causal_visible_frac(M, kv_len) * flops
+                             / (PEAK_T16 * 1e12)) / per,
                 launch_frac=floor_us / (per * 1e6))
 
 
@@ -369,19 +385,23 @@ def main():
     with gpu_lock(tag="audit3:op_sweep"):
         rows = run(args.smoke)
     hdr = (f"{'model':<16} {'probe':<24} {'us':>9} {'ops':>4} {'GB/s':>8} "
-           f"{'%roof':>7} {'launch':>7} {'sig%':>6}")
+           f"{'%roof':>7} {'%visible':>9} {'launch':>7} {'sig%':>6}")
     print(hdr)
     print("-" * len(hdr))
     for r in rows:
         print(f"{r.get('model','-'):<16} {r['probe']:<24} {r['us']:>9.2f} "
               f"{r.get('n_ops',1):>4} {r.get('gbs',0):>8.1f} "
-              f"{r.get('pct_roof',0):>6.1f}% {r.get('launch_frac',0):>6.2f} "
+              f"{r.get('pct_roof',0):>6.1f}% "
+              + (f"{r['pct_visible']:>8.1f}% " if 'pct_visible' in r
+                 else f"{'':>9} ")
+              + f"{r.get('launch_frac',0):>6.2f} "
               f"{100*r.get('sigma',0):>5.2f}")
     new = not os.path.exists(OUT)
     with open(OUT, "a", newline="") as f:
         wr = csv.DictWriter(f, fieldnames=["ts", "model", "probe", "us", "n_ops",
                                            "gbs", "tflops", "pct_roof",
-                                           "launch_frac", "sigma"],
+                                           "launch_frac", "sigma",
+                                           "pct_visible"],
                             extrasaction="ignore")
         if new:
             wr.writeheader()

@@ -244,7 +244,19 @@ read 82% at 4k falling to 59% at 32k; corrected to visible work it is
 flat, 61.5% to 57.5%. The tell was hd128 reading 105% of the ceiling —
 an impossible number is a broken denominator, not a fast kernel.
 Cross-shape and cross-length comparisons need the corrected form;
-same-shape before/after ratios are unaffected.
+same-shape before/after ratios are unaffected. `audit/op_sweep.py` reports
+it as `pct_visible`, and the value model reads that column.
+
+**Prove the framework is using the silicon your ceiling was measured on.**
+MLX falls back to the shader ALUs when its build, its wheel or the macOS
+version rules out the Neural Accelerators. Results stay correct and
+nothing is logged. On this M5, fp16 matmul from the mlx 0.33.0 wheel for
+macOS 15 runs at 3.8 TFLOPS, and from the wheel for macOS 26 at 13.7: a
+3.6x error from an install detail. MLX does not expose the flag, so
+`harness/nax_check.py` tests the behaviour: matmul must beat packed shader
+FMAs by 1.5x. Both sides run in the same second on the same machine, so the
+check needs no stored ceiling. `gpu_lock` runs it, and measurement stops if
+it fails.
 
 ## 3. Knowing whether the measurement is real
 
@@ -393,6 +405,30 @@ predictor's own GPU cost. Overlap only pays when the overlapped
 resource is genuinely idle - disk-latency-bound phases with an idle
 GPU, not memcpy-bound phases on a saturated bus. Score any overlap
 optimization on end-to-end time, never on the bucket it targets.
+
+**Split a CPU-GPU wait into its parts before naming its cause.** Slipstream's
+per-layer wait was filed as wake latency, and later as GPU time in the
+linear-attention recurrence, the term left after subtracting the others.
+Command buffer timestamps split it into driver work, queueing, running and
+return. At 128 cache slots the driver took 0.39 to 0.56 ms per layer before the
+GPU started, from declaring expert buffers one by one, and removing that made
+plain decode 24 to 31 percent faster. The recurrence, timed in its own command
+buffer, was 4.8 ms, against the roughly 50 it had been blamed for. A cost found by subtraction is a
+guess: give it its own timer.
+
+**Measure a change at every setting and context length people run.** The same
+fix did nothing for short prompts at 64 slots, the default, because the driver
+cost only appears with the larger pool. Speculative decoding that was 5 to 40
+percent faster on four short prompts ran at 10.9 tokens per second against 26.5
+at 24k tokens: its rounds were too short for the batched attention kernel and
+fell back to one whose cost grows with the cache. Four prompts of one length
+were one test, not four.
+
+**Run bit-exactness tests under Metal shader validation as well.** A new kernel
+matched its reference in the normal build and missed it by one last-place step
+with `MTL_SHADER_VALIDATION=1`, while the reference did not move. Its final sum
+relied on fast math keeping an order that nothing required. Pinning the order
+with `math_mode(safe)` made both runs match.
 
 ## 4. Turning op measurements into decisions
 
@@ -635,3 +671,8 @@ config that crashed will now refuse for a different reason.
 | 2026-08-27 | masked ops scored against visible work | a phantom 23-point long-context cliff; hd128 read 105% of ceiling |
 | 2026-12-24 | a bandwidth ceiling belongs to a memory path; name the path and the exact chip | ANE decode was scored against the M5 Pro activation path (24.1 GB/s); the weight path here is 71, so 9.5x behind became 1.7x |
 | 2026-12-24 | sweep widths off the powers of two | ANE weight stream reads 22 GB/s at width 4096, 70 at 4032 and 4160 |
+| 2026-12-27 | check at run time that MLX is on the Neural Accelerators, by behaviour | the macOS 15 wheel of mlx 0.33.0 runs fp16 matmul at 3.8 TFLOPS against 13.7, silently; the harness had no check |
+| 2026-12-27 | the visible-work rule from 2026-08-27 is now code, not advice | `op_sweep` still scored hd64 prefill at 113% and hd128 at 101% of ceiling four months after the rule was written |
+| 2026-12-27 | split CPU-GPU waits by timestamp; never name a cause by subtraction | the recurrence was blamed for about 50 ms per round and costs 4.8; the driver cost 0.39 to 0.56 ms per layer and was invisible |
+| 2026-12-27 | measure a change at every setting and context length people run | speculative decoding was 5 to 40% faster on short prompts and 2.4x slower at 24k; the residency set is worth 24 to 31% at 128 slots and nothing at 64 |
+| 2026-12-27 | bit-exactness tests also run under shader validation | a kernel that matched only by compiler choice, off by one last-place step |

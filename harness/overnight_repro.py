@@ -40,6 +40,8 @@ def probes():
 
 
 def main() -> None:
+    from harness.nax_check import require_nax
+    require_nax()
     ps = probes()
     new = not os.path.exists(OUT)
     with open(OUT, "a", newline="") as f:

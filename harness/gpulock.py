@@ -16,6 +16,10 @@ Usage:
     with gpu_lock():          # blocks until exclusive
         ...
     gpu_busy() -> str|None    # who holds it (best effort), no blocking
+
+On entry the lock also checks that MLX is using the Neural Accelerators
+(harness/nax_check.py, ~0.4 s once per process) and exits if it is not.
+Pass check_nax=False for work that does not time MLX's own kernels.
 """
 
 import contextlib
@@ -26,13 +30,16 @@ LOCK_PATH = os.path.expanduser("~/.gpu-kernel.gpulock")
 
 
 @contextlib.contextmanager
-def gpu_lock(tag: str = ""):
+def gpu_lock(tag: str = "", check_nax: bool = True):
     with open(LOCK_PATH, "a+") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
         try:
             f.seek(0); f.truncate()
             f.write(f"{os.getpid()} {tag}\n")
             f.flush()
+            if check_nax:
+                from harness.nax_check import require_nax
+                require_nax()
             yield
         finally:
             try:

@@ -102,7 +102,7 @@ def energy(models, rounds=3, secs=4):
             idle("energy", 3)
             for u in ("ane", "gpu", "cpu"):
                 if u == "gpu":
-                    with gpu_lock("ane_probe-energy"): cell("energy", m, u, secs, f"r{i}")
+                    with gpu_lock("ane_probe-energy", check_nax=False): cell("energy", m, u, secs, f"r{i}")
                 else: cell("energy", m, u, secs, f"r{i}")
     idle("energy", 3)
 

@@ -209,6 +209,8 @@ if __name__ == "__main__":
     import sys
     sys.path.insert(0, __file__.rsplit("/", 2)[0])
     from audit.shapes import PEAK_T16
+    from harness.nax_check import require_nax
+    require_nax()
 
     # Gate MLX against itself. Correctness must pass and speedup must be
     # 1.00x, which is how we know the harness measures what it claims.

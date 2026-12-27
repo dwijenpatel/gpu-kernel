@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import mlx.core as mx
 from gpulock import gpu_lock
 kind, secs = sys.argv[1], float(sys.argv[2]); at = float(sys.argv[3]) if len(sys.argv) > 3 else time.time() + 1.5; tail = float(sys.argv[4]) if len(sys.argv) > 4 else 0
-with gpu_lock(f"ane_probe-{kind}"):
+with gpu_lock(f"ane_probe-{kind}", check_nax=False):
     mx.random.seed(0)
     if kind == "stream":
         n, k = 8192, 8

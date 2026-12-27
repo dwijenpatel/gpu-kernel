@@ -59,6 +59,8 @@ def one_round(w, f, rnd: str, smoke: bool) -> None:
 
 
 def main() -> None:
+    from harness.nax_check import require_nax
+    require_nax()
     ap = argparse.ArgumentParser()
     ap.add_argument("--smoke", action="store_true")
     ap.add_argument("--rounds", type=int, default=None)
