@@ -483,7 +483,7 @@ footer p{max-width:78ch}
   </figure>
 
   <h3>Why the tile face sets the arithmetic intensity</h3>
-  <p>Each staged piece of A is reused BN times, once per output column in the tile. Each staged piece of B is reused BM times. That reuse is what lifts arithmetic intensity above the ridge, and one line of arithmetic gives it.</p>
+  <p>Each staged piece of A is reused BN times, once per output column in the tile. Each staged piece of B is reused BM times. For two FP16 inputs, each element takes two bytes. Counting just the input reads gives the following intensity.</p>
 
   <div class="call">
     <p style="font-family:'JetBrains Mono',monospace;font-size:14.5px">FLOPs &nbsp;= 2 &#183; BM &#183; BN &#183; K<br>bytes &nbsp;= 2 &#183; K &#183; (BM + BN)<br><b>AI &nbsp;&nbsp;&nbsp;&nbsp;= BM &#183; BN / (BM + BN)</b> &nbsp;&nbsp;&#8594; for a square tile, simply <b>BM / 2</b></p>
@@ -492,7 +492,7 @@ footer p{max-width:78ch}
 
   <div class="widget">
     <div class="wt">tile calculator &#183; staged footprint, intensity, attainable rate</div>
-    <div class="cs">Pick a tile. The calculator reports the bytes staged per BK step against the 32 KB budget, the arithmetic intensity against the 128 FLOP per byte ridge, the attainable rate against the 15.4 TFLOPS peak, and how many threadgroups fit in the 128 KiB per-core pool.</div>
+    <div class="cs">Choose a tile and a storage width for both inputs. The model counts two FLOPs per multiply-add and input reads only. It keeps the FP16 peak at 15.4 TFLOPS and bandwidth at 120.4 GB/s, ignoring output writes and conversion costs. Each threadgroup has a 32 KiB budget in a 128 KiB per-core pool.</div>
     <div id="tilecalc"></div>
   </div>
 
@@ -948,34 +948,35 @@ const T=(x,y,s,c,an)=>{const e=S("text",{x,y,class:c||"s-m"});if(an)e.setAttribu
   const host=document.getElementById("tilecalc"); if(!host) return;
   const PEAK=15.4, BW=120.4, RIDGE=PEAK*1e12/(BW*1e9), TG=32*1024;
   let bm=128, bn=128, bk=32, el=2;
-  const row=(lab,vals,get,set)=>{
+  const row=(lab,vals,set)=>{
     const d=document.createElement("div"); d.className="ctrl";
     d.innerHTML=`<label>${lab}</label>`;
     const g=document.createElement("div"); g.className="chipset";
+    g.setAttribute("role","group"); g.setAttribute("aria-label",lab);
     vals.forEach(v=>{const b=document.createElement("button");b.className="btn";
-      b.textContent=typeof v==="number"&&v<1?v:v; b.dataset.v=v;
+      b.textContent=v; b.dataset.v=v;
       b.onclick=()=>{set(+v);draw();}; g.appendChild(b);});
     d.appendChild(g); host.appendChild(d); return g;
   };
-  const gBM=row("BM",[32,64,128,256,512],()=>bm,v=>bm=v);
-  const gBN=row("BN",[32,64,128,256,512],()=>bn,v=>bn=v);
-  const gBK=row("BK",[8,16,32,64],()=>bk,v=>bk=v);
-  const gEL=row("bytes/elem",[0.5,1,2],()=>el,v=>el=v);
+  const gBM=row("BM",[32,64,128,256,512],v=>bm=v);
+  const gBN=row("BN",[32,64,128,256,512],v=>bn=v);
+  const gBK=row("BK",[8,16,32,64],v=>bk=v);
+  const gEL=row("bytes/elem",[0.5,1,2],v=>el=v);
   const out=document.createElement("div"); host.appendChild(out);
 
   function draw(){
     [[gBM,bm],[gBN,bn],[gBK,bk],[gEL,el]].forEach(([g,cur])=>
       [...g.children].forEach(b=>b.setAttribute("aria-pressed", (+b.dataset.v===cur)?"true":"false")));
     const staged=(bm*bk + bk*bn)*el;
-    const ai=bm*bn/(bm+bn);
+    const ai=2*bm*bn*bk/staged;
     const att=Math.min(PEAK, BW*ai/1000);
     const fits=staged<=TG;
     const pct=att/PEAK*100;
     out.innerHTML=`
       <div class="tbl"><table><tbody>
         <tr><td>staged per BK step</td><td class="n" style="color:${fits?'var(--mem)':'var(--wall)'};font-weight:700">
-            ${(staged/1024).toFixed(1)} KB</td>
-            <td>${fits?'fits the 32 KB budget':'<b style="color:var(--wall)">EXCEEDS 32 KB: will not compile</b>'}</td></tr>
+            ${(staged/1024).toFixed(1)} KiB</td>
+            <td>${fits?'fits the 32 KiB budget':'<b style="color:var(--wall)">EXCEEDS 32 KiB: will not compile</b>'}</td></tr>
         <tr><td>arithmetic intensity</td><td class="n" style="font-weight:700">${ai.toFixed(0)}</td>
             <td>FLOP/byte &#183; ridge is ${RIDGE.toFixed(0)} ${ai>=RIDGE?'<b style="color:var(--na)">&#8594; compute-bound</b>':'<b style="color:var(--mem)">&#8594; bandwidth-bound</b>'}</td></tr>
         <tr><td>attainable</td><td class="n" style="font-weight:700${fits?'':';opacity:.4'}">${att.toFixed(1)} TFLOPS</td>
